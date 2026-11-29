@@ -24,7 +24,9 @@ The live suite (`tests/integration.test.ts`) runs against CUBRID 11.4 only and c
 
 ## Release gate
 
-`.github/workflows/publish.yml` runs on a `v*` tag. It checks that the tag matches `package.json`, builds and packs the tarball **once**, and then, against that tarball: the live suite on CUBRID 11.4 in a clean consumer project with the lockfile peers and with the peer floors (ESM suite plus a CommonJS smoke test of both entry points), and the Node 18 CJS/ESM consumer. Type check and unit tests (Node 20 and 22), lint and the foreign-dialect boundary run beside them. The publish job needs all of them; it checks the downloaded tarball's sha512 integrity against the packed one and the packed version against the tag, then runs `npm publish <tarball>`, so npm never packs the working tree again. Evidence (server version, image digest, versions, Git SHA, tarball integrity, test counts) is in the job summaries and the `release-live-evidence-*` artifacts. The docs-only shortcut does not exist in this workflow. See [What is verified](COMPATIBILITY.md#what-is-verified-and-what-is-not).
+`.github/workflows/publish.yml` runs on a `v*` tag. It checks that the tag matches `package.json` and packs the tarball once. The live suite installs it with the lockfile peers and peer floors on CUBRID 11.4. The Node 18 consumer checks the CJS and ESM entry points. A commit-pinned TypeScript Cookbook workflow checks the same archive's SHA-512, then runs first-connection and order recipes on CUBRID 11.4 with reviewed peers. Typecheck, unit tests, lint and the foreign-dialect boundary run alongside these checks.
+
+Publication requires each job to succeed. It checks the downloaded tarball's SHA-512 and version against the original package and tag, then runs `npm publish <tarball>`. The job summaries and `release-live-evidence-*` artifacts record the package and server versions, image digest, Git SHA, tarball integrity and live test counts. [What is verified](COMPATIBILITY.md#what-is-verified-and-what-is-not) · [TypeScript Cookbook](https://github.com/cubrid-lab/cubrid-cookbook-typescript)
 
 ## Merge discipline
 

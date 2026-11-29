@@ -28,7 +28,7 @@ This npm package uses [Release Please](https://github.com/googleapis/release-ple
 | `.release-please-manifest.json` | The last released version. It started at `0.2.1`, the published npm version and the `v0.2.1` tag; historical tags are never recreated. |
 | `.github/workflows/pr-title.yml` | Fails a PR whose title is not a Conventional Commits title. |
 | `.github/labels.yml` | Includes the `autorelease: pending` and `autorelease: tagged` labels Release Please uses. |
-| `.github/workflows/publish.yml` | Runs only on a pushed `v*` tag, gates the packed tarball on live CUBRID 11.4 and the Node 18 consumer, publishes it with npm trusted publishing from the `production` environment and creates the GitHub Release. |
+| `.github/workflows/publish.yml` | Runs only on a pushed `v*` tag, checks the packed tarball with the live CUBRID 11.4 suite, the TypeScript Cookbook recipes, and a Node 18 consumer, then publishes it with npm trusted publishing and creates the GitHub Release. |
 
 ## How versions are chosen
 
@@ -60,7 +60,7 @@ Later Release PRs need no fold, but the same review applies. `CHANGELOG.md` has 
 ## Releasing
 
 1. **Release PR.** After a releasable commit lands on `main`, the workflow opens `chore(main): release X.Y.Z` from the head branch `release-please--branches--main--components--drizzle-cubrid`. It bumps `package.json`, `package-lock.json`, `.release-please-manifest.json` and `CHANGELOG.md`. A version is not released because the PR exists.
-2. **CI on the Release PR.** The PR changes `package.json`, so `ci.yml` classifies it as a full (not docs-only) change and runs lint, typecheck, tests with coverage, the live CUBRID 11.4 and fault-injection suites, the packed-tarball live suite with lockfile and floor peers, and the Node 18 consumer. That is the same evidence `publish.yml` requires, on the candidate commit. **When the PR was created with `GITHUB_TOKEN`, no CI runs automatically** (GitHub does not trigger workflows from `GITHUB_TOKEN` events): close and reopen the PR so the checks run. Never merge with a failed, skipped or missing required check.
+2. **CI on the Release PR.** The PR changes `package.json`, so `ci.yml` classifies it as a full (not docs-only) change and runs lint, typecheck, tests with coverage, the live CUBRID 11.4 and fault-injection suites, the packed-tarball live suite with lockfile and floor peers, and the Node 18 consumer. The tag-triggered publisher also requires the Cookbook recipe checks on the tarball it will publish. **When the PR was created with `GITHUB_TOKEN`, no CI runs automatically** (GitHub does not trigger workflows from `GITHUB_TOKEN` events): close and reopen the PR so the checks run. Never merge with a failed, skipped or missing required check.
 3. **Release notes first.** Write the curated `docs/releases/vX.Y.Z.md` ([RELEASE_NOTES_QUALITY.md](RELEASE_NOTES_QUALITY.md)), with migration notes for breaking changes, in a separate `docs:` PR and merge it. This push to `main` can regenerate the Release PR (when a new releasable commit lands or the UTC date changes), which is why the fold comes after it.
 4. **Fold and review.** For the first Release PR, fold the `[Unreleased]` section as described above; for every Release PR, check the generated entries against the merged PRs. This is the last edit before merging.
 5. **Merge** the Release PR (squash; the title stays `chore(main): release X.Y.Z`). Merging only changes `main`: `publish.yml` runs on tags, so nothing is published.
@@ -70,6 +70,8 @@ Later Release PRs need no fold, but the same review applies. `CHANGELOG.md` has 
 9. **Release PR label.** On the next run (any push to `main`, or **Run workflow** on "Prepare reviewed Release PR"), once `X.Y.Z` is on npm and has a non-draft GitHub Release, the workflow removes `autorelease: pending` from the merged `chore(main): release X.Y.Z` PR and adds `autorelease: tagged`. Release Please refuses to open the next Release PR while a merged one keeps `autorelease: pending`; if the automatic step ever fails, remove that label by hand: `gh pr edit <number> --remove-label "autorelease: pending"`.
 
 The workflow refuses to propose a newer version until the version in `package.json` on `main` has **both** a non-draft GitHub Release `vX.Y.Z` and the exact npm version `drizzle-cubrid@X.Y.Z`. Between steps 5 and 7 it therefore logs a notice and does nothing; if it cannot read the GitHub Release (an API error rather than "not found"), it logs a warning and also does nothing.
+
+The Cookbook job downloads `release-candidate` from the current release run and checks the tarball's SHA-512 before installing it with reviewed `cubrid-client` and `drizzle-orm` peer versions. It runs the same first-connection and order examples documented for users, against CUBRID 11.4 in Seoul and New York time zones. When updating the Cookbook, review the changes and update both its workflow reference and checkout input to the same commit SHA. [TypeScript Cookbook](https://github.com/cubrid-lab/cubrid-cookbook-typescript)
 
 ### Recovering a failed publish
 
