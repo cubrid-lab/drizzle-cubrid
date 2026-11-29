@@ -374,8 +374,10 @@ added to it as `error.transactionError`, and a failed rollback also as
 `isolationLevel` accepts `"read committed"`, `"repeatable read"` and
 `"serializable"`, and needs cubrid-client 1.3.0 or later (`createPool()` needs
 1.4.0). Custom transaction wrappers that apply the requested level must declare
-`supportsTransactionIsolation: true`. CUBRID has no `"read uncommitted"` level, read-only mode or
-consistent-snapshot start, so `accessMode`, `withConsistentSnapshot` and
+`supportsTransactionIsolation: true`. Earlier drivers bundled separately from
+the adapter may also need that [explicit declaration](NATIVE_API.md#transactions).
+CUBRID has no `"read uncommitted"` level, read-only mode or consistent-snapshot
+start, so `accessMode`, `withConsistentSnapshot` and
 `"read uncommitted"` are rejected before the transaction starts:
 
 ```ts

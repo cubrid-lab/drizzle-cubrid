@@ -501,7 +501,23 @@ and `CubridPool` declare their zone and are never probed, and for a custom
 client that declares none the zone probe runs on that outer client or pool,
 not inside the transaction.
 
-The adapter recognizes the standard client and pool transaction methods, including equivalent ESM and CommonJS builds. A custom client or wrapper must set `supportsTransactionIsolation: true` if it forwards and applies the requested isolation level. This applies to both explicit isolation and the default relational snapshot. Without that capability, use an unconfigured transaction or choose the appropriate `relationalReads` mode.
+The adapter recognizes a driver's `supportsTransactionIsolation: true`
+capability and standard transaction methods from earlier builds, including
+equivalent ESM and CommonJS builds. Bundling or minifying an earlier driver
+separately from the adapter can change those methods' source text. If your
+bundled driver has no capability property, declare it when you pass the
+client or pool to Drizzle.
+
+```ts
+const db = drizzle(Object.assign(pool, { supportsTransactionIsolation: true as const }));
+```
+
+Set the capability only when `transaction(callback, options)` applies the
+requested isolation level. A wrapper must forward the options to a driver
+that applies them. This contract covers both explicit isolation and the
+[default relational snapshot](#consistency-and-connections). Without the
+capability, use an unconfigured transaction or choose a `relationalReads`
+mode your client supports.
 
 | Behavior | Details |
 | --- | --- |
