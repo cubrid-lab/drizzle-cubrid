@@ -2125,6 +2125,26 @@ describe('drizzle-cubrid/native transactions (#161)', () => {
 		return { open, opened };
 	};
 
+	it('applies isolation with CommonJS driver clients and the ESM adapter', async () => {
+		const cjs = createRequire(import.meta.url)('cubrid-client') as Pick<
+			typeof import('cubrid-client'),
+			'createClient' | 'createPool'
+		>;
+		const cjsClient = cjs.createClient(config);
+		const cjsPool = cjs.createPool({ ...config, min: 0 });
+		try {
+			expect(cjsClient.transaction).not.toBe(client.transaction);
+			for (const source of [cjsClient, cjsPool]) {
+				const rows = await native.drizzle(source).transaction((tx) => tx.execute(sql`SELECT 42 AS id FROM db_root`), {
+					isolationLevel: 'repeatable read',
+				});
+				expect(rows).toEqual([{ id: 42 }]);
+			}
+		} finally {
+			await Promise.all([cjsClient.close(), cjsPool.close()]);
+		}
+	});
+
 	beforeAll(async () => {
 		for (const t of [items, events]) {
 			await client.query(createTableSql(t));
@@ -3091,9 +3111,10 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 	const racingClient = (source: CubridPool): native.CubridNativeClient => {
 		const c = native.getTableConfig(comments).name;
 		return {
+			supportsTransactionIsolation: true,
 			query: (text, params) => source.query(text, params as unknown[], { rowMode: 'array' }),
 			queryPrepared: (text, params) => source.queryPrepared(text, params as unknown[], { rowMode: 'array' }),
-			transaction: (callback, options) =>
+			transaction: (callback, options = {}) =>
 				source.transaction(async (tx) => {
 					let first = true;
 					const run = async (text: string, params?: readonly unknown[]) => {

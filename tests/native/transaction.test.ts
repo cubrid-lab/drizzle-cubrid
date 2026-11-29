@@ -2,7 +2,6 @@
 // is used, statements go to its transaction client, savepoint SQL order,
 // nested rollback, tx.rollback(), config refusals, use-after-finish and which
 // error wins.
-import { createRequire } from 'node:module';
 import { createClient, createPool } from 'cubrid-client';
 import { TransactionRollbackError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -99,15 +98,8 @@ describe('db.transaction()', () => {
 		const config = { database: 'testdb', host: '127.0.0.1', user: 'dba' };
 		const client = createClient(config);
 		const pool = createPool({ ...config, min: 0 });
-		const cjs = createRequire(import.meta.url)('cubrid-client') as Pick<
-			typeof import('cubrid-client'),
-			'createClient' | 'createPool'
-		>;
-		const cjsClient = cjs.createClient(config);
-		const cjsPool = cjs.createPool({ ...config, min: 0 });
 		try {
-			expect(cjsClient.transaction).not.toBe(client.transaction);
-			for (const source of [client, pool, cjsClient, cjsPool]) {
+			for (const source of [client, pool]) {
 				expect(supportsTransactionIsolation(source)).toBe(true);
 				expect(
 					supportsTransactionIsolation({ transaction: source.transaction, supportsTransactionIsolation: false }),
@@ -117,7 +109,7 @@ describe('db.transaction()', () => {
 			overridden.transaction = async (callback, _ignored) => callback(client);
 			expect(supportsTransactionIsolation(overridden)).toBe(false);
 		} finally {
-			await Promise.all([client.close(), pool.close(), cjsClient.close(), cjsPool.close()]);
+			await Promise.all([client.close(), pool.close()]);
 		}
 	});
 
