@@ -508,14 +508,18 @@ describe('migrate() over a fake client', () => {
 		expect((error.cause as Error).message).toContain('fake failure');
 	});
 
-	it('reports an unknown outcome even when the driver supplies no rollbackError', async () => {
-		const { db } = fakeDatabase({ failOn: /DROP TABLE/, unknownOutcome: true });
-		const migrationsFolder = folder({ '0001_first.sql': 'DROP TABLE t;' });
-		const error = await rejection(migrate(db, { migrationsFolder }));
-		expect(error.message).toMatch(/outcome is unknown/);
-		expect(error.transactionError).toMatchObject({ outcomeUnknown: true });
-		expect(error.rollbackError).toBeUndefined();
-	});
+	it.each([true, undefined])(
+		'reports an unconfirmed rollback even without rollbackError (outcomeUnknown: %s)',
+		async (unknownOutcome) => {
+			const { db } = fakeDatabase({ failOn: /DROP TABLE/, unknownOutcome });
+			const migrationsFolder = folder({ '0001_first.sql': 'DROP TABLE t;' });
+			const error = await rejection(migrate(db, { migrationsFolder }));
+			expect(error.message).toMatch(/outcome is unknown/);
+			expect(error.message).toContain('Check the database schema, data and migration record before retrying.');
+			expect(error.transactionError).toMatchObject({ outcomeUnknown: unknownOutcome });
+			expect(error.rollbackError).toBeUndefined();
+		},
+	);
 
 	it('skips a migration another migrate() applied while it waited for the lock', async () => {
 		const migrationsFolder = folder(twoMigrations);

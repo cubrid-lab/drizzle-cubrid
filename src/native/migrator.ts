@@ -469,17 +469,14 @@ export async function migrate(
 			)
 			.catch((error: unknown) => {
 				if (error instanceof CubridMigrationError && error.code === 'statement-failed') {
-					if (
-						error.rollbackError !== undefined ||
-						reportedOutcomeUnknown(error) === true ||
-						reportedOutcomeUnknown(error.transactionError) === true ||
-						reportedOutcomeUnknown(error.cause) === true
-					) {
-						error.message +=
-							' The transaction outcome is unknown. Check the database schema, data and migration record before retrying.';
-					} else if (reportedOutcomeUnknown(error.transactionError) === false) {
-						error.message += ' The driver reports that the transaction was rolled back.';
-					}
+					const rollbackConfirmed =
+						error.rollbackError === undefined &&
+						reportedOutcomeUnknown(error.transactionError) === false &&
+						reportedOutcomeUnknown(error) !== true &&
+						reportedOutcomeUnknown(error.cause) !== true;
+					error.message += rollbackConfirmed
+						? ' The driver reports that the transaction was rolled back.'
+						: ' The transaction outcome is unknown. Check the database schema, data and migration record before retrying.';
 				}
 				throw error;
 			});
