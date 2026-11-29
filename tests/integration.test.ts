@@ -2727,6 +2727,37 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 
 	const selects = () => statements.filter((statement) => statement.startsWith('select'));
 
+	it('matches exact NUMERIC relation keys when the projected parent numbers round together', async () => {
+		const nodes = native.cubridTable(tableName('nrdecimal'), {
+			id: native.numeric({ precision: 20, mode: 'number' }).primaryKey(),
+			parentId: native.numeric({ precision: 22, scale: 2 }).notNull(),
+			label: native.integer().notNull(),
+		});
+		const nodesRelations = relations(nodes, ({ one, many }) => ({
+			parent: one(nodes, { fields: [nodes.parentId], references: [nodes.id], relationName: 'tree' }),
+			children: many(nodes, { relationName: 'tree' }),
+		}));
+		await client.query(createTableSql(nodes));
+		created.push(`"${native.getTableConfig(nodes).name}"`);
+		const db = native.drizzle(client, { schema: { nodes, nodesRelations } });
+		const first = '9007199254740992';
+		const second = '9007199254740993';
+		await db.insert(nodes).values([
+			{ id: sql`cast(${first} as NUMERIC(20))`, parentId: first, label: 1 },
+			{ id: sql`cast(${second} as NUMERIC(20))`, parentId: second, label: 2 },
+		]);
+		expect(
+			await db.query.nodes.findMany({
+				columns: { id: true },
+				orderBy: (node) => node.id,
+				with: { children: { columns: { label: true } } },
+			}),
+		).toEqual([
+			{ id: Number(first), children: [{ label: 1 }] },
+			{ id: Number(second), children: [{ label: 2 }] },
+		]);
+	});
+
 	it('loads one-to-many and nullable many-to-one with one statement per relation, keeping codec types', async () => {
 		statements = [];
 		const rows = await db().query.users.findMany({

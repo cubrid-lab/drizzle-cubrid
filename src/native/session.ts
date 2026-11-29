@@ -12,6 +12,7 @@ import type { Logger } from 'drizzle-orm';
 import { describeValue } from './columns/common.js';
 import { quoteIdentifier } from './dialect.js';
 import { assertUtcDecoding } from './timezone.js';
+import { supportsTransactionIsolation } from './transaction-isolation.js';
 
 /**
  * How statement values reach the server.
@@ -238,6 +239,8 @@ export interface CubridTransactionConfig {
  * and `db.transaction()` needs `transaction()`.
  */
 export interface CubridNativeClient {
+	/** Set to true on custom clients that apply transaction options.isolationLevel. */
+	readonly supportsTransactionIsolation?: boolean;
 	query(sql: string, params?: readonly unknown[], options?: CubridArrayRowOptions): Promise<unknown[]>;
 	queryPrepared?(sql: string, params?: readonly unknown[], options?: CubridArrayRowOptions): Promise<unknown[]>;
 	execute?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
@@ -566,10 +569,10 @@ export class CubridSession {
 				'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
 			);
 		}
-		if (options !== undefined && client.transaction.length < 2) {
+		if (options !== undefined && !supportsTransactionIsolation(client)) {
 			// transaction(callback) alone would silently run at the default level.
 			throw new Error(
-				'isolationLevel needs a client whose transaction() declares an options parameter (cubrid-client 1.3.0 or later)',
+				'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 			);
 		}
 		const zoneClient = this.options.zoneClient ?? this.client;
@@ -609,7 +612,7 @@ export class CubridSession {
 	 * transaction, on its connection at its isolation level; otherwise as
 	 * `relationalReads` says (see {@link CubridRelationalReads}). The
 	 * transactional modes need a client with `transaction()` (`'snapshot'`: one
-	 * that declares an options parameter) and are refused otherwise, before
+	 * that supports transaction isolation) and are refused otherwise, before
 	 * anything is sent. A failed statement rejects with the error class it has
 	 * outside a transaction (see asQueryError).
 	 */
@@ -617,10 +620,10 @@ export class CubridSession {
 		const mode = this.options.relationalReads ?? 'snapshot';
 		if (this.options.scope !== undefined || mode === 'separate') return run(this);
 		const transaction = this.client.transaction;
-		if (typeof transaction !== 'function' || (mode === 'snapshot' && transaction.length < 2)) {
+		if (typeof transaction !== 'function' || (mode === 'snapshot' && !supportsTransactionIsolation(this.client))) {
 			throw new Error(
 				mode === 'snapshot'
-					? "A relational query with 'with' reads one snapshot through the client's transaction(callback, options) (cubrid-client 1.3.0 or later), which this client lacks; pass relationalReads: 'separate' to drizzle() to run its statements separately"
+					? "A relational query with 'with' reads one snapshot through the client's transaction(callback, options) (cubrid-client 1.3.0 or later), which custom clients must declare with supportsTransactionIsolation: true; pass relationalReads: 'separate' to drizzle() to run its statements separately"
 					: "relationalReads: 'client' needs a client with transaction(); pass relationalReads: 'separate' to run the statements separately",
 			);
 		}

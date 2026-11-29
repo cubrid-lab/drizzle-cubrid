@@ -742,12 +742,13 @@ describe('CubridTransaction', () => {
 // connection it owns, so statements from unrelated requests cannot join the
 // transaction (#185). This mock records which client each statement ran on.
 class OwnedTransactionClient extends MockClient {
+	supportsTransactionIsolation = true;
 	readonly txClients: MockClient[] = [];
 	readonly transactionOptions: unknown[] = [];
 	commitError: Error | undefined;
 	rollbackError: Error | undefined;
 
-	async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, options?: unknown): Promise<T> {
+	async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, options: unknown = undefined): Promise<T> {
 		const txClient = new MockClient();
 		this.txClients.push(txClient);
 		this.transactionOptions.push(options);
@@ -957,11 +958,14 @@ describe('CubridSession with a driver that owns transaction connections', () => 
 
 	it('refuses isolationLevel when the driver transaction() takes no options', async () => {
 		const client = new OwnedTransactionClient();
-		// cubrid-client before 1.3.0: transaction(callback) only.
-		client.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>) => callback(new MockClient());
+		client.supportsTransactionIsolation = false;
+		client.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>, _ignored?: unknown) =>
+			callback(new MockClient());
 		const session = new CubridSession(client, dialect, undefined, { mode: 'default' });
 
-		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(/1\.3\.0/);
+		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(
+			/supportsTransactionIsolation/,
+		);
 		await expect(session.transaction(async () => 'ok')).resolves.toBe('ok');
 	});
 
