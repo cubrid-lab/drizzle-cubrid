@@ -2125,6 +2125,26 @@ describe('drizzle-cubrid/native transactions (#161)', () => {
 		return { open, opened };
 	};
 
+	it('applies isolation with CommonJS driver clients and the ESM adapter', async () => {
+		const cjs = createRequire(import.meta.url)('cubrid-client') as Pick<
+			typeof import('cubrid-client'),
+			'createClient' | 'createPool'
+		>;
+		const cjsClient = cjs.createClient(config);
+		const cjsPool = cjs.createPool({ ...config, min: 0 });
+		try {
+			expect(cjsClient.transaction).not.toBe(client.transaction);
+			for (const source of [cjsClient, cjsPool]) {
+				const rows = await native.drizzle(source).transaction((tx) => tx.execute(sql`SELECT 42 AS id FROM db_root`), {
+					isolationLevel: 'repeatable read',
+				});
+				expect(rows).toEqual([{ id: 42 }]);
+			}
+		} finally {
+			await Promise.all([cjsClient.close(), cjsPool.close()]);
+		}
+	});
+
 	beforeAll(async () => {
 		for (const t of [items, events]) {
 			await client.query(createTableSql(t));
@@ -2727,6 +2747,37 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 
 	const selects = () => statements.filter((statement) => statement.startsWith('select'));
 
+	it('matches exact NUMERIC relation keys when the projected parent numbers round together', async () => {
+		const nodes = native.cubridTable(tableName('nrdecimal'), {
+			id: native.numeric({ precision: 20, mode: 'number' }).primaryKey(),
+			parentId: native.numeric({ precision: 22, scale: 2 }).notNull(),
+			label: native.integer().notNull(),
+		});
+		const nodesRelations = relations(nodes, ({ one, many }) => ({
+			parent: one(nodes, { fields: [nodes.parentId], references: [nodes.id], relationName: 'tree' }),
+			children: many(nodes, { relationName: 'tree' }),
+		}));
+		await client.query(createTableSql(nodes));
+		created.push(`"${native.getTableConfig(nodes).name}"`);
+		const db = native.drizzle(client, { schema: { nodes, nodesRelations } });
+		const first = '9007199254740992';
+		const second = '9007199254740993';
+		await db.insert(nodes).values([
+			{ id: sql`cast(${first} as NUMERIC(20))`, parentId: first, label: 1 },
+			{ id: sql`cast(${second} as NUMERIC(20))`, parentId: second, label: 2 },
+		]);
+		expect(
+			await db.query.nodes.findMany({
+				columns: { id: true },
+				orderBy: (node) => node.id,
+				with: { children: { columns: { label: true } } },
+			}),
+		).toEqual([
+			{ id: Number(first), children: [{ label: 1 }] },
+			{ id: Number(second), children: [{ label: 2 }] },
+		]);
+	});
+
 	it('loads one-to-many and nullable many-to-one with one statement per relation, keeping codec types', async () => {
 		statements = [];
 		const rows = await db().query.users.findMany({
@@ -3060,9 +3111,10 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 	const racingClient = (source: CubridPool): native.CubridNativeClient => {
 		const c = native.getTableConfig(comments).name;
 		return {
+			supportsTransactionIsolation: true,
 			query: (text, params) => source.query(text, params as unknown[], { rowMode: 'array' }),
 			queryPrepared: (text, params) => source.queryPrepared(text, params as unknown[], { rowMode: 'array' }),
-			transaction: (callback, options) =>
+			transaction: (callback, options = {}) =>
 				source.transaction(async (tx) => {
 					let first = true;
 					const run = async (text: string, params?: readonly unknown[]) => {

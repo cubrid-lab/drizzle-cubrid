@@ -43,6 +43,7 @@ import * as drizzleUtils from 'drizzle-orm/utils';
 
 import { isCubridTemporalColumn, TEMPORAL_COLUMN_TYPES } from './columns/temporal.js';
 import { fieldsOfRelationalQuery, type RelationalFields } from './dialect.js';
+import { supportsTransactionIsolation } from './native/transaction-isolation.js';
 import { assertUtcDecoding } from './timezone.js';
 
 type QueryRow = Record<string, unknown>;
@@ -86,6 +87,8 @@ export interface CubridTransactionOptions {
 
 /** @deprecated Use `CubridNativeClient` from `drizzle-cubrid`. The 0.x API (drizzle-cubrid/legacy) is removed in 1.0; see docs/MIGRATING_FROM_0X.md. */
 export interface CubridQueryable {
+	/** Set to true on custom clients that apply transaction options.isolationLevel. */
+	readonly supportsTransactionIsolation?: boolean;
 	query<T extends QueryRow = QueryRow>(sql: string, params?: readonly unknown[]): Promise<T[]>;
 	/**
 	 * With `{ rowMode: 'array' }`, each row is an array of its values in
@@ -199,6 +202,7 @@ function withBinding(client: CubridQueryable, binding: CubridBinding | undefined
 		);
 	}
 	const bound: CubridQueryable = {
+		supportsTransactionIsolation: supportsTransactionIsolation(client),
 		query: client.queryPrepared.bind(client) as CubridQueryable['query'],
 	};
 	if (typeof client.executePrepared === 'function') {
@@ -539,12 +543,10 @@ export class CubridSession<
 	): Promise<T> {
 		if (typeof this.client.transaction === 'function') {
 			const options = toDriverTransactionOptions(config);
-			if (options !== undefined && this.client.transaction.length < 2) {
-				// cubrid-client before 1.3.0 has transaction(callback) only and would
-				// silently run at the server's default isolation level. A wrapper
-				// declared as `(...args)` also has length 0 and is refused here.
+			if (options !== undefined && !supportsTransactionIsolation(this.client)) {
+				// A wrapper may accept options but silently ignore isolationLevel.
 				throw new Error(
-					'isolationLevel needs a client whose transaction() declares an options parameter (cubrid-client 1.3.0 or later)',
+					'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 				);
 			}
 			let callbackFailure: { error: unknown } | undefined;

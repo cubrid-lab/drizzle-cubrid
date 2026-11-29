@@ -2,6 +2,7 @@
 // is used, statements go to its transaction client, savepoint SQL order,
 // nested rollback, tx.rollback(), config refusals, use-after-finish and which
 // error wins.
+import { createClient, createPool } from 'cubrid-client';
 import { TransactionRollbackError } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +17,8 @@ import {
 	drizzle,
 	integer,
 } from '../../src/native/index';
+
+import { supportsTransactionIsolation } from '../../src/native/transaction-isolation';
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const t = cubridTable('t', { id: integer().primaryKey(), at: datetime() });
@@ -60,10 +63,14 @@ function fakeClient(options: FakeOptions = {}) {
 	};
 	const client = {
 		...methods('client'),
+		supportsTransactionIsolation: true,
 		timezone: options.timezone ?? 'utc',
 		calls,
 		transactions,
-		async transaction<T>(callback: (tx: ReturnType<typeof methods>) => Promise<T>, txOptions?: unknown): Promise<T> {
+		async transaction<T>(
+			callback: (tx: ReturnType<typeof methods>) => Promise<T>,
+			txOptions: unknown = undefined,
+		): Promise<T> {
 			transactions.push(txOptions);
 			const on = `tx${++txCount}`;
 			calls.push({ on, method: 'begin', sql: 'BEGIN', options: txOptions });
@@ -87,6 +94,25 @@ function fakeClient(options: FakeOptions = {}) {
 const sqlOf = (calls: Call[]) => calls.map((c) => `${c.on}: ${c.sql}`);
 
 describe('db.transaction()', () => {
+	it('recognizes the installed client and pool transaction methods and checks overrides separately', async () => {
+		const config = { database: 'testdb', host: '127.0.0.1', user: 'dba' };
+		const client = createClient(config);
+		const pool = createPool({ ...config, min: 0 });
+		try {
+			for (const source of [client, pool]) {
+				expect(supportsTransactionIsolation(source)).toBe(true);
+				expect(
+					supportsTransactionIsolation({ transaction: source.transaction, supportsTransactionIsolation: false }),
+				).toBe(false);
+			}
+			const overridden = Object.create(client) as CubridNativeClient;
+			overridden.transaction = async (callback, _ignored) => callback(client);
+			expect(supportsTransactionIsolation(overridden)).toBe(false);
+		} finally {
+			await Promise.all([client.close(), pool.close()]);
+		}
+	});
+
 	it("runs every statement on the driver's transaction client and returns the callback's value", async () => {
 		const client = fakeClient();
 		const db = drizzle(client);
@@ -207,15 +233,17 @@ describe('db.transaction()', () => {
 		expect(rest.calls).toEqual([]);
 	});
 
-	it('refuses an isolation level when transaction() declares no options parameter', async () => {
+	it('refuses an isolation level before a two-parameter wrapper can ignore it', async () => {
 		const client = fakeClient();
+		const { supportsTransactionIsolation: _, ...unmarked } = client;
 		const legacy = {
-			...client,
-			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>) => client.transaction(callback),
+			...unmarked,
+			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, _ignored?: unknown) =>
+				client.transaction(callback),
 		};
 		await expect(
 			drizzle(legacy).transaction(async () => undefined, { isolationLevel: 'serializable' }),
-		).rejects.toThrow(/declares an options parameter/);
+		).rejects.toThrow(/supportsTransactionIsolation/);
 		await expect(drizzle(legacy).transaction(async () => 'ok')).resolves.toBe('ok');
 	});
 });

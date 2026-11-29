@@ -28,6 +28,7 @@ import type { KnownKeysOnly } from 'drizzle-orm/utils';
 import { CubridBinary, CubridVarbinary } from './columns/binary.js';
 import { CubridCollection } from './columns/collections.js';
 import { describeValue } from './columns/common.js';
+import { CubridNumeric, CubridNumericNumber } from './columns/numeric.js';
 import {
 	type CubridDialect,
 	type CubridOrderByItem,
@@ -90,6 +91,7 @@ interface LevelPlan {
 
 interface LoadedRow {
 	values: unknown[];
+	keys: unknown[];
 	related: Record<string, LoadedRow[]>;
 }
 
@@ -224,7 +226,9 @@ function stitchKey(field: Column, reference: Column, path: string): Column | SQL
 			`${path}: key ${field.name} (${type}) and ${reference.name} (${reference.getSQLType()}) have types that cannot be matched reliably; give both columns the same type`,
 		);
 	}
-	return sql`cast(${reference} as ${sql.raw(type)})`.mapWith(field);
+	// This hidden value is used only for matching. Keep the driver's exact
+	// decimal when the projected parent codec would round it to a number.
+	return sql`cast(${reference} as ${sql.raw(type)})`.mapWith(field instanceof CubridNumericNumber ? String : field);
 }
 
 /** Builds the plan of a level, refusing what cannot be loaded before any statement is sent. */
@@ -380,7 +384,14 @@ function keyFilter(relation: RelationPlan, keys: readonly unknown[][]): SQL {
 	const { fields, references } = relation;
 	const params = (key: readonly unknown[]) =>
 		sql.join(
-			key.map((value, i) => sql.param(value, fields[i] as Column)),
+			key.map((value, i) => {
+				const field = fields[i] as Column;
+				const param = sql.param(value, field);
+				// A string bind compared implicitly can round through DOUBLE.
+				return field instanceof CubridNumeric || field instanceof CubridNumericNumber
+					? sql`cast(${param} as ${sql.raw(field.getSQLType())})`
+					: param;
+			}),
 			sql`, `,
 		);
 	if (references.length === 1) {
@@ -445,9 +456,18 @@ async function loadLevel(
 	const ordered: OrderedField[] = plan.fields.map((field, index) => ({ path: [`f${index}`], field }));
 	const temporal = ordered.some(({ field }) => readsTemporal(field));
 	const rows = await session.selectRows(query.sql, fillPlaceholderValues(query.params, values), temporal);
+	const exactIndexes = [...plan.keyIndex]
+		.filter(([field]) => field instanceof CubridNumericNumber)
+		.map(([, index]) => index);
 	return rows.map((row) => {
 		const mapped = mapRow(ordered, row, undefined);
-		return { values: ordered.map(({ path }) => mapped[path[0] as string]), related: {} };
+		const values = ordered.map(({ path }) => mapped[path[0] as string]);
+		const keys = exactIndexes.length > 0 ? [...values] : values;
+		for (const index of exactIndexes) {
+			// mapRow has checked the array shape and decoded the public projection.
+			if (values[index] !== null) keys[index] = String((row as unknown[])[index]);
+		}
+		return { values, keys, related: {} };
 	});
 }
 
@@ -461,7 +481,7 @@ async function loadRelations(
 ): Promise<void> {
 	for (const relation of plan.relations) {
 		const parentKey = (row: LoadedRow) =>
-			relation.fields.map((column) => row.values[plan.keyIndex.get(column) as number]);
+			relation.fields.map((column) => row.keys[plan.keyIndex.get(column) as number]);
 		const keys = new Map<string, unknown[]>();
 		for (const row of rows) {
 			const key = parentKey(row);
@@ -485,7 +505,7 @@ async function loadRelations(
 		await loadRelations(session, dialect, relation.plan, children, values);
 		const groups = new Map<string, LoadedRow[]>();
 		for (const child of children) {
-			const key = keyString(relation.stitch.map((key) => child.values[relation.plan.keyIndex.get(key) as number]));
+			const key = keyString(relation.stitch.map((key) => child.keys[relation.plan.keyIndex.get(key) as number]));
 			const group = groups.get(key);
 			if (group) group.push(child);
 			else groups.set(key, [child]);

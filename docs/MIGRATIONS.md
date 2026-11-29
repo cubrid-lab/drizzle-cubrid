@@ -19,7 +19,7 @@ rewrite SQL written for another database either; it refuses it.
 | --- | --- |
 | Apply ordered `.sql` migrations: `migrate()` from `drizzle-cubrid/migrator` | ✅ Implemented, live-tested on CUBRID 11.4 |
 | Record applied migrations with checksums; refuse edited, renamed or missing applied files | ✅ Implemented |
-| One transaction per migration; a failed migration is rolled back whole | ✅ Implemented (DDL rollback measured on 11.4) |
+| One transaction per migration; a successful rollback undoes the migration | ✅ Implemented (DDL rollback measured on 11.4) |
 | Concurrent `migrate()` calls apply each migration once | ✅ Implemented (lock row) |
 | Dry run: check everything and list pending migrations | ✅ `dryRun: true` |
 | Validate a folder without a database | ✅ `readMigrationFiles()` |
@@ -175,12 +175,10 @@ INDEX`, `DROP INDEX`, `ADD CONSTRAINT … UNIQUE`, `CREATE VIEW`, `CREATE
 SERIAL`, `DROP TABLE` and `RENAME TABLE`, together with DML in the same
 transaction ([ADR 0009](adr/0009-cubrid-native-migrations.md)). So:
 
-- **A failed statement rolls its whole migration back.** None of its
-  statements stay and it is not recorded; migrations before it stay applied.
+- **A failed statement triggers a rollback attempt.** When rollback succeeds, the measured DDL and DML are undone together. Earlier migrations stay applied.
   `migrate()` rejects with a `CubridMigrationError` with `code:
   'statement-failed'`, `migration` (`id`, `name`), `statement` (1-based
-  `index`, `line`, `sql`) and cubrid-client's error as `cause`. Fix the file
-  and run `migrate()` again.
+  `index`, `line`, `sql`) and cubrid-client's statement error as `cause`. A failed rollback is available as `rollbackError`, and the driver's transaction error as `transactionError`. Unless the driver confirms rollback, inspect the schema, data and migration record before retrying.
 - **A failed `COMMIT`** rejects with cubrid-client's error, whose outcome can
   be unknown (`outcomeUnknown`). The statements and the record commit
   together, so the next `migrate()` sees the migration either applied and
@@ -235,4 +233,4 @@ Every refusal is a `CubridMigrationError` (exported from
 | `'invalid-sequence'` | Numbers that do not go 1, 2, 3, … |
 | `'invalid-sql'` | Refused SQL or an empty migration |
 | `'applied-mismatch'` | The record table does not match the files it has (edited, renamed, gap) |
-| `'statement-failed'` | A statement failed; the migration was rolled back |
+| `'statement-failed'` | A statement failed. Check the error for rollback diagnostics |
