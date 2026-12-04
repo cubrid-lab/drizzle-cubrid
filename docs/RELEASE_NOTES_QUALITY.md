@@ -20,6 +20,8 @@ The push and manual audit runs use read-only permission. They compare existing p
 
 Use a maintainer account already authorized to edit releases. Obtain independent approval for the exact reviewed main commit, tag and replacement body. Arrange exclusive editing of that release with other maintainers and automation for the whole procedure. Stop if exclusivity, approval or a durable backup is unavailable.
 
+Prefer the scripted, digest-pinned procedure in [HISTORICAL_RELEASE_BODY_REPAIRS.md](HISTORICAL_RELEASE_BODY_REPAIRS.md) (`scripts/reconcile_historical_release_bodies.py`). The Bash below sends only `body`; GitHub defaults `make_latest` to true on update, so for a release that is not the current Latest it can move the Latest designation. The script sends `make_latest: "false"` in that case and verifies Latest afterwards.
+
 For one tag, run the following in Bash. Set `tag` to the approved tag, `source_commit` to the approved full SHA on main and `backup_dir` to a new, durable directory for this operation. Retain its contents with the change record.
 
 ```bash
