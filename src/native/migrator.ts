@@ -468,17 +468,36 @@ export async function migrate(
 				{ isolationLevel: 'read committed' },
 			)
 			.catch((error: unknown) => {
-				if (error instanceof CubridMigrationError && error.code === 'statement-failed') {
-					const rollbackConfirmed =
-						error.rollbackError === undefined &&
-						reportedOutcomeUnknown(error.transactionError) === false &&
-						reportedOutcomeUnknown(error) !== true &&
-						reportedOutcomeUnknown(error.cause) !== true;
-					error.message += rollbackConfirmed
-						? ' The driver reports that the transaction was rolled back.'
-						: ' The transaction outcome is unknown. Check the database schema, data and migration record before retrying.';
+				if (!(error instanceof CubridMigrationError) || error.code !== 'statement-failed') throw error;
+				// The outcome is known only now, so the error is built again with its
+				// final message: appending to `message` would leave `stack` stale.
+				// A wrapper that rethrows the callback's error unchanged attaches no
+				// transactionError, so its rollback is reported as unknown.
+				const rollbackConfirmed =
+					error.rollbackError === undefined &&
+					reportedOutcomeUnknown(error.transactionError) === false &&
+					reportedOutcomeUnknown(error) !== true &&
+					reportedOutcomeUnknown(error.cause) !== true;
+				const settled = new CubridMigrationError(
+					'statement-failed',
+					`${error.message} ${
+						rollbackConfirmed
+							? 'The driver reports that the transaction was rolled back.'
+							: 'The transaction outcome is unknown. Check the database schema, data and migration record before retrying.'
+					}`,
+					{ migration: error.migration, statement: error.statement, cause: error.cause },
+				);
+				for (const key of ['rollbackError', 'transactionError'] as const) {
+					if (key in error) {
+						Object.defineProperty(settled, key, {
+							value: error[key],
+							configurable: true,
+							enumerable: true,
+							writable: true,
+						});
+					}
 				}
-				throw error;
+				throw settled;
 			});
 		if (done) applied.push(file);
 	}

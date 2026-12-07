@@ -4569,6 +4569,8 @@ describe('drizzle-cubrid/native/migrator on CUBRID (#163)', () => {
 				sql: `ALTER TABLE "${users}" DROP COLUMN "no_such_column"`,
 			});
 			expect(error.cause).toBeInstanceOf(ClientTransactionError);
+			expect(error.message).toContain('The driver reports that the transaction was rolled back.');
+			expect(error.stack?.startsWith(`CubridMigrationError: ${error.message}`)).toBe(true);
 			// Nothing of migration 4 stayed: its table, its row and its record are gone.
 			expect(await exists(after)).toBe(false);
 			expect(await client.query(`SELECT COUNT(*) n FROM "${users}" WHERE "name" = 'in_failed'`)).toEqual([{ n: 0n }]);
