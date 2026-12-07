@@ -22,6 +22,7 @@ import {
 	createClient,
 	createPool,
 	QueryError,
+	SqlSyntaxError,
 } from 'cubrid-client';
 import {
 	aliasedTable,
@@ -52,6 +53,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	bigint,
 	boolean,
+	type CubridQueryable,
 	char,
 	cubridMultiset,
 	cubridSequence,
@@ -245,12 +247,12 @@ describe('a client without transaction() under the legacy and native entries (cu
 		await db.transaction(async (tx) => {
 			await tx.insert(t).values({ id: 1 });
 		});
-		await db
-			.transaction(async (tx) => {
+		await expect(
+			db.transaction(async (tx) => {
 				await tx.insert(t).values({ id: 2 });
 				throw new Error('roll back');
-			})
-			.catch(() => undefined);
+			}),
+		).rejects.toThrow('roll back');
 		expect(await ids(table)).toEqual([1]);
 
 		let entered!: () => void;
@@ -268,46 +270,146 @@ describe('a client without transaction() under the legacy and native entries (cu
 				await gate;
 				throw new Error('roll back');
 			})
-			.catch((error: Error) => error.message);
-		await inside;
-		await client.query(`INSERT INTO ${table} VALUES (4)`);
-		release();
+			.then(
+				() => 'committed',
+				(error: Error) => error.message,
+			);
+		// The gate opens even if the unrelated statement fails, so the manual
+		// transaction on the shared client always ends before the test does.
+		try {
+			await Promise.race([inside, rolledBack]);
+			await client.query(`INSERT INTO ${table} VALUES (4)`);
+		} finally {
+			release();
+			await rolledBack;
+		}
 
 		expect(await rolledBack).toBe('roll back');
 		expect(await ids(table)).toEqual([1]);
 	});
 
-	it('legacy: without beginTransaction() the fallback sends BEGIN, which CUBRID rejects', async () => {
+	it('legacy: without beginTransaction() the fallback sends BEGIN (after SET TRANSACTION for an isolationLevel), which CUBRID rejects', async () => {
 		await client.query(`DELETE FROM ${table}`);
 		const statements: string[] = [];
 		const db = drizzle(statementsOf(client), { logger: { logQuery: (query) => statements.push(query) } });
+		let ran = false;
 
-		const error = await db
+		const plain = await db
 			.transaction(async (tx) => {
+				ran = true;
 				await tx.insert(t).values({ id: 1 });
 			})
 			.catch((e: unknown) => e);
+		// READ COMMITTED is CUBRID's default, so the SET leaves the shared client as it was.
+		const isolated = await db
+			.transaction(
+				async (tx) => {
+					ran = true;
+					await tx.insert(t).values({ id: 1 });
+				},
+				{ isolationLevel: 'read committed' },
+			)
+			.catch((e: unknown) => e);
 
-		expect(error).toBeInstanceOf(QueryError);
-		expect(statements).toEqual(['begin']);
+		expect(plain).toBeInstanceOf(SqlSyntaxError);
+		expect(isolated).toBeInstanceOf(SqlSyntaxError);
+		expect(ran).toBe(false);
+		expect(statements).toEqual(['begin', 'set transaction isolation level read committed', 'begin']);
 		expect(await ids(table)).toEqual([]);
 	});
 
-	it('native: accepts the client for statements and refuses db.transaction() before anything is sent', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const statements: string[] = [];
-		const db = native.drizzle(manual(client), { logger: { logQuery: (query) => statements.push(query) } });
-		await db.insert(nt).values({ id: 1 });
-		statements.length = 0;
+	// The cubrid-client objects that hold one connection have no beginTransaction()
+	// either. Each source commits (or, for pool.connection(), autocommits) after
+	// `use`, so a row the callback wrote would stay.
+	const handles: {
+		label: string;
+		error: abstract new (...args: never[]) => Error;
+		on: (use: (handle: CubridQueryable) => Promise<void>) => Promise<void>;
+	}[] = [
+		{
+			label: 'the tx of client.transaction()',
+			error: ClientTransactionError,
+			on: (use) => client.transaction(use as never),
+		},
+		{
+			label: 'a beginTransactionScope() handle',
+			error: ClientTransactionError,
+			on: async (use) => {
+				const scope = await client.beginTransactionScope();
+				try {
+					await use(scope as never);
+				} catch (error) {
+					await scope.rollback();
+					throw error;
+				}
+				await scope.commit();
+			},
+		},
+		{ label: 'the connection of pool.connection()', error: SqlSyntaxError, on: (use) => pool.connection(use as never) },
+	];
+	for (const handle of handles) {
+		it(`legacy: db.transaction() on ${handle.label} sends BEGIN, which CUBRID rejects before the callback runs`, async () => {
+			await client.query(`DELETE FROM ${table}`);
+			let ran = false;
+			let error: unknown;
+			await handle.on(async (connection) => {
+				error = await drizzle(connection)
+					.transaction(async (tx) => {
+						ran = true;
+						await tx.insert(t).values({ id: 1 });
+					})
+					.then(
+						() => undefined,
+						(e: unknown) => e,
+					);
+			});
+			expect(error).toBeInstanceOf(handle.error);
+			expect(ran).toBe(false);
+			expect(await ids(table)).toEqual([]);
+			expect(pool.stats().active).toBe(0);
+		});
+	}
 
+	it('native: runs statements on a wrapper that forwards them, and refuses db.transaction() before calling the client', async () => {
+		await client.query(`DELETE FROM ${table}`);
+		const calls: string[] = [];
+		const forwarded = manual(client);
+		const wrapper = Object.fromEntries(
+			Object.entries(forwarded).map(([key, method]) => [
+				key,
+				(...args: unknown[]) => {
+					calls.push(key);
+					return (method as (...a: unknown[]) => unknown)(...args);
+				},
+			]),
+		) as typeof forwarded;
+		const db = native.drizzle(wrapper);
+		await db.insert(nt).values({ id: 1 });
+		expect(calls).toEqual(['executePrepared']);
+		calls.length = 0;
+
+		let ran = false;
 		await expect(
 			db.transaction(async (tx) => {
+				ran = true;
 				await tx.insert(nt).values({ id: 2 });
 			}),
 		).rejects.toThrow(
 			'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
 		);
-		expect(statements).toEqual([]);
+		expect(ran).toBe(false);
+		expect(calls).toEqual([]);
+
+		// Writes need executePrepared(), or execute() under binding 'literal'.
+		const { query, queryPrepared } = statementsOf(client);
+		await expect(native.drizzle({ query, queryPrepared }).insert(nt).values({ id: 3 })).rejects.toThrow(
+			'The CUBRID client has no executePrepared() for INSERT, UPDATE and DELETE (cubrid-client 1.3.0 or later)',
+		);
+		await expect(
+			native.drizzle({ query, queryPrepared }, { binding: 'literal' }).insert(nt).values({ id: 3 }),
+		).rejects.toThrow(
+			'The CUBRID client has no execute() for INSERT, UPDATE and DELETE (cubrid-client 1.3.0 or later)',
+		);
 		expect(await ids(table)).toEqual([1]);
 	});
 
@@ -317,20 +419,24 @@ describe('a client without transaction() under the legacy and native entries (cu
 		await db.transaction(async (tx) => {
 			await tx.insert(nt).values({ id: 1 });
 		});
-		await db
-			.transaction(async (tx) => {
+		// A statement sent through the client while the callback runs does not
+		// join the transaction: row 2 is rolled back, row 3 stays.
+		await expect(
+			db.transaction(async (tx) => {
 				await tx.insert(nt).values({ id: 2 });
+				await client.query(`INSERT INTO ${table} VALUES (3)`);
 				throw new Error('roll back');
-			})
-			.catch(() => undefined);
+			}),
+		).rejects.toThrow('roll back');
 
 		// A commit or rollback decided outside a callback: a transaction scope.
+		// Its rollback leaves the statement sent through the client (row 5).
 		const rolledBack = await client.beginTransactionScope();
-		await native.drizzle(rolledBack).insert(nt).values({ id: 3 });
+		await native.drizzle(rolledBack).insert(nt).values({ id: 4 });
+		await client.query(`INSERT INTO ${table} VALUES (5)`);
 		await rolledBack.rollback();
 		const committed = await client.beginTransactionScope();
-		await native.drizzle(committed).insert(nt).values({ id: 4 });
-		await client.query(`INSERT INTO ${table} VALUES (5)`);
+		await native.drizzle(committed).insert(nt).values({ id: 6 });
 		await committed.commit();
 
 		// A wrapper that adds transaction() by delegating to the driver.
@@ -341,12 +447,12 @@ describe('a client without transaction() under the legacy and native entries (cu
 		);
 		await native.drizzle(wrapper).transaction(
 			async (tx) => {
-				await tx.insert(nt).values({ id: 6 });
+				await tx.insert(nt).values({ id: 7 });
 			},
 			{ isolationLevel: 'repeatable read' },
 		);
 
-		expect(await ids(table)).toEqual([1, 4, 5, 6]);
+		expect(await ids(table)).toEqual([1, 3, 5, 6, 7]);
 	});
 });
 

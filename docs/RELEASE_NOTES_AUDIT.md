@@ -189,9 +189,13 @@ connection through the native and legacy entries. PR #271 is the
 implementing PR for those declaration checks; the proposed credit does
 not imply a new runtime feature or widen the verified peer range.
 
-The current [sync workflow](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/.github/workflows/sync-release-notes.yml)
+Historical: the rest of this section describes the sync workflow on
+2026-11-26. Since #289 it only compares the public bodies with
+`docs/releases/**` and changes nothing (see [Public Release bodies](#public-release-bodies)).
+
+The then-current [sync workflow](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/.github/workflows/sync-release-notes.yml)
 (blob `5c19869726be39e63359f0e2af16a4c2ea227c77` on this audit date)
-is not a guarded historical publisher:
+was not a guarded historical publisher:
 
 - A push to main changing any file under `docs/releases/` triggers it;
   it loops over every versioned note with an existing Release.

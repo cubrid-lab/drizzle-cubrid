@@ -569,7 +569,7 @@ Refused before a connection is taken:
 | --- | --- |
 | `isolationLevel: 'read uncommitted'` or any other level | CUBRID has no READ UNCOMMITTED |
 | `accessMode`, `withConsistentSnapshot`, any other config key | CUBRID has no read-only transactions or consistent-snapshot start; cubrid-client options such as `lockTimeout` are not passed yet |
-| A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client 1.3+ client or pool; to replace the 0.x `BEGIN`/`COMMIT` fallback, see [Transactions on a client without `transaction()`](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction) |
+| A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client client or pool (1.4.0 or later, the supported peer range); to replace the 0.x `BEGIN`/`COMMIT` fallback, see [Transactions on a client without `transaction()`](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction) |
 | `isolationLevel` with a client that does not declare isolation support | It would run at the server's default level |
 | Two nested transactions of one level at the same time | They would roll back to the same point of one connection |
 | A config that is not a plain object (`null`, an array); only an own `isolationLevel` is read | |
