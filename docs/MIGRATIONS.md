@@ -178,7 +178,7 @@ transaction ([ADR 0009](adr/0009-cubrid-native-migrations.md)). So:
 - **A failed statement triggers a rollback attempt.** When rollback succeeds, the measured DDL and DML are undone together. Earlier migrations stay applied.
   `migrate()` rejects with a `CubridMigrationError` with `code:
   'statement-failed'`, `migration` (`id`, `name`), `statement` (1-based
-  `index`, `line`, `sql`) and cubrid-client's statement error as `cause`. A failed rollback is available as `rollbackError`, and the driver's transaction error as `transactionError`. Unless the driver confirms rollback, inspect the schema, data and migration record before retrying.
+  `index`, `line`, `sql`) and cubrid-client's statement error as `cause`. A failed rollback is available as `rollbackError`, and the driver's transaction error as `transactionError`. Unless the driver confirms rollback, inspect the schema, data and migration record before retrying. The driver confirms it when its transaction error reports `outcomeUnknown: false` and no `rollbackError`, and the message then ends with "The driver reports that the transaction was rolled back." Otherwise it ends with "The transaction outcome is unknown. …". A custom `transaction()` wrapper that rethrows the callback's error unchanged passes on no driver error, so its failures always get the "outcome is unknown" text, even after a successful rollback.
 - **A failed `COMMIT`** rejects with cubrid-client's error, whose outcome can
   be unknown (`outcomeUnknown`). The statements and the record commit
   together, so the next `migrate()` sees the migration either applied and

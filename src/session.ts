@@ -43,7 +43,7 @@ import * as drizzleUtils from 'drizzle-orm/utils';
 
 import { isCubridTemporalColumn, TEMPORAL_COLUMN_TYPES } from './columns/temporal.js';
 import { fieldsOfRelationalQuery, type RelationalFields } from './dialect.js';
-import { supportsTransactionIsolation } from './native/transaction-isolation.js';
+import { inheritsDriverTransaction, supportsTransactionIsolation } from './native/transaction-isolation.js';
 import { assertUtcDecoding } from './timezone.js';
 
 type QueryRow = Record<string, unknown>;
@@ -87,7 +87,13 @@ export interface CubridTransactionOptions {
 
 /** @deprecated Use `CubridNativeClient` from `drizzle-cubrid`. The 0.x API (drizzle-cubrid/legacy) is removed in 1.0; see docs/MIGRATING_FROM_0X.md. */
 export interface CubridQueryable {
-	/** Set to true on custom clients that apply transaction options.isolationLevel. */
+	/**
+	 * Whether transaction() applies options.isolationLevel: declare true on a
+	 * custom client whose transaction() applies it and false on one that does
+	 * not. Without it, only cubrid-client's standard methods are trusted, and a
+	 * transaction() declaring two parameters is accepted with a deprecation
+	 * warning (docs/NATIVE_API.md#transactions).
+	 */
 	readonly supportsTransactionIsolation?: boolean;
 	query<T extends QueryRow = QueryRow>(sql: string, params?: readonly unknown[]): Promise<T[]>;
 	/**
@@ -202,7 +208,6 @@ function withBinding(client: CubridQueryable, binding: CubridBinding | undefined
 		);
 	}
 	const bound: CubridQueryable = {
-		supportsTransactionIsolation: supportsTransactionIsolation(client),
 		query: client.queryPrepared.bind(client) as CubridQueryable['query'],
 	};
 	if (typeof client.executePrepared === 'function') {
@@ -543,8 +548,9 @@ export class CubridSession<
 	): Promise<T> {
 		if (typeof this.client.transaction === 'function') {
 			const options = toDriverTransactionOptions(config);
-			if (options !== undefined && !supportsTransactionIsolation(this.client)) {
-				// A wrapper may accept options but silently ignore isolationLevel.
+			// A wrapper may accept options but silently ignore isolationLevel. Judge
+			// the client given to drizzle(), not its withBinding() copy.
+			if (options !== undefined && !supportsTransactionIsolation(this.zoneClient, inheritsDriverTransaction)) {
 				throw new Error(
 					'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 				);

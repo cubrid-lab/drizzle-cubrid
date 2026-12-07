@@ -424,6 +424,55 @@ describe('findMany', () => {
 		]);
 	});
 
+	it('reads the snapshot through an undeclared two-parameter transaction() as 0.3.2 did, with a deprecation warning', async () => {
+		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
+		const flags = globalThis as { [WARNED]?: boolean };
+		const nodeProcess = (globalThis as unknown as { process: { emitWarning(...args: unknown[]): void } }).process;
+		delete flags[WARNED];
+		const emitWarning = vi.spyOn(nodeProcess, 'emitWarning').mockImplementation(() => undefined);
+		try {
+			const client = fakeClient([[[1n]], [[10, 1n]]]);
+			const { supportsTransactionIsolation: _, ...unmarked } = client;
+			const undeclared = {
+				...unmarked,
+				transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown) =>
+					client.transaction(callback, options),
+			};
+			const rows = await drizzle(undeclared, { schema }).query.users.findMany({
+				columns: { id: true },
+				with: { posts: { columns: { id: true } } },
+			});
+			expect(rows).toEqual([{ id: 1n, posts: [{ id: 10 }] }]);
+			expect(client.calls[0]).toMatchObject({
+				on: 'tx',
+				method: 'begin',
+				options: { isolationLevel: 'repeatable read' },
+			});
+			expect(emitWarning).toHaveBeenCalledTimes(1);
+			expect(emitWarning.mock.calls[0]?.[1]).toEqual({
+				type: 'DeprecationWarning',
+				code: 'DRIZZLE_CUBRID_TRANSACTION_ISOLATION',
+			});
+		} finally {
+			emitWarning.mockRestore();
+			delete flags[WARNED];
+		}
+	});
+
+	it('reads the snapshot through a declared wrapper with a defaulted options parameter', async () => {
+		const client = fakeClient([[[1n]], [[10, 1n]]]);
+		expect(client.transaction.length).toBe(1);
+		await drizzle(client, { schema }).query.users.findMany({
+			columns: { id: true },
+			with: { posts: { columns: { id: true } } },
+		});
+		expect(client.calls[0]).toMatchObject({
+			on: 'tx',
+			method: 'begin',
+			options: { isolationLevel: 'repeatable read' },
+		});
+	});
+
 	it("refuses a client without transaction() unless relationalReads is 'separate'", async () => {
 		const client = clientWithoutTransactions([]);
 		await expect(drizzle(client, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
@@ -433,16 +482,22 @@ describe('findMany', () => {
 			drizzle(client, { schema, relationalReads: 'client' }).query.users.findMany({ with: { posts: true } }),
 		).rejects.toThrow(/relationalReads: 'client' needs a client with transaction\(\)/);
 		const { supportsTransactionIsolation: _, ...unmarked } = fakeClient();
+		// Undeclared, with a defaulted options parameter (length 1).
 		const noOptions = {
 			...unmarked,
-			transaction: async <T>(callback: (tx: CubridNativeClient) => Promise<T>, _ignored?: unknown) =>
+			transaction: async <T>(callback: (tx: CubridNativeClient) => Promise<T>, _ignored: unknown = {}) =>
 				callback(fakeClient()),
 		};
 		await expect(drizzle(noOptions, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
 			/transaction\(callback, options\)/,
 		);
+		const declaredFalse = { ...fakeClient(), supportsTransactionIsolation: false };
+		await expect(drizzle(declaredFalse, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
+			/supportsTransactionIsolation: true/,
+		);
 		expect(client.calls).toEqual([]);
 		expect(noOptions.calls).toEqual([]);
+		expect(declaredFalse.calls).toEqual([]);
 		expect(() => drizzle(client, { relationalReads: 'always' as never })).toThrow(
 			'Unknown relationalReads string "always"',
 		);
