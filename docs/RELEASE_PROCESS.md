@@ -66,7 +66,25 @@ Later Release PRs need no fold, but the same review applies. `CHANGELOG.md` has 
 5. **Merge** the Release PR (squash; the title stays `chore(main): release X.Y.Z`). Merging only changes `main`: `publish.yml` runs on tags, so nothing is published.
 6. **Before tagging,** run the provenance check and the similarity scan in [PROVENANCE.md](PROVENANCE.md#rerun-before-a-release) on the merge commit.
 7. **Tag** the merge commit on `main` and push the tag: `git tag vX.Y.Z <merge-sha> && git push origin vX.Y.Z`. `publish.yml` checks the tag against `package.json`, runs its gate, publishes the tested tarball to npm and then creates the GitHub Release with generated notes.
-8. **Publish the curated notes.** Because `docs/releases/vX.Y.Z.md` was merged before the GitHub Release existed, run **Actions → Synchronize reviewed GitHub Release notes → Run workflow**; it replaces the generated body with the reviewed note. Check the public Release page.
+8. **Publish the curated notes.** `publish.yml` creates the Release with generated notes, and no workflow copies `docs/releases/vX.Y.Z.md` into it: **Compare reviewed notes with existing GitHub Releases** (`sync-release-notes.yml`) only reads the public bodies and fails on a difference (#289). Replace the body with the reviewed note through the REST API. `gh api` works with every GitHub CLI version; `gh release edit` is missing from old ones, such as the 2.4.0 package of Ubuntu 22.04. From a checkout of this repository, in Bash:
+
+   ```bash
+   set -euo pipefail
+   repo=cubrid-lab/drizzle-cubrid
+   tag=vX.Y.Z
+   git fetch origin main
+   note=$(mktemp)
+   git show "origin/main:docs/releases/$tag.md" > "$note"
+   id=$(gh api "repos/$repo/releases/tags/$tag" --jq .id)
+   # GitHub makes an updated Release the Latest one unless told otherwise;
+   # the new release already is. For any other, stop and use RELEASE_NOTES_QUALITY.md.
+   test "$(gh api "repos/$repo/releases/latest" --jq .id)" = "$id"
+   jq -n --rawfile body "$note" '{body: $body}' |
+     gh api --method PATCH "repos/$repo/releases/$id" --input - > /dev/null
+   gh api "repos/$repo/releases/$id" | jq -e --rawfile body "$note" '.body == $body'
+   ```
+
+   The last command prints `true` when the public body equals the note byte for byte. Then run **Actions → Compare reviewed notes with existing GitHub Releases → Run workflow**, which must report `vX.Y.Z matches` for every tag, and check the public Release page. To correct the body of an older release, follow [Correct an existing public body](RELEASE_NOTES_QUALITY.md#correct-an-existing-public-body) instead.
 9. **Release PR label.** On the next run (any push to `main`, or **Run workflow** on "Prepare reviewed Release PR"), once `X.Y.Z` is on npm and has a non-draft GitHub Release, the workflow removes `autorelease: pending` from the merged `chore(main): release X.Y.Z` PR and adds `autorelease: tagged`. Release Please refuses to open the next Release PR while a merged one keeps `autorelease: pending`; if the automatic step ever fails, remove that label by hand: `gh pr edit <number> --remove-label "autorelease: pending"`.
 
 The workflow refuses to propose a newer version until the version in `package.json` on `main` has **both** a non-draft GitHub Release `vX.Y.Z` and the exact npm version `drizzle-cubrid@X.Y.Z`. Between steps 5 and 7 it therefore logs a notice and does nothing; if it cannot read the GitHub Release (an API error rather than "not found"), it logs a warning and also does nothing.

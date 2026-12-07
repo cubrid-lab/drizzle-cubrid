@@ -10,6 +10,8 @@ At the time of this audit the three published GitHub Release bodies are byte-equ
 
 A merge to `main` that touches `docs/releases/**` triggers `.github/workflows/sync-release-notes.yml`, which runs `gh release edit --notes-file` for every existing tag, so merging the follow-up PR rewrites the three public bodies. That merge needs separate approval with a backup of the current bodies, a remote concurrency check and a fresh API read afterwards (see [RELEASE_NOTES_QUALITY.md](RELEASE_NOTES_QUALITY.md)). Until it is merged, the public bodies keep the text this audit marks as corrected.
 
+That was the workflow at the time of this audit. Since #289 it only compares the public bodies with `docs/releases/**` and changes nothing; a body is updated by hand, as in [RELEASE_PROCESS.md](RELEASE_PROCESS.md#releasing) step 8 or [HISTORICAL_RELEASE_BODY_REPAIRS.md](HISTORICAL_RELEASE_BODY_REPAIRS.md).
+
 ## Tags, commits and published artifacts
 
 All three tags are lightweight tags. Each npm tarball's `gitHead` equals the tag commit, and its `engines` and `peerDependencies` equal `package.json` at the tag.

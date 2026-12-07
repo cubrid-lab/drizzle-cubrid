@@ -217,6 +217,139 @@ describe('transactions run on a driver-owned connection (#185)', () => {
 	});
 });
 
+// A client without transaction(): the legacy entry falls back to the client's
+// beginTransaction()/commit()/rollback() or to SQL BEGIN/COMMIT; the native
+// entry refuses db.transaction() on it (cubrid-client#304, docs/MIGRATING_FROM_0X.md).
+describe('a client without transaction() under the legacy and native entries (cubrid-client#304)', () => {
+	const table = name('notx');
+	const t = cubridTable(table, { id: int('id').primaryKey() });
+	const nt = native.cubridTable(table, { id: native.integer().primaryKey() });
+	const statementsOf = (c: CubridClient) => ({
+		query: c.query.bind(c),
+		queryPrepared: c.queryPrepared.bind(c),
+		execute: c.execute.bind(c),
+		executePrepared: c.executePrepared.bind(c),
+	});
+	const manual = (c: CubridClient) => ({
+		...statementsOf(c),
+		beginTransaction: c.beginTransaction.bind(c),
+		commit: c.commit.bind(c),
+		rollback: c.rollback.bind(c),
+	});
+
+	beforeAll(() => createTable(table, 'id INT PRIMARY KEY'), DDL_TIMEOUT);
+
+	it('legacy: the beginTransaction() fallback runs on the shared connection, so an unrelated statement joins it', async () => {
+		await client.query(`DELETE FROM ${table}`);
+		const db = drizzle(manual(client));
+		await db.transaction(async (tx) => {
+			await tx.insert(t).values({ id: 1 });
+		});
+		await db
+			.transaction(async (tx) => {
+				await tx.insert(t).values({ id: 2 });
+				throw new Error('roll back');
+			})
+			.catch(() => undefined);
+		expect(await ids(table)).toEqual([1]);
+
+		let entered!: () => void;
+		let release!: () => void;
+		const inside = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const rolledBack = db
+			.transaction(async (tx) => {
+				await tx.insert(t).values({ id: 3 });
+				entered();
+				await gate;
+				throw new Error('roll back');
+			})
+			.catch((error: Error) => error.message);
+		await inside;
+		await client.query(`INSERT INTO ${table} VALUES (4)`);
+		release();
+
+		expect(await rolledBack).toBe('roll back');
+		expect(await ids(table)).toEqual([1]);
+	});
+
+	it('legacy: without beginTransaction() the fallback sends BEGIN, which CUBRID rejects', async () => {
+		await client.query(`DELETE FROM ${table}`);
+		const statements: string[] = [];
+		const db = drizzle(statementsOf(client), { logger: { logQuery: (query) => statements.push(query) } });
+
+		const error = await db
+			.transaction(async (tx) => {
+				await tx.insert(t).values({ id: 1 });
+			})
+			.catch((e: unknown) => e);
+
+		expect(error).toBeInstanceOf(QueryError);
+		expect(statements).toEqual(['begin']);
+		expect(await ids(table)).toEqual([]);
+	});
+
+	it('native: accepts the client for statements and refuses db.transaction() before anything is sent', async () => {
+		await client.query(`DELETE FROM ${table}`);
+		const statements: string[] = [];
+		const db = native.drizzle(manual(client), { logger: { logQuery: (query) => statements.push(query) } });
+		await db.insert(nt).values({ id: 1 });
+		statements.length = 0;
+
+		await expect(
+			db.transaction(async (tx) => {
+				await tx.insert(nt).values({ id: 2 });
+			}),
+		).rejects.toThrow(
+			'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
+		);
+		expect(statements).toEqual([]);
+		expect(await ids(table)).toEqual([1]);
+	});
+
+	it('native: the migrated forms commit and roll back on a connection of their own', async () => {
+		await client.query(`DELETE FROM ${table}`);
+		const db = native.drizzle(client);
+		await db.transaction(async (tx) => {
+			await tx.insert(nt).values({ id: 1 });
+		});
+		await db
+			.transaction(async (tx) => {
+				await tx.insert(nt).values({ id: 2 });
+				throw new Error('roll back');
+			})
+			.catch(() => undefined);
+
+		// A commit or rollback decided outside a callback: a transaction scope.
+		const rolledBack = await client.beginTransactionScope();
+		await native.drizzle(rolledBack).insert(nt).values({ id: 3 });
+		await rolledBack.rollback();
+		const committed = await client.beginTransactionScope();
+		await native.drizzle(committed).insert(nt).values({ id: 4 });
+		await client.query(`INSERT INTO ${table} VALUES (5)`);
+		await committed.commit();
+
+		// A wrapper that adds transaction() by delegating to the driver.
+		const wrapper = Object.defineProperty(
+			{ ...manual(client), transaction: client.transaction.bind(client) },
+			'supportsTransactionIsolation',
+			{ value: true },
+		);
+		await native.drizzle(wrapper).transaction(
+			async (tx) => {
+				await tx.insert(nt).values({ id: 6 });
+			},
+			{ isolationLevel: 'repeatable read' },
+		);
+
+		expect(await ids(table)).toEqual([1, 4, 5, 6]);
+	});
+});
+
 describe('transaction semantics', () => {
 	const table = name('txsem');
 	const t = cubridTable(table, { id: int('id').primaryKey() });
