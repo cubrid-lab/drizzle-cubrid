@@ -447,18 +447,18 @@ describe('iterator() refusals before anything is sent', () => {
 	});
 });
 
-// Characterizes behavior pending #272; change these assertions deliberately when #272 is decided.
-//
-// A cubrid-client transaction client (the tx of client.transaction() or
-// pool.transaction(), a beginTransactionScope() handle) passed to drizzle()
-// directly. From cubrid-client 1.5.0 it has stream(); with 1.4 it has none.
-// pool.connection()'s connection has stream() from 1.4 on. The live suite
-// (tests/integration.test.ts) pins the same behavior on real objects.
-describe('iterator() on a cubrid-client transaction client passed to drizzle() (pending #272)', () => {
+// Supported (#272): a cubrid-client transaction client (the tx of
+// client.transaction() or pool.transaction(), a beginTransactionScope() handle)
+// passed to drizzle() directly. From cubrid-client 1.5.0 it has stream() and
+// iterator() streams through it under the usual binding rules; with 1.4 it has
+// none and iterator() is refused. pool.connection()'s connection has stream()
+// from 1.4 on. The live suite (tests/integration.test.ts) pins the same
+// behavior on real objects, and what ending the transaction does to an open stream.
+describe('iterator() on a cubrid-client transaction client passed to drizzle() (#272)', () => {
 	const NO_STREAM =
 		'The CUBRID client has no stream() for iterator() (a cubrid-client 1.4 or later client or pool has one; transaction clients have one from 1.5.0)';
 	const PREPARED_REFUSED =
-		"iterator() is refused under binding 'prepared': cubrid-client 1.4's stream() sends values only as SQL literals, and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
+		"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
 	const IN_DB_TRANSACTION =
 		'iterator() is not supported inside db.transaction(): await the select in the transaction, or stream with db outside it';
 

@@ -133,10 +133,12 @@ export interface CubridAbortSignal {
 export interface CubridStreamOptions {
 	/**
 	 * Under `binding: 'prepared'` (the default), `true` accepts that this
-	 * stream sends its values as SQL literals, which cubrid-client 1.4's
-	 * `stream()` always does: CUBRID compares some values differently as
-	 * literals than as typed binds (a NULL in `OR` under `NOT`, trailing spaces
-	 * in `LIKE`), so the stream can return other rows than `execute()`.
+	 * stream sends its values as SQL literals, as every `iterator()` does
+	 * (cubrid-client 1.4.0, the peer floor, cannot stream with typed binds
+	 * and ignores `binding: 'prepared'`): CUBRID compares some values
+	 * differently as literals than as typed binds (a NULL in `OR` under `NOT`,
+	 * trailing spaces in `LIKE`), so the stream can return other rows than
+	 * `execute()`.
 	 * Without it, `iterator()` is refused under that binding. Under
 	 * `binding: 'literal'` it changes nothing.
 	 */
@@ -279,9 +281,9 @@ export interface CubridNativeClient {
 	execute?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	executePrepared?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	/**
-	 * Reads a SELECT's rows one server reply at a time, writing the values
-	 * into the SQL text as escaped literals (cubrid-client 1.4's `stream()`);
-	 * `iterator()` needs it.
+	 * Reads a SELECT's rows one server reply at a time; `iterator()` needs it
+	 * and calls it without `binding`, so the values are written into the SQL
+	 * text as escaped literals.
 	 */
 	stream?(
 		sql: string,
@@ -509,14 +511,17 @@ export class CubridSession {
 	 * The rows of a SELECT one at a time, as arrays in select-list order, from
 	 * cubrid-client's `stream()`, which sends the values as SQL literals. When
 	 * called it refuses, before anything is sent: a transaction level that
-	 * ended; anything inside `db.transaction()` (cubrid-client 1.4's
-	 * transaction client has no `stream()`); a client without `stream()`; bad
+	 * ended; anything inside `db.transaction()`, whatever the driver's
+	 * transaction client provides; a client without `stream()`; bad
 	 * options or an array parameter; and, under `binding: 'prepared'`, a
 	 * stream without `{ literal: true }`, since literals can match other rows
 	 * than typed binds (cubrid-lab/cubrid-client#307). The statement is sent,
 	 * and the UTC-decoding check made, on the first read; ending the iteration
 	 * early (`break`, `return()`, a throw) closes cubrid-client's stream, which
-	 * releases the cursor and a pool's connection.
+	 * releases the cursor and a pool's connection. On a transaction client
+	 * passed to `drizzle()` (cubrid-client 1.5.0 or later) the stream reads
+	 * inside that transaction, and what a commit or rollback does to an open
+	 * stream is the driver's contract (docs/NATIVE_API.md#streaming).
 	 */
 	streamRows(
 		sql: string,
@@ -539,7 +544,7 @@ export class CubridSession {
 		}
 		if (this.binding === 'prepared' && !literal) {
 			throw new Error(
-				"iterator() is refused under binding 'prepared': cubrid-client 1.4's stream() sends values only as SQL literals, and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)",
+				"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)",
 			);
 		}
 		refuseArrayParams(params);
