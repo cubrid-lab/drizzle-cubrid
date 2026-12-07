@@ -501,23 +501,39 @@ and `CubridPool` declare their zone and are never probed, and for a custom
 client that declares none the zone probe runs on that outer client or pool,
 not inside the transaction.
 
-The adapter recognizes a driver's `supportsTransactionIsolation: true`
-capability and standard transaction methods from earlier builds, including
-equivalent ESM and CommonJS builds. Bundling or minifying an earlier driver
-separately from the adapter can change those methods' source text. If your
-bundled driver has no capability property, declare it when you pass the
-client or pool to Drizzle.
+An isolation level, explicit or the [default relational
+snapshot](#consistency-and-connections), is passed to
+`transaction(callback, options)` only when the client can apply it:
+
+| Client | Isolation level |
+| --- | --- |
+| `supportsTransactionIsolation` is `true` | Accepted |
+| `supportsTransactionIsolation` is `false` | Refused before anything is sent |
+| cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted. Includes cubrid-client 1.4 to 1.6, which have no capability property, and both of their ESM and CommonJS builds |
+| No declaration, `transaction()` declares two or more parameters | Accepted as in 0.3.2, with a one-time `DeprecationWarning` (code `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`). Declare the capability instead |
+| No declaration, fewer parameters (`(callback, options = {})` or `(...args)`) | Refused before anything is sent |
+
+cubrid-client releases that report `supportsTransactionIsolation` from a
+read-only getter report `false` when instrumentation replaces
+`transaction()`. That means the driver cannot vouch for the replacement, so
+the adapter treats it as undeclared and applies the parameter rule above,
+as 0.3.2 did. A `false` that you declare yourself is always a refusal.
+
+Declare the capability on a custom wrapper, or on a client or pool whose
+`transaction()` a bundler, minifier or instrumentation changed, when you pass
+it to Drizzle. `Object.defineProperty` works on a plain object and on a
+cubrid-client instance whose capability is a getter, where `Object.assign`
+throws a `TypeError`:
 
 ```ts
-const db = drizzle(Object.assign(pool, { supportsTransactionIsolation: true as const }));
+const db = drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', { value: true }));
 ```
 
-Set the capability only when `transaction(callback, options)` applies the
-requested isolation level. A wrapper must forward the options to a driver
-that applies them. This contract covers both explicit isolation and the
-[default relational snapshot](#consistency-and-connections). Without the
-capability, use an unconfigured transaction or choose a `relationalReads`
-mode your client supports.
+Declare `true` only when `transaction(callback, options)` applies the
+requested isolation level, for example by forwarding the options to a driver
+that applies them. Declare `false` for a wrapper that ignores them; with it,
+use an unconfigured transaction or choose a `relationalReads` mode your client
+supports.
 
 | Behavior | Details |
 | --- | --- |
@@ -740,7 +756,7 @@ reads, a new connection per query) and `'client'` (no reconnects, statements
 may see different commits). cubrid-client's settings are private, so the
 dialect cannot tell what level a pool was created with.
 
-The default `'snapshot'` uses the standard client or pool transaction method, or a custom client declaring `supportsTransactionIsolation: true`. The `'client'` mode needs only `transaction()`. For any other client
+The default `'snapshot'` needs a client that can apply an isolation level, as described in [Transactions](#transactions): the standard client or pool transaction method, or a client declaring `supportsTransactionIsolation: true`. The `'client'` mode needs only `transaction()`. For any other client
 a query with `with` is refused before anything is sent unless
 `relationalReads: 'separate'` is given.
 

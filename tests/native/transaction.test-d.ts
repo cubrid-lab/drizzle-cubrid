@@ -69,3 +69,15 @@ describe('transaction', () => {
 		db.transaction(() => 1);
 	});
 });
+
+describe('declaring the isolation capability (docs/NATIVE_API.md#transactions)', () => {
+	it('compiles the documented Object.defineProperty form for a pool, a client and a read-only getter', () => {
+		expectTypeOf(drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', { value: true }))).toEqualTypeOf(
+			drizzle(pool),
+		);
+		drizzle(Object.defineProperty(client, 'supportsTransactionIsolation', { value: true }));
+		// cubrid-client #338 types the capability as a getter.
+		const withGetter = pool as CubridPool & { readonly supportsTransactionIsolation: boolean };
+		drizzle(Object.defineProperty(withGetter, 'supportsTransactionIsolation', { value: true }));
+	});
+});
