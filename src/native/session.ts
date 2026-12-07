@@ -14,7 +14,11 @@ import type { Logger } from 'drizzle-orm';
 import { describeValue } from './columns/common.js';
 import { quoteIdentifier } from './dialect.js';
 import { assertUtcDecoding } from './timezone.js';
-import { supportsTransactionIsolation, type TransactionIsolationSource } from './transaction-isolation.js';
+import {
+	judgesTransactionMethod,
+	supportsTransactionIsolation,
+	type TransactionIsolationSource,
+} from './transaction-isolation.js';
 
 const driverTransactionMethods = [CubridClient.prototype.transaction, CubridPool.prototype.transaction];
 const driverTransactionSources = driverTransactionMethods.map((method) => Function.prototype.toString.call(method));
@@ -34,6 +38,21 @@ export function isDriverTransaction(client: TransactionIsolationSource): boolean
 		!Object.hasOwn(client, 'transaction') &&
 		driverTransactionSources.includes(Function.prototype.toString.call(transaction))
 	);
+}
+
+const driverCapabilityGetters = [CubridClient.prototype, CubridPool.prototype].map(
+	(prototype) => Object.getOwnPropertyDescriptor(prototype, 'supportsTransactionIsolation')?.get,
+);
+
+/**
+ * True for the `supportsTransactionIsolation` getter of the installed
+ * cubrid-client's `CubridClient` or `CubridPool` (cubrid-client #338), by
+ * identity, so renamed classes in a minified bundle are still recognized. A
+ * client from another copy of the driver (its other module format) is
+ * recognized by behavior instead (judgesTransactionMethod).
+ */
+export function isDriverCapabilityGetter(getter: (this: unknown) => unknown): boolean {
+	return driverCapabilityGetters.includes(getter) || judgesTransactionMethod(getter);
 }
 
 /**
@@ -597,7 +616,7 @@ export class CubridSession {
 				'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
 			);
 		}
-		if (options !== undefined && !supportsTransactionIsolation(client, isDriverTransaction)) {
+		if (options !== undefined && !supportsTransactionIsolation(client, isDriverTransaction, isDriverCapabilityGetter)) {
 			// transaction(callback) alone would silently run at the default level.
 			throw new Error(
 				'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
@@ -650,7 +669,7 @@ export class CubridSession {
 		const transaction = this.client.transaction;
 		if (
 			typeof transaction !== 'function' ||
-			(mode === 'snapshot' && !supportsTransactionIsolation(this.client, isDriverTransaction))
+			(mode === 'snapshot' && !supportsTransactionIsolation(this.client, isDriverTransaction, isDriverCapabilityGetter))
 		) {
 			throw new Error(
 				mode === 'snapshot'
