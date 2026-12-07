@@ -1,6 +1,12 @@
-# Release and compatibility policy (proposed)
+# Release and compatibility policy
 
-> **Decision stage:** Draft policy for review, 2026-11-07. This document is a release contract proposal; no version, tag, dependency or publication workflow changes are made by this PR. Architecture/implementation follow only after approval and merge.
+> **Status.** This policy was drafted on 2026-11-07 (#168). Its parts now have different standing:
+>
+> - **Accepted decisions:** release governance ([ADR 0001](adr/0001-release-governance.md)), database correctness evidence ([ADR 0002](adr/0002-database-correctness-evidence.md)), the migration mechanics ([ADR 0009](adr/0009-cubrid-native-migrations.md)), Node 18 consumer support through 1.x ([ADR 0006](adr/0006-node-18-support-through-1x.md)), and the native root with removal of `drizzle-cubrid/legacy` in 1.0 ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). The [ADR index](adr/README.md) records when each was accepted. Detail in this policy that no accepted ADR states has not been separately accepted.
+> - **Implemented automation:** Release Please Release PRs and the tag-triggered publication gate in `.github/workflows/publish.yml` ([RELEASE_PROCESS.md](RELEASE_PROCESS.md)).
+> - **Still open, decided by the maintainer:** the reviewed 1.0 public API, the peer ranges for the 1.0 candidate, the 1.0 stability contract of the migrator and `generateInitialMigration()`, and design sign-off ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155)); whether to raise the `cubrid-client` floor (typed-bind streaming, [#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298), depends on that decision and does not make it); and which CUBRID server versions 1.0 supports. The rules below that concern these remain proposed policy until those decisions are recorded.
+>
+> Package version, peer ranges and the Node engine are read from `package.json`; [COMPATIBILITY.md](COMPATIBILITY.md) records what was measured.
 
 ## TypeScript Drizzle adapter correctness and verification
 
@@ -27,7 +33,7 @@ A release's **version, supported runtime/database ranges, published package expo
 
 ## Node.js 18 compatibility for every 1.x adapter release
 
-**Approved direction for design, pending ADR review:** The first stable `drizzle-cubrid@1.0.0` and **all subsequent 1.x MINOR/PATCH/maintenance releases** must retain **`engines.node >=18`**. A Node minimum above 18 is a possible future **2.0 MAJOR** change only, subject to separately reviewed breaking-change policy, migration notes and actual downstream/driver compatibility. `cubrid-client@1.x` retains Node 18 throughout its own 1.x generation. These compatibility promises do not force identical minor/patch numbers or automatic major bumps between packages.
+**Accepted in [ADR 0006](adr/0006-node-18-support-through-1x.md) (2026-11-20, #260):** The first stable `drizzle-cubrid@1.0.0` and **all subsequent 1.x MINOR/PATCH/maintenance releases** must retain **`engines.node >=18`**. A Node minimum above 18 is a possible future **2.0 MAJOR** change only, subject to separately reviewed breaking-change policy, migration notes and actual downstream/driver compatibility. `cubrid-client@1.x` retains Node 18 throughout its own 1.x generation. These compatibility promises do not force identical minor/patch numbers or automatic major bumps between packages.
 
 A modern Node 22 compiler/Vitest/lint development job is independent of a required **Node 18 external npm-tarball ESM/CJS consumer smoke**, using tested `cubrid-client` and `drizzle-orm` versions. Incompatible Vitest toolchain under Node 18 does not justify raising the 1.x consumer minimum or counting a cancelled Node 18 lane as successful. Maintain modern toolchain/coverage checks separately and fail closed when the Node 18 consumer check does not run or fails. See [ADR 0006](adr/0006-node-18-support-through-1x.md) and [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100).
 
@@ -78,9 +84,9 @@ Release automation may prepare a candidate PR, but **must not skip the review, r
 
 **Scope:** This is a policy requirement. Existing green CI runs are not reclassified as complete integration evidence. Implementation of new CI jobs, server provisioning and tests must be separately reviewed. No automatic 1.0 release is authorized by this document.
 
-**Drizzle-specific blocker:** `.github/workflows/ci.yml` runs the live suite (`tests/integration.test.ts`) against CUBRID 11.4 only. Release preflight must extend it to every server version claimed as supported and to independently generated SQL, Drizzle type mapping, relational queries and any advertised migration behavior; today it covers transactions, joins, write metadata, collections and value binding. The available `cubrid-client@1.x` driver test matrix does **not** certify `drizzle-cubrid`.
+**Drizzle-specific blocker:** `.github/workflows/ci.yml` runs the live suite (`tests/integration.test.ts`) against CUBRID 11.4 only. Release preflight must extend it to every server version claimed as supported and to independently generated SQL, Drizzle type mapping, relational queries and any advertised migration behavior; [COMPATIBILITY.md](COMPATIBILITY.md) lists what it covers today. The available `cubrid-client@1.x` driver test matrix does **not** certify `drizzle-cubrid`.
 
-Implementation tracker: [#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164), [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163).
+The live 11.4 lanes came from [#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164) and the migrator from [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163), both closed. Testing further server versions needs its own scope and evidence ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155)); [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304) records a known failure on CUBRID 10.2, an untested version.
 
 ## 1.0 release gate
 
@@ -90,7 +96,7 @@ Design PRs may be developed as drafts in parallel, but **must not be treated as 
 
 ## TypeScript / Drizzle policy
 
-- Current declared package version: `0.2.1`. Peer ranges are `drizzle-orm >=0.44.1 <0.46.0` and `cubrid-client >=1.4.0 <2.0.0`; [peer dependency compatibility](COMPATIBILITY.md) records which versions were measured and how.
+- The declared package version and peer ranges are in `package.json`; [peer dependency compatibility](COMPATIBILITY.md) records which versions were measured and how.
 - Target `drizzle-cubrid@1.0.0` only after its independent CUBRID SQL dialect, types, execution, transactions, and any advertised migrations are validated. The target driver-generation is verified `cubrid-client@1.x`; do not assume the full 1.x interval works without tests.
 - Drizzle ORM API/SQL compiler compatibility is an **independent** axis from the driver version. Bound peer ranges after checking the oldest and newest versions actually verified.
 - ESM/CJS exports, emitted `.d.ts`, public schema/query inference and Node.js minimum are versioned APIs. Test an installed `npm pack` tarball with real ESM/CJS/TypeScript consumers, not only in-repo imports.
@@ -98,4 +104,4 @@ Design PRs may be developed as drafts in parallel, but **must not be treated as 
 - `.github/workflows/publish.yml` publishes the exact tarball only after the live CUBRID 11.4 suite (lockfile and floor peers), TypeScript Cookbook recipes, Node 18 consumer, unit tests and lint have passed. Release Please (`.github/workflows/release-please.yml`) proposes the version, lockfile and CHANGELOG in a reviewed Release PR. A maintainer pushes the tag that triggers publication. Automatic tagging or publication changes require separate independent security review. [CI release gate](CI_VALIDATION.md#release-gate) · [Release process](RELEASE_PROCESS.md)
 - Align the minimum tested npm consumer Node/Drizzle/driver versions with the build toolchain without silently dropping advertised Node support.
 
-Related: [version/peer policy #151](https://github.com/cubrid-lab/drizzle-cubrid/issues/151), [native dialect #155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155), [draft architecture PR #166](https://github.com/cubrid-lab/drizzle-cubrid/pull/166).
+Related: [version/peer policy #151](https://github.com/cubrid-lab/drizzle-cubrid/issues/151) (closed), [native dialect and remaining 1.0 decisions #155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155), [legacy removal #192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192), [architecture ADR 0003](adr/0003-native-architecture-boundaries.md) (first proposed in PR #166).
