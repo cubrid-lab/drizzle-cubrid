@@ -20,91 +20,124 @@ Project knowledge base for AI coding agents.
 
 ## Project Overview
 
-**drizzle-cubrid** is a Drizzle ORM dialect for the CUBRID relational database.
-It extends Drizzle's `mysql-core` infrastructure to provide type-safe schema definitions,
-query building, and migration support for CUBRID via the `cubrid-client` TypeScript driver.
+**drizzle-cubrid** is a community-maintained Drizzle ORM dialect for the CUBRID
+relational database. Since 0.3 the root entry `drizzle-cubrid` is the
+CUBRID-native dialect in `src/native/`, built on Drizzle's database-neutral
+modules ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)), with no
+MySQL or other foreign-database implementation
+([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). It talks to
+CUBRID only through the `cubrid-client` TypeScript driver. The earlier API built
+on Drizzle's `mysql-core` classes is deprecated and kept only at
+`drizzle-cubrid/legacy` until 1.0
+([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
 
 - **Language**: TypeScript (ES2022+, strict mode)
-- **Framework**: Drizzle ORM (mysql-core)
+- **Framework**: Drizzle ORM, database-neutral modules only in native code
 - **License**: MIT
-- **Version**: 0.1.0
+
+### Where current facts live
+
+This file describes how to work in the repository; it does not repeat facts
+that change from release to release. Read them from their sources:
+
+- **Package version, entry points, peer ranges, Node engine and scripts:**
+  [`package.json`](package.json).
+- **Measured peer and server compatibility:** [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+- **Accepted decisions:** the [ADR index](docs/adr/README.md).
+- **Public API and its refusals:** [docs/NATIVE_API.md](docs/NATIVE_API.md),
+  [docs/MIGRATIONS.md](docs/MIGRATIONS.md) and, for the deprecated API,
+  [docs/MIGRATING_FROM_0X.md](docs/MIGRATING_FROM_0X.md).
+- **Released, outstanding and deferred work:** [ROADMAP.md](ROADMAP.md).
+- **CI and release gates:** [docs/CI_VALIDATION.md](docs/CI_VALIDATION.md),
+  [docs/RELEASE_POLICY.md](docs/RELEASE_POLICY.md) and
+  [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
+
+A PR that changes behavior, architecture, entry points, commands, CI or
+compatibility updates the affected guidance (this file, CONTRIBUTING.md and the
+documents above) in the same PR, under the existing review rules.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
     A[drizzle-cubrid/] --> B[src/]
-    B --> B0[native/ - CUBRID-native dialect; native/index.ts is the root entry drizzle-cubrid]
-    B --> B1[legacy.ts - deprecated 0.x entry drizzle-cubrid/legacy]
-    B --> B2[driver.ts - Driver and drizzle factory]
-    B --> B3[session.ts - Session, prepared query, transaction]
-    B --> B4[columns.ts - mysql-core re-exports plus CUBRID columns]
-    B --> B5[table.ts - cubridTable schema builder]
-    B --> B6[types.ts - SET, MULTISET, SEQUENCE, MONETARY]
-    A --> C[tests/]
-    C --> C1[session.test.ts - Session and transaction tests]
-    C --> C2[driver.test.ts - drizzle factory tests]
-    C --> C3[columns.test.ts - Column compilation tests]
-    C --> C4[types.test.ts - Custom type tests]
-    C --> C5[query.test.ts - Query builder integration tests]
-    C --> C6[integration.test.ts - Live DB tests]
-    A --> D[docs/]
-    D --> D1[PRD.md - Product requirements]
-    A --> E[package.json]
-    A --> F[tsconfig.json]
-    A --> G[tsup.config.ts]
-    A --> H[vitest.config.ts]
-    A --> I[README.md]
+    B --> N[native/ - CUBRID-native dialect]
+    N --> N1[index.ts - root entry drizzle-cubrid, alias drizzle-cubrid/native]
+    N --> N2[migrator.ts - drizzle-cubrid/migrator, alias drizzle-cubrid/native/migrator]
+    N --> N3[db.ts, session.ts - drizzle factory, database, session, transactions]
+    N --> N4[select.ts, dml.ts, relational.ts, dialect.ts - query building and SQL]
+    N --> N5[table.ts, columns/, foreign-keys.ts, ddl.ts - schema and codecs]
+    N --> N6[internal.ts - the only access to Drizzle internals, ADR 0007]
+    N --> N7[removed.ts - root placeholders for 0.x names]
+    B --> L[legacy.ts - deprecated 0.x entry drizzle-cubrid/legacy]
+    L --> L1[driver.ts, session.ts, dialect.ts, table.ts, columns.ts, columns/, types.ts, timezone.ts - 0.x modules on mysql-core]
+    A --> C[tests/ - unit tests; tests/native/ for the native API]
+    A --> S[scripts/ - boundary, provenance, live-result and packed-package checks]
+    A --> D[docs/ - API guides, ADRs, compatibility, release policy]
 ```
 
-### Module Responsibilities
+`tsup.config.ts` builds three entries: `index` from `src/native/index.ts`,
+`legacy` from `src/legacy.ts` and `native-migrator` from
+`src/native/migrator.ts`. `package.json` `exports` maps `.` and `./native` to
+`dist/index.*`, `./migrator` and `./native/migrator` to `dist/native-migrator.*`,
+and `./legacy` to `dist/legacy.*`.
 
-The rows for `driver.ts`, `session.ts`, `columns.ts`, `table.ts` and `types.ts` describe the deprecated 0.x API (`drizzle-cubrid/legacy`); the native dialect is in `src/native/` ([docs/NATIVE_API.md](docs/NATIVE_API.md)).
+### Native modules (current implementation)
 
 | Module | Role |
 |---|---|
-| `driver.ts` | `CubridDriver` class creates sessions. `CubridDatabase` extends `MySqlDatabase`. `drizzle()` factory function creates database instance from `CubridClient`. |
-| `session.ts` | `CubridSession` extends `MySqlSession` — bridges `cubrid-client` into Drizzle's query system. `CubridPreparedQuery` extends `MySqlPreparedQuery` — executes SQL via `client.query()`. `CubridTransaction` extends `MySqlTransaction` — transaction lifecycle. |
-| `columns.ts` | Re-exports all mysql-core column types + defines CUBRID-specific columns (SET, MULTISET, SEQUENCE, MONETARY). |
-| `table.ts` | `cubridTable()` — table schema builder function (wraps `mysqlTable` with CUBRID defaults). |
-| `types.ts` | Custom Drizzle column types for CUBRID: `CubridSet`, `CubridMultiset`, `CubridSequence`, `CubridMonetary`. |
-| `native/index.ts` | Public API of the root entry `drizzle-cubrid` (and its alias `drizzle-cubrid/native`) since 0.3 (ADR 0010). |
-| `legacy.ts` | The deprecated 0.x entry `drizzle-cubrid/legacy`: re-exports the MySQL-based modules below and emits the `DRIZZLE_CUBRID_LEGACY` warning once (`deprecation.ts`). Removed in 1.0. |
+| `native/index.ts` | Public API of `drizzle-cubrid` and its alias `drizzle-cubrid/native` |
+| `native/db.ts` | `drizzle(client, config?)`, `CubridDatabase`, `CubridTransaction` |
+| `native/session.ts` | `CubridSession`, the transaction scope and savepoints, and `CubridNativeClient`, the interface the dialect needs from the driver |
+| `native/select.ts`, `native/dml.ts`, `native/relational.ts` | SELECT and set operations, INSERT/UPDATE/DELETE, relational queries |
+| `native/dialect.ts` | SQL rendering, binding and row decoding |
+| `native/table.ts`, `native/columns/`, `native/foreign-keys.ts` | `cubridTable()`, column builders and codecs, constraints and indexes |
+| `native/ddl.ts`, `native/migrator.ts`, `native/migration-sql.ts` | `generateInitialMigration()` and the SQL-file migrator ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) |
+| `native/internal.ts` | Typed accessors for the Drizzle internals ADR 0007 allows; no other native file touches them |
+| `native/removed.ts` | Placeholders that throw `CubridRemovedExportError` for 0.x names at the root |
 
-### Drizzle Extension Pattern
+### Legacy 0.x modules (maintenance only)
 
-drizzle-cubrid follows the same pattern as `drizzle-orm/mysql2` and `drizzle-orm/mysql-proxy`:
+These modules back the deprecated `drizzle-cubrid/legacy` entry. They extend
+Drizzle's `mysql-core` classes, which the native dialect must never do; change
+them only to fix a defect in the deprecated API, and do not copy their pattern
+into `src/native`. Their findings are pinned in
+`scripts/dialect-boundary-baseline.json` until #192 removes them for 1.0.
 
-```mermaid
-flowchart TD
-    A[MySqlDialect from mysql-core<br/>SQL generation reused as-is] --> B[MySqlSession abstract<br/>Session interface]
-    B --> C[CubridSession implementation<br/>Bridges cubrid-client]
-    C --> D[CubridPreparedQuery implementation<br/>Executes via client.query()]
-    D --> E[CubridTransaction implementation<br/>Transaction lifecycle]
-    E --> F[CubridDatabase extends MySqlDatabase<br/>User-facing database instance]
-    F --> G[drizzle(client) factory<br/>Entry point]
-```
+| Module | Role |
+|---|---|
+| `legacy.ts` | Re-exports the modules below and emits the `DRIZZLE_CUBRID_LEGACY` warning once (`deprecation.ts`) |
+| `driver.ts` | `drizzle()` for the 0.x API; `CubridDatabase` extends `MySqlDatabase` |
+| `session.ts` | `CubridSession`, `CubridPreparedQuery` and `CubridTransaction` extend the MySQL session, prepared-query and transaction classes |
+| `columns.ts`, `columns/` | Re-exports of `mysql-core` column builders plus CUBRID collection and temporal columns |
+| `table.ts` | `cubridTable()` wrapping `mysqlTable` |
+| `types.ts` | `CubridSet`, `CubridMultiset`, `CubridSequence`, `CubridMonetary` custom types |
 
-### cubrid-client API (Driver We Wrap)
+### Native Drizzle extension pattern
 
-```typescript
-// Key interfaces from cubrid-client
-interface CubridClient {
-  query<T>(sql: string, params?: QueryParams): Promise<T[]>;
-  transaction<T>(callback: (tx: TransactionClient) => Promise<T>): Promise<T>;
-  close(): Promise<void>;
-}
+There is no public Drizzle dialect API, so the native dialect is a scoped
+standalone implementation on Drizzle's database-neutral modules
+([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)):
 
-interface TransactionClient {
-  query<T>(sql: string, params?: QueryParams): Promise<T[]>;
-  commit(): Promise<void>;
-  rollback(): Promise<void>;
-}
+- Import Drizzle only from `drizzle-orm` or the neutral subpaths ADR 0007 lists;
+  never from a `*-core` folder or another driver adapter.
+- Reuse Drizzle's neutral types, `sql`, operators and relations config;
+  drizzle-cubrid owns the builders, SQL compiler, row mapping, session and codecs.
+- Touch Drizzle internals only through `src/native/internal.ts`.
+- `scripts/check-dialect-boundary.mjs` (`npm run check:boundary`) enforces these
+  rules on `src` and on the packed tarball; see
+  [CONTRIBUTING.md](CONTRIBUTING.md#foreign-dialect-boundary).
 
-type QueryParam = string | number | boolean | bigint | Date | Buffer | null;
-type QueryParams = readonly QueryParam[];
-type QueryResultRow = Record<string, unknown>;
-```
+### Driver boundary (`cubrid-client`)
+
+The native dialect needs only what `CubridNativeClient` in
+`src/native/session.ts` declares: `query()`, and where a feature needs them
+`queryPrepared()`, `execute()`, `executePrepared()`, `stream()` and
+`transaction(callback, { isolationLevel })`, plus an optional
+`supportsTransactionIsolation` declaration. `CubridClient` and `CubridPool` from
+`cubrid-client` provide them. Use the driver's public API only; supported driver
+versions are the peer range in `package.json`, as measured in
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## Development
 
@@ -124,8 +157,9 @@ npm run test:cov      # Tests with coverage (95% threshold)
 npm run build         # Build ESM + CJS via tsup
 npm run lint          # Biome lint + format check, no changes (CI)
 npm run format        # Biome: rewrite formatting and safe fixes
-npm run typecheck     # tsc --noEmit
+npm run typecheck     # tsc --noEmit, plus tests/native/tsconfig.json
 npm run check:boundary # foreign-dialect guard on src and the packed tarball (#192)
+npm run check:provenance # build, pack and check the tarball's provenance
 npm run integration   # Live CUBRID tests; needs CUBRID_TEST_HOST (see below)
 npm run integration:faults # Fault-injection tests; also needs CUBRID_TEST_CONTAINER
 ```
@@ -169,27 +203,25 @@ server other tests are using.
 - **Target**: ES2022, Node.js 18+
 - **Imports**: ESM-first (`import/export`)
 - **Type hints**: Full TypeScript strict mode, no `any` escapes
-- **Class inheritance**: Use TypeScript/JavaScript `super()` syntax and the actual Drizzle extension interface.
+- **Drizzle extension**: native code builds on the database-neutral modules ADR 0007 allows and never extends or imports a `mysql-core` (or other dialect) class; see [Native Drizzle extension pattern](#native-drizzle-extension-pattern).
 
 ### Naming
 
-- Classes: `CubridSession`, `CubridPreparedQuery`, `CubridTransaction`, `CubridDatabase`
-- Test files: `tests/*.test.ts`
-- Test descriptions: `describe('CubridSession', () => { it('should execute query', ...) })`
+- Native classes use the `Cubrid` prefix: `CubridDatabase`, `CubridSession`, `CubridTransaction`, `CubridTable`, `CubridSelect`, `CubridDialect`
+- Test files: `tests/*.test.ts`; native API tests in `tests/native/*.test.ts` and type-level tests in `tests/native/*.test-d.ts`
+- Test descriptions say what behavior is checked, for example `describe('CHAR values are sent typed CHAR (#237)', ...)`
 
 ### Patterns to Follow
 
-- All Drizzle entity classes must have `static readonly [entityKind]: string = 'ClassName'`
-- **Current implementation only:** `src/session.ts` subclasses MySQL session types; this is transitional and **not** the target CUBRID API contract. The proposed native dialect follows verified Drizzle extension points and real CUBRID SQL behavior.
-- **Current implementation only:** prepared queries use MySQL-derived types. Do not treat them as native CUBRID semantics; verify independent prepared-binding behavior before replacing these adapters.
-- Use `fillPlaceholders()` from `drizzle-orm/sql` for parameter mapping
-- Use `mapResultRow()` only where the current row/field shape is proven compatible; native CUBRID duplicate-column and value mapping require separate verification.
-- HKT types: `CubridQueryResultHKT`, `CubridPreparedQueryHKT` — required for type inference
+- Drizzle entity classes have `static readonly [entityKind]: string = 'ClassName'` (native classes use names such as `'CubridNativeDatabase'`)
+- **Native code (`src/native/**`):** follow [docs/NATIVE_API.md](docs/NATIVE_API.md) and the accepted ADRs (0003, 0007, 0008, 0009, 0010). Use Drizzle internals only through `src/native/internal.ts`; do the row mapping in drizzle-cubrid's own code. Refuse unsupported behavior with an explicit error rather than falling back to another database's SQL.
+- **Legacy code only (`drizzle-cubrid/legacy`):** `src/session.ts` and `src/driver.ts` subclass Drizzle's MySQL session, prepared-query, transaction and database classes, with the `CubridQueryResultHKT` / `CubridPreparedQueryHKT` types and `mapResultRow()`. This is deprecated history kept for 0.x users until #192, not a pattern for new code.
+- `fillPlaceholders()` from `drizzle-orm/sql/sql` fills `sql.placeholder()` values in both implementations.
 
 ### Anti-Patterns (Never Do)
 
 - No `as any` — no type assertions to `any`
-- No `@ts-ignore` or `@ts-expect-error`
+- No `@ts-ignore` or `@ts-expect-error` in `src/` (type-level tests in `tests/native/` use `@ts-expect-error` to assert that a call does not compile)
 - No raw SQL string interpolation (always parameterized)
 - No empty `catch` blocks
 - No `console.log` in production code (use Drizzle's Logger interface)
@@ -232,48 +264,66 @@ There are no mandatory AI-specific pre/post review calls. Trivial docs edits do 
 
 ```mermaid
 flowchart TD
-    A[tests/] --> B[session.test.ts - Session and transaction classes]
-    A --> C[driver.test.ts - drizzle factory and database]
-    A --> D[columns.test.ts - Column definitions and SQL compilation]
-    A --> E[types.test.ts - SET, MULTISET, SEQUENCE, MONETARY]
-    A --> F[query.test.ts - SELECT, INSERT, UPDATE, DELETE]
-    A --> G[table.test.ts - cubridTable builder]
-    A --> H[integration.test.ts - Live CUBRID 11.4 tests, npm run integration]
+    A[tests/] --> N[native/ - native API unit tests, *.test.ts, and type-level tests, *.test-d.ts]
+    A --> L[session, driver, columns, types, query, table, ... .test.ts - legacy 0.x unit tests]
+    A --> M[migrator.test.ts, dialect-boundary.test.ts, package-exports.test.ts, legacy-entry.test.ts - entries and guards]
+    A --> I[integration.test.ts - live CUBRID tests, npm run integration]
+    A --> F[faults.test.ts - fault injection, npm run integration:faults]
 ```
 
 ### Testing Approach
 
-- **Unit tests** — mock `cubrid-client` with fake implementations
-- **Query tests** — use Drizzle's `drizzle.mock()` or equivalent for SQL generation verification
-- **Integration tests** — `tests/integration.test.ts`, run by `npm run integration` against a real CUBRID server and in the **Live CUBRID 11.4** CI job; it fails rather than skips without a database.
+- **Unit tests** (`npm test`) use fake clients in place of `cubrid-client` and check the generated SQL (`toSQL()`), bound values and row decoding. `tests/native/*.test-d.ts` are type-level tests that Vitest checks with `tests/native/tsconfig.json`. Unit tests are not database evidence.
+- **Integration tests** — `tests/integration.test.ts`, run by `npm run integration` against a real CUBRID server and in the **Live CUBRID 11.4** CI job; it fails rather than skips without a database. It covers both the native API and, until #192, the legacy entry.
+- **Fault-injection tests** — `tests/faults.test.ts`, see [Real CUBRID integration tests](#real-cubrid-integration-tests).
 
 ### Coverage
 
-- Threshold: 95% (CI-enforced)
-- Runner: vitest with c8/v8 provider
+- Threshold: 95% for statements, branches, functions and lines over `src/**/*.ts` (`vitest.config.ts`), enforced by `vitest run --coverage` in CI
+- Runner: Vitest with the v8 provider (`@vitest/coverage-v8`)
 
 ## CUBRID-Specific Knowledge
 
-### Key Differences from MySQL
+Keep two questions apart: **what the CUBRID server can do**, and **what
+drizzle-cubrid supports** through its public API. A server capability is not
+an adapter feature until the API, tests and docs say so, and an adapter
+refusal does not mean the server lacks the feature.
 
-- **No RETURNING** — `INSERT/UPDATE/DELETE ... RETURNING` not supported
-- **No native BOOLEAN** — mapped to `SMALLINT` (0/1)
-- **No JSON type** — no JSON data type or functions
-- **No ARRAY** — uses `SET`, `MULTISET`, `SEQUENCE` collection types
-- **No Sequences** — uses `AUTO_INCREMENT` only
-- **No RELEASE SAVEPOINT** — must skip in nested transactions
-- **DDL auto-commits** — `transactional_ddl = false`
-- **6 isolation levels** — standard 4 + class-level + instance-level
-- **Identifier folding** — lowercase (not uppercase like SQL standard)
-- **Max identifier length** — 254 characters
-- **Paramstyle** — `?` positional (same as MySQL)
+**Version scope.** This repository's own measurements are on CUBRID 11.4 only
+(the pinned `cubrid/cubrid:11.4` image; CI tests no other server version). No
+other version is claimed as tested: [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304)
+records a relational-query failure on CUBRID 10.2, and whether 10.2 or other
+versions are supported for 1.0 is undecided. Facts below that come from
+outside this repository are labeled as comparison evidence, not as this
+repository's test results or policy.
 
-### Connection Format
+| Topic | CUBRID server | drizzle-cubrid (native API) |
+|---|---|---|
+| `RETURNING` | No `RETURNING` clause | No `.returning()`; `insert().$returningId()` uses the driver's generated keys ([NATIVE_API.md](docs/NATIVE_API.md#returningid)) |
+| Boolean | No `BOOLEAN` column type (11.4 rejects it) | `boolean()` is a `SMALLINT` storing 1/0 |
+| JSON | A native `JSON` type and JSON functions since CUBRID 10.2 (comparison evidence: [cubrid-cookbook-python JSON recipe](https://github.com/cubrid-lab/cubrid-cookbook-python/blob/main/fundamentals/json/01_json_crud.py)); not measured by this repository | No `json` column builder ([not supported](docs/NATIVE_API.md#not-supported-in-the-native-dialect)); relational queries do not use JSON aggregation ([how they load](docs/NATIVE_API.md#how-it-loads)) |
+| Collections | `SET`, `MULTISET` and `SEQUENCE` collection types, no `ARRAY` | `set()`, `multiset()` and `sequence()` builders ([Collections](docs/NATIVE_API.md#collections)) |
+| Sequences and auto-increment | `AUTO_INCREMENT` columns, and `CREATE SERIAL` objects (a `CREATE SERIAL` rolls back with its transaction on 11.4, [ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) | `.autoIncrement()` on `smallint`, `integer` and `bigint`; no API for serial objects (write them in a [migration](docs/MIGRATIONS.md)). `serial()` is a 0.x builder that the root refuses |
+| Savepoints | `SAVEPOINT` and `ROLLBACK TO SAVEPOINT`, no `RELEASE SAVEPOINT` | Nested `tx.transaction()` uses a savepoint that stays until the transaction ends ([Transactions](docs/NATIVE_API.md#transactions)) |
+| DDL in a transaction | On 11.4, a rollback undoes the measured DDL kinds, and DDL does **not** commit the DML before it; statement kinds not listed in ADR 0009 were not measured ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md), live tests `DDL in a transaction on CUBRID`) | The migrator runs each migration in one transaction |
+| Who commits | The driver: outside `transaction()`, cubrid-client sends each statement with CAS autocommit on; inside, autocommit is off on the transaction's connection until it commits ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) | A write outside `db.transaction()` is committed by the driver when it runs |
+| Isolation levels | The MVCC engine (CUBRID 10.0 and later) has three levels: `READ COMMITTED` (the default), `REPEATABLE READ` and `SERIALIZABLE`; no `READ UNCOMMITTED` (comparison evidence: [sqlalchemy-cubrid isolation levels](https://github.com/cubrid-lab/sqlalchemy-cubrid/blob/main/docs/ISOLATION_LEVELS.md)). The six numeric levels of older releases do not apply | `db.transaction(cb, { isolationLevel })` accepts `'read committed'`, `'repeatable read'` and `'serializable'` (behavior verified live on 11.4) and refuses any other level ([Transactions](docs/NATIVE_API.md#transactions)) |
+| Identifiers | Case-insensitive: `"userName"` is stored as `username` | Quoting rules in [Identifier quoting](docs/NATIVE_API.md#identifier-quoting) |
+| Parameters | `?` positional placeholders | Typed or literal binding ([Binding](docs/NATIVE_API.md#binding)) |
 
-```
-SQLAlchemy URL: cubrid://user:password@host:port/dbname
-CUBRID native:  CUBRID:host:port:dbname:::
-cubrid-client: createClient({ host, port, database, user, password })
+Further measured behavior is listed under
+[Known CUBRID behaviors](docs/NATIVE_API.md#known-cubrid-behaviors).
+
+### Connecting
+
+drizzle-cubrid takes a `cubrid-client` client or pool; it has no connection
+URL of its own:
+
+```ts
+import { createClient } from 'cubrid-client';
+import { drizzle } from 'drizzle-cubrid';
+
+const db = drizzle(createClient({ host, port, database, user, password, timezone: 'utc' }));
 ```
 
 ## CI/CD
@@ -282,17 +332,22 @@ cubrid-client: createClient({ host, port, database, user, password })
 
 | File | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push to main, PRs | Typecheck, build, unit tests with coverage, live CUBRID tests, packed-package checks (no lint step yet, see #167) |
-| `.github/workflows/publish.yml` | GitHub Release | Build and publish to npm |
+| `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live and fault-injection CUBRID 11.4 tests and packed-package checks. The `CI gate` job fails when a selected job did not pass |
+| `.github/workflows/pr-title.yml` | PR opened, edited or updated | Checks the PR title is a Conventional Commit |
+| `.github/workflows/release-please.yml` | Push to main, manual | Opens or updates the reviewed Release PR; never tags or publishes |
+| `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
 
 ### CI Matrix
 
 - **Unit** (typecheck, build, Vitest coverage): Node.js 20 and 22
+- **Lint and format** (Biome, foreign-dialect boundary on `src`): Node.js 22
 - **Lowest supported `drizzle-orm`** (typecheck, build, Vitest): Node.js 22
 - **Live CUBRID**: Node.js 22 × CUBRID 11.4 only, with the image pinned by digest
   and the server version checked against `CUBRID_TEST_EXPECT_VERSION`. Other
   server versions are not tested.
+- **Fault injection**: Node.js 22 × CUBRID 11.4, in a container of its own
 - **Packed-package consumer** (CJS and ESM imports of the built tarball): Node.js 18
+- **Packed package on live CUBRID 11.4**: with the lockfile peers and with the peer floors
 
 See `docs/CI_VALIDATION.md` for which jobs run on which changes.
 

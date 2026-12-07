@@ -37,13 +37,13 @@ identity or dilute project release-note provenance requirements.
 
 ---
 
-**Supported consumer runtime (planned 1.x):** `drizzle-cubrid@1.x` retains Node 18 through every minor/patch release, coordinating with `cubrid-client@1.x`. Node 22 (`.nvmrc`) is the development-tool baseline, not a consumer-floor change. For Node 18 CI, test a clean packed adapter with compatible peers rather than attempting to start incompatible Vitest 4 on Node 18. No Node 18 removal until a separately reviewed **2.0 MAJOR**. See [ADR 0006](docs/adr/0006-node-18-support-through-1x.md) and [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100).
+**Supported consumer runtime:** the package declares Node 18 or later (`engines.node` in `package.json`), and accepted [ADR 0006](docs/adr/0006-node-18-support-through-1x.md) keeps Node 18 through every `drizzle-cubrid@1.x` release, coordinating with `cubrid-client@1.x`. Node 22 (`.nvmrc`) is the development-tool baseline, not a consumer-floor change. Vitest does not run on Node 18, so CI tests a clean packed adapter with compatible peers on Node 18 instead (#100). No Node 18 removal until a separately reviewed **2.0 MAJOR**.
 
 ## Development Setup
 
 ### Prerequisites
 
-- Node.js 22 recommended for local **developer tooling**. The package still declares Node >=18 for consumers; its CI and dependency compatibility require a separate reviewed decision ([#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100)).
+- Node.js 22 (`.nvmrc`) for local **developer tooling**. The package declares Node >=18 for consumers, which the Node 18 packed-package CI job checks ([ADR 0006](docs/adr/0006-node-18-support-through-1x.md)).
 - Git and npm
 - A disposable CUBRID server for the live tests (`tests/integration.test.ts`, `npm run integration`); see [Real CUBRID integration](#real-cubrid-integration) below. No root Docker Compose file is checked in.
 - [Development setup and actual blockers](docs/DEVELOPMENT_SETUP.md)
@@ -68,7 +68,7 @@ npm run build
 
 ## Test-driven implementation
 
-For bug fixes or behavioral features, start from a reviewed interface/SQL/transaction design. Use the [TDD decision](docs/adr/0004-test-first-development.md): **Red** (run a new focused test and capture the genuine target failure), **Green** (smallest production change passing that test), **Refactor** (rerun related tests and final PR CI). In the PR description record the failing assertion/error **actually observed**, the passing assertion, which regressions ran, and whether real CUBRID validation ran or remains unverified. A mock-only pass cannot establish server compatibility; the exact release candidate still requires full live DB validation. No deliberate failing tests or skipped release checks may be left to satisfy the TDD process. For documentation and upstream feasibility work, describe the design/probe evidence rather than forcing an irrelevant Red test. The ADR and design contracts are proposals until reviewed and accepted.
+For bug fixes or behavioral features, start from a reviewed interface/SQL/transaction design. Use the [TDD decision](docs/adr/0004-test-first-development.md): **Red** (run a new focused test and capture the genuine target failure), **Green** (smallest production change passing that test), **Refactor** (rerun related tests and final PR CI). In the PR description record the failing assertion/error **actually observed**, the passing assertion, which regressions ran, and whether real CUBRID validation ran or remains unverified. A mock-only pass cannot establish server compatibility; the exact release candidate still requires full live DB validation. No deliberate failing tests or skipped release checks may be left to satisfy the TDD process. For documentation and upstream feasibility work, describe the design/probe evidence rather than forcing an irrelevant Red test. [ADR 0004](docs/adr/0004-test-first-development.md) is accepted; a new interface or design contract is a proposal until it is reviewed and accepted.
 
 ## CUBRID correctness and regression evidence
 
@@ -147,9 +147,14 @@ npm run lint
 
 ## Foreign-dialect boundary
 
-drizzle-cubrid is moving from Drizzle's MySQL classes to a CUBRID-native
-dialect ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md),
-[ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)). CI runs
+Since 0.3 the root entry `drizzle-cubrid` is the CUBRID-native dialect in
+`src/native/` ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md),
+[ADR 0007](docs/adr/0007-drizzle-extension-boundary.md),
+[ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md)). Code built on
+Drizzle's MySQL classes remains only behind the deprecated
+`drizzle-cubrid/legacy` entry, which [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)
+removes for 1.0. New work goes into the native dialect; change the 0.x modules
+only to fix the deprecated API. CI runs
 `scripts/check-dialect-boundary.mjs` on `src` and on the packed npm tarball. It
 parses each file with the TypeScript compiler, so comments never count, and
 reports:
@@ -293,7 +298,7 @@ scrutiny. No existing repository CI or release safeguards are waived.
 ### Review Process
 
 - See [Pull Request Review and Merge Policy](#pull-request-review-and-merge-policy).
-- Required CI (type check, build, tests) must pass at the final head.
+- The CI checks that `.github/workflows/ci.yml` selects for the change must pass at the final head: `git diff --check` for a docs-only PR; lint, type check, build, unit, live CUBRID and packed-package jobs otherwise. Its `CI gate` job fails when a selected job did not pass.
 - Maintain backward compatibility unless explicitly approved.
 
 ---
