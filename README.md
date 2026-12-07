@@ -10,7 +10,7 @@
 
 > **Community adapter:** `drizzle-cubrid` is independently maintained by CUBRID Lab. It is not an official `drizzle-orm` dialect or a built-in Drizzle Kit integration. Drizzle Kit is not supported in any dialect; do not assume that its MySQL dialect is compatible with CUBRID. An experimental CUBRID-native migrator applies hand-written or generated CUBRID SQL files (see [Schema migrations](docs/MIGRATIONS.md), [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163)).
 
-> **0.3 changes the root entry.** `drizzle-cubrid` is now the CUBRID-native dialect, which until 0.2 was the `drizzle-cubrid/native` preview (still available as an alias). The 0.x API built on Drizzle's MySQL classes moved to **`drizzle-cubrid/legacy`**: it is deprecated, prints a one-time `DRIZZLE_CUBRID_LEGACY` deprecation warning, and will be removed in 1.0. See [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) and [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md).
+> **0.3 changes the root entry.** `drizzle-cubrid` is now the CUBRID-native dialect, developed after 0.2.1 as `drizzle-cubrid/native` (never in a published 0.2.x release; kept as an alias). 0.3.1 is the first published 0.3 release (0.3.0 was tagged but not published). The 0.x API built on Drizzle's MySQL classes moved to **`drizzle-cubrid/legacy`**: it is deprecated, prints a one-time `DRIZZLE_CUBRID_LEGACY` deprecation warning, and will be removed in 1.0. See [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) and [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md).
 
 [🇰🇷 한국어](docs/README.ko.md) · [🇺🇸 English](README.md)
 
@@ -286,7 +286,7 @@ try {
 
 ### Reproducible contributor setup
 
-Use the [development setup guide](docs/DEVELOPMENT_SETUP.md) for the actual language-specific toolchain, clean dependency install, offline tests, **real CUBRID integration readiness** and known setup blockers. The [ADR index](docs/adr/README.md) records proposed release, architecture, TDD and setup decisions. Documentation alone is not a claim that those tests have run or that an unverified runtime/database version is supported.
+Use the [development setup guide](docs/DEVELOPMENT_SETUP.md) for the actual language-specific toolchain, clean dependency install, offline tests, **real CUBRID integration readiness** and known setup blockers. The [ADR index](docs/adr/README.md) records the release, architecture, TDD and setup decisions. Documentation alone is not a claim that those tests have run or that an unverified runtime/database version is supported.
 
 
 ```bash

@@ -1,19 +1,25 @@
 # Migrating from the 0.x API
 
-Since **0.3.0** the root entry, `drizzle-cubrid`, is the CUBRID-native
-dialect. The 0.x API, built on Drizzle's MySQL classes, moved to
+Since **0.3** the root entry, `drizzle-cubrid`, is the CUBRID-native
+dialect. The first published 0.3 release is **0.3.1**: `v0.3.0` was tagged
+but never published to npm. The 0.x API, built on Drizzle's MySQL classes, moved to
 `drizzle-cubrid/legacy`. It is **deprecated** and will be **removed in 1.0**
 ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)).
 
 | Release | `drizzle-cubrid` (root) | `drizzle-cubrid/native` | `drizzle-cubrid/legacy` |
 | --- | --- | --- | --- |
-| 0.2.x | 0.x API (MySQL-based) | Native preview | — |
+| 0.2.x | 0.x API (MySQL-based) | — (not in any published 0.2.x) | — |
 | **0.3.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
 | 1.x | Native API | Alias of the root, kept through 1.x | **Removed** |
 
 There are two steps. Step 1 keeps your application running on 0.3 without
 touching your code beyond imports. Step 2 moves it to the native API before
 1.0.
+
+No published release has both the 0.x root and `drizzle-cubrid/native`, so
+from 0.2.x either upgrade to 0.3.x (0.3.1 or later) and do step 1 then step 2,
+or do step 2 directly. 1.x has no 0.x API: an upgrade from 0.2.x to 1.x needs
+step 2 first.
 
 ## Step 1: keep the 0.x API on 0.3 (one import change)
 
@@ -84,6 +90,8 @@ one.
 | `CubridPreparedQuery` | `prepare()` returns `CubridPreparedSelect`, `CubridPreparedWrite` or `CubridPreparedRelationalQuery` |
 | `CubridQueryable` (client type) | `CubridNativeClient` |
 | `CubridExecuteResult`, `CubridRawQueryResult` | `CubridDmlResult` (`{ affectedRows, lastInsertId? }`) for writes |
+| `CubridSetColumnBuilder`, `CubridMultisetColumnBuilder`, `CubridSequenceColumnBuilder` (types) | `CubridCollectionBuilder`, one class for `set()`, `multiset()` and `sequence()` |
+| `CubridCollectionElement` (type: union of element values) | None. The element type comes from the element builder: `CubridCollectionElementData<B>` for builder type `B`; `CubridCollectionElementBuilder` is the type of the allowed builders |
 | `CubridBinding` | `CubridBinding` (same values) |
 | `cubridTable(name, columns, extra?)` | `cubridTable(name, columns, extra?)`, native table with `primaryKey`, `unique`, `index`, `uniqueIndex`, `foreignKey` |
 | `int('id')` | `int('id')` or `integer()` (name defaults to the key) |
@@ -170,7 +178,7 @@ one.
 
 ### Checklist
 
-1. Install 0.3 and change `'drizzle-cubrid'` imports to
+1. Install 0.3.1 or later and change `'drizzle-cubrid'` imports to
    `'drizzle-cubrid/legacy'` (step 1). Run your tests.
 2. Rewrite one schema module at a time with the native builders and import
    them from `'drizzle-cubrid'`. Queries over those tables must use the native

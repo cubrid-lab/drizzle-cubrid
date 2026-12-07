@@ -54,3 +54,22 @@ Resolve existing #100 Node 18 Vitest incompatibility without silently raising su
 [Design sign-off](../DESIGN_SIGNOFF.md) (currently proposed), [engineering invariants](../ENGINEERING_INVARIANTS.md), [TDD ADR 0004](0004-test-first-development.md), [release ADR 0001](0001-release-governance.md).
 
 **This ADR records a proposed setup contract. It does not itself install tooling, execute tests, change dependency metadata, or authorize a release.**
+
+## Status notes
+
+Facts that changed after this ADR was written. The reasoning above is kept as
+it was; this ADR was accepted on 2026-11-20 (#260), so its "proposed" wording
+describes the proposal.
+
+- **2026-12-07:** The live harness is no longer absent:
+  `tests/integration.test.ts` and `vitest.integration.config.ts` exist,
+  `npm run integration` runs them, and CI runs them in **Live CUBRID 11.4**
+  and **CUBRID 11.4 fault injection** (see
+  [DEVELOPMENT_SETUP.md](../DEVELOPMENT_SETUP.md#real-cubrid-integration)).
+  There is still no Docker Compose file; the guide uses `docker run`.
+- **2026-12-07:** [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100)
+  is closed (2026-11-07, PR #101): Vitest runs on Node 20/22 only, and the
+  `node18-consumer` CI job installs the packed tarball on Node 18. The
+  "keep #100 open" instruction above no longer applies.
+- **2026-12-07:** The unchecked acceptance criteria above are not re-evaluated
+  here. [DESIGN_SIGNOFF.md](../DESIGN_SIGNOFF.md) is still not signed off.

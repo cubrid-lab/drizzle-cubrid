@@ -60,3 +60,10 @@ TDD increases upfront test design and may reveal API/extension infeasibility bef
 [Repository correctness invariants](../ENGINEERING_INVARIANTS.md), docs/CUBRID_NATIVE_ARCHITECTURE.md, #155-#165; live matrix #164.
 
 This is a **proposed process ADR**, not an assertion that the current code or its CI already follows TDD.
+
+## Status notes
+
+- **2026-12-07:** The closing sentence above dates from the proposal. This ADR
+  was accepted on 2026-11-20 (#260); acceptance adopts the process and still
+  makes no claim that every past change followed it. The text above is
+  unchanged.
