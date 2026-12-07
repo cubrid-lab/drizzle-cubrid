@@ -904,9 +904,12 @@ prepared select reads the rows through cubrid-client's `stream()` with
 `execute()` (bigint, CHAR padding, dates, collections, `mapWith()`). It
 returns an `AsyncGenerator` of the select's row type.
 
-**Binding: a stream never silently differs from `execute()`.** cubrid-client
-1.4's `stream()` can send values only as SQL literals, and CUBRID compares
-some values differently as literals than as typed binds. Verified on 11.4:
+**Binding: a stream never silently differs from `execute()`.** `iterator()`
+always sends its values as SQL literals: cubrid-client 1.4.0, the peer floor,
+cannot stream with typed binds and silently ignores `stream()`'s
+`binding: 'prepared'` (added in 1.5.0), so the dialect does not pass it. CUBRID
+compares some values differently as literals than as typed binds. Verified on
+11.4:
 
 | Condition | Typed binds (`execute()` under `'prepared'`) | Literals (a stream) |
 | --- | --- | --- |
@@ -931,8 +934,11 @@ So:
   for that stream, with the differences above. The stream's SQL is then
   rendered as for `binding: 'literal'`: a CHAR placeholder list is not
   expanded (#239), since literal lists compare padded already.
-- This is revisited when cubrid-client can stream with typed binds
-  (cubrid-lab/cubrid-client#307).
+- Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
+  1.5.0) is not used while the peer range admits 1.4.0, which would run such
+  a stream with literals without saying so
+  ([#272](https://github.com/cubrid-lab/drizzle-cubrid/issues/272)). It is
+  revisited when the peer floor reaches 1.5.0.
 
 | Behavior | Details |
 | --- | --- |
@@ -941,6 +947,7 @@ So:
 | Connection | A pool's stream holds one connection from the first read until it ends; a statement awaited inside the loop takes another connection of the pool (or waits for one). A `CubridClient`'s stream holds the client's shared connection: its other statements wait, and one awaited inside the loop is refused with cubrid-client's `kind: 'stream-busy'` `QueryError` after `consumerTimeout` (5000 ms by default) since it could never run. Stream next to other work with a pool |
 | Ending early | `break`, a `return`, a throw in the loop body or `iterator.return()` closes the server cursor and releases the connection (verified live: `pool.stats().active` back to 0). Drive it with `for await`; code that calls `next()` by hand must call `return()`, or the connection stays held |
 | Cancellation | `options.signal`: aborting it makes the next read reject with `signal.reason`, closes the cursor and releases the connection; already aborted, nothing is sent. A reply already awaited is not interrupted (cubrid-client's `readTimeout` limits it) |
+| On a transaction client | A cubrid-client 1.5.0 or later transaction client passed to `drizzle()` (the `tx` of `client.transaction()` or `pool.transaction()`, a `beginTransactionScope()` handle) has `stream()`, and `iterator()` on it reads inside that transaction, uncommitted rows included; the binding rules above apply. Ending the transaction with a stream open is cubrid-client's contract, verified live on 11.4: a commit (`scope.commit()`, or the `transaction()` callback returning) is refused with a `TransactionError` and the transaction rolled back; a rollback (`scope.rollback()`, or the callback throwing) goes ahead; either way the stream's next read rejects with cubrid-client's `TransactionError`, and `pool.transaction()` does not return that connection to the pool. Read the stream to its end or leave the loop before the transaction ends. With cubrid-client 1.4 these clients have no `stream()`, so `iterator()` is refused (below) |
 | Errors | cubrid-client's errors pass through unchanged. CUBRID evaluates a result when the statement runs, so a server error (division by zero, a failed cast) rejects the first read, before any row (verified on 11.4). A row that fails to decode (a codec or `mapWith()` error) rejects that read and closes the stream |
 | Binding | Always literals; see above. Rows equal `execute()`'s when the database uses `binding: 'literal'`; under `'prepared'` only with `{ literal: true }`, and then they can differ as the table above shows |
 | `options` | `literal` (see above), and `signal` (typed `CubridAbortSignal`, `{ readonly aborted: boolean; readonly reason?: unknown }`, which a Node or DOM `AbortSignal` satisfies; the declarations never name `AbortSignal`, so they compile without the DOM lib and `@types/node`; at runtime it must be an `AbortSignal`: a plain object of that shape type-checks but is refused with a `TypeError` when `iterator()` is called), `fetchSize` (an integer from 1 to 2^31 − 1) and `consumerTimeout` (an integer from 0 to 2^31 − 1 ms), passed to cubrid-client. Any other key, `rowMode` included, is refused |
@@ -952,8 +959,8 @@ Refused, before anything is sent:
 | --- | --- |
 | `iterator()` under `binding: 'prepared'` without `{ literal: true }` | See Binding above |
 | A prepared select of a `tx` iterated after its transaction ended | `This transaction has ended …`, as for its `execute()` |
-| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | cubrid-client 1.4's transaction client has no `stream()` (1.5.0 added one). It is refused whatever the driver provides: an open cursor's interaction with savepoints and with a callback that returns has no defined behavior yet. Await the select in the transaction, or stream with `db`, which runs outside it and sees only committed rows |
-| `iterator()` on a client without `stream()` (such as a cubrid-client 1.4 transaction client passed to `drizzle()`) | Nothing to stream with. A cubrid-client 1.5.0 or later transaction client has `stream()`, so `iterator()` on it runs; that path is not covered by this package's tests ([#272](https://github.com/cubrid-lab/drizzle-cubrid/issues/272)) |
+| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | Refused whatever the driver provides (cubrid-client 1.5.0 and later transaction clients have `stream()`): an open cursor's interaction with savepoints and with a callback that returns has no defined behavior in this dialect. Await the select in the transaction, stream with `db`, which runs outside it and sees only committed rows, or pass the driver's transaction client to `drizzle()` (see On a transaction client above). Upstream Drizzle's MySQL dialects run `iterator()` on the transaction's connection and define nothing for a transaction that ends with a stream open |
+| `iterator()` on a client without `stream()` (such as a cubrid-client 1.4 transaction client passed to `drizzle()`) | Nothing to stream with |
 | `iterator()` on a relational query | Its rows are complete only after every level is loaded; stream a `select()` |
 | Writes | Have no `iterator()` |
 

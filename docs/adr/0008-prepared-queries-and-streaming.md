@@ -28,6 +28,14 @@ Live on CUBRID 11.4.7 (`tests/integration.test.ts`, #165 block): a pool stream h
 4a. **A stream never silently differs from `execute()`.** Under `binding: 'literal'`, `execute()` and `iterator()` both send literals and `iterator()` needs no option. Under `binding: 'prepared'` (the default), `iterator()` is refused before anything is sent, with an error that explains why and names the two ways out: create the database with `binding: 'literal'`, or pass `{ literal: true }` to that `iterator()` call to accept literal semantics for that stream. The documented differences (NULL inside `OR` under `NOT`, trailing spaces in `LIKE`, denormal doubles) are pinned by live tests of the opt-in. **Revisit** when cubrid-client can stream with typed binds (cubrid-lab/cubrid-client#307): `iterator()` should then use them under `'prepared'`, and the refusal and the opt-in go away (the opt-in keeping its literal meaning, or being deprecated, in a minor release).
 5. **Refused, before anything is sent:** `iterator()` inside `db.transaction()` (no `stream()` on cubrid-client's transaction client; refused even for a custom client that has one, because savepoints and the callback's end have no defined interaction with an open cursor yet), on a client without `stream()`, and on relational queries (no row is complete before every level is loaded). The 0.x API keeps throwing from `iterator()`.
 
+### Update 2026-12-07 (#272)
+
+cubrid-client 1.5.0 added `stream()` to transaction clients (cubrid-client #315) and `{ binding: 'prepared' }` to `stream()` (#307). Decided, with the peer floor kept at 1.4.0:
+
+- **`iterator()` on a transaction client passed to `drizzle()` is supported** with no change to the dialect: it reads inside that transaction, and the end of a transaction with a stream open is cubrid-client's contract, verified live on 11.4 with 1.6.0 and pinned in `tests/integration.test.ts`: a commit is refused with a `TransactionError` and the transaction rolled back, a rollback goes ahead, the stream's next read rejects in both cases, and `pool.transaction()` does not return the connection to the pool. With 1.4 such a client has no `stream()` and `iterator()` is refused, as before.
+- **Decision 4a stands.** `iterator()` keeps sending literals and keeps refusing `binding: 'prepared'` without `{ literal: true }`: cubrid-client 1.4.0 silently ignores `stream()`'s `binding` option (verified live), so passing it would run literals under a typed-bind claim on the floor. Revisit when the peer floor reaches 1.5.0. The refusal message no longer attributes the literals to "cubrid-client 1.4's stream()".
+- **`iterator()` inside `db.transaction()` stays refused** (decision 5): savepoints and a callback that returns with a stream open still have no defined behavior in this dialect. Upstream Drizzle's MySQL dialects stream on the transaction's connection and leave that undefined.
+
 ## Alternatives considered
 
 - **Server-side reusable statements.** Not available in cubrid-client 1.4; emulating one would mean driving the CAS protocol directly, outside the driver boundary of ADR 0003.
@@ -45,7 +53,7 @@ Live on CUBRID 11.4.7 (`tests/integration.test.ts`, #165 block): a pool stream h
 - A consumer that drives the iterator by hand and never calls `return()` keeps the connection (and the cursor) until the process ends; `for await` does not have that problem.
 - Under the default binding, streaming needs either `binding: 'literal'` for the database (every statement then sends literals, one round trip fewer, and `execute()` and `iterator()` agree) or `{ literal: true }` per stream (which can return other rows than `execute()` in the documented cases). Code written with the opt-in keeps working when #307 lands.
 - More streams open at once than a pool's `max`, read in lockstep, cannot all start: the extra first read rejects with `kind: 'pool-timeout'` after `acquireTimeoutMs`.
-- A cubrid-client release adding `stream()` to transaction clients would let decision 5 be revisited; it needs its own tests for savepoints and for a callback that returns with a stream open.
+- cubrid-client 1.5.0 added `stream()` to transaction clients; decision 5 was revisited for clients passed to `drizzle()` and kept for `db.transaction()` (Update 2026-12-07 above).
 
 ## Verification / acceptance criteria
 
