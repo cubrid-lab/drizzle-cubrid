@@ -172,9 +172,66 @@ one.
 | Relational queries | `findMany`/`findFirst` without `with`; `with` refused (#200) | `with` to any depth, without `LATERAL` or JSON; `relationalReads` decides the snapshot ([Relational queries](NATIVE_API.md#relational-queries)) |
 | Write results | Array with `affectedRows`/`lastInsertId` | `CubridDmlResult` `{ affectedRows, lastInsertId? }`; `$returningId()` as before ([Results](NATIVE_API.md#results)) |
 | `db.execute(sql\`…\`)` | Rows, or for a write an array carrying `affectedRows`/`lastInsertId` | Rows as cubrid-client returns them, not decoded; for a write there is no `affectedRows` on the result (it is `undefined` in plain JavaScript, a type error in TypeScript): use `db.insert()`/`update()`/`delete()` for write counts |
-| Transactions | `transaction()` of the client, or `BEGIN`/`COMMIT` on a client without it | `transaction()` of the client is required (a client without it is refused, #185); nested transactions are savepoints; `tx.rollback()` throws `CubridTransactionRollbackError` ([Transactions](NATIVE_API.md#transactions)) |
+| Transactions | `transaction()` of the client, or `BEGIN`/`COMMIT` on a client without it | `transaction()` of the client is required (a client without it is refused, #185; see [Transactions on a client without `transaction()`](#transactions-on-a-client-without-transaction)); nested transactions are savepoints; `tx.rollback()` throws `CubridTransactionRollbackError` ([Transactions](NATIVE_API.md#transactions)) |
 | Streaming | `iterator()` throws | `iterator()` on selects and set operations ([Streaming](NATIVE_API.md#streaming)) |
 | Prepared queries | `prepare()` | `prepare()` on every query, relational ones included ([Prepared queries](NATIVE_API.md#prepared-queries)) |
+
+### Transactions on a client without `transaction()`
+
+`drizzle-cubrid/legacy` runs `db.transaction(callback)` on the client's
+`transaction()` when it has one. Otherwise it falls back to the client's own
+`beginTransaction()`, `commit()` and `rollback()`, or, when the client has no
+`beginTransaction()`, to SQL `BEGIN` and `COMMIT`. The native entry has no
+such fallback and none is planned (#185).
+
+Every cubrid-client `CubridClient` and `CubridPool` in the supported peer
+range (1.4.0 or later) has `transaction()`, so only these clients reach the
+fallback:
+
+- a wrapper of your own that forwards the statement methods but not
+  `transaction()`;
+- an object from cubrid-client that holds one connection: the `tx` of
+  `client.transaction()` or `pool.transaction()`, a
+  `beginTransactionScope()` handle, or the connection of `pool.connection()`.
+
+Checked on CUBRID 11.4.7.1995 with cubrid-client 1.4.0 and 1.6.0 and
+drizzle-orm 0.45.4 (the live tests `a client without transaction() under the
+legacy and native entries` in `tests/integration.test.ts`):
+
+| Client passed to `drizzle()` | `drizzle-cubrid/legacy` `db.transaction()` | Native `db.transaction()` |
+| --- | --- | --- |
+| Wrapper with `beginTransaction()`, `commit()` and `rollback()` of a `CubridClient` | Commits and rolls back, on the client's shared connection: a statement sent through the same client while the callback runs joins the transaction and is committed or rolled back with it | Throws `db.transaction() needs a client or pool with transaction() …` before calling the client |
+| Wrapper or cubrid-client object without `beginTransaction()` | Sends `begin`, which CUBRID rejects as a syntax error: `SqlSyntaxError` from a wrapper of a `CubridClient` and from a `pool.connection()` connection, `TransactionError` from the `tx` of `client.transaction()` and from a `beginTransactionScope()` handle. The callback never runs and nothing is written | The same refusal |
+
+With an `isolationLevel`, the legacy fallback first sends
+`set transaction isolation level …` on that connection, in both rows. Without
+`beginTransaction()` that statement succeeds before `begin` fails, so the
+connection keeps the new isolation level.
+
+The native `drizzle()` accepts both kinds of client for `select` and
+`execute`. `insert`, `update` and `delete` need the client's
+`executePrepared()` (`execute()` under `binding: 'literal'`) and throw
+`The CUBRID client has no executePrepared() …` without it, so a wrapper must
+forward that method too; the legacy entry wrote through `queryPrepared()`. A
+relational query with `with` also needs `transaction()` unless you pass
+`relationalReads: 'separate'` ([Relational queries](NATIVE_API.md#relational-queries)).
+
+To move such code to the native entry:
+
+| 0.x code | Native replacement |
+| --- | --- |
+| `db.transaction(callback)` on a wrapper of a `CubridClient` or `CubridPool` | Pass the client or pool itself, or forward its `transaction()` from the wrapper, and keep `db.transaction(callback)`. The callback runs on a connection of its own, so unrelated statements no longer join it |
+| A wrapper of your own that cannot forward a driver's `transaction()` | Give it `transaction(callback, options?)` that runs the callback on a connection of its own and commits or rolls back. Declare `supportsTransactionIsolation: true` only if it applies `options.isolationLevel` ([Transactions](NATIVE_API.md#transactions)) |
+| Commit or rollback decided outside a callback (`client.beginTransaction()` … `client.commit()`) | `const scope = await client.beginTransactionScope()` (also on a pool), `drizzle(scope)` for the statements, then `scope.commit()` or `scope.rollback()`. `db.transaction()` on `drizzle(scope)` is refused, so savepoints are not available there |
+| `db.transaction()` on the `tx` of `client.transaction()` or a scope | It never ran on CUBRID (`begin` is rejected), so there is nothing to keep: use `drizzle(tx)` for the statements of the outer transaction, or the outer native `db.transaction()` with nested `tx.transaction()` savepoints |
+| `db.transaction()` on a `pool.connection()` connection | It never ran on CUBRID (`begin` is rejected), so there is nothing to keep. The connection autocommits each statement and has no outer transaction, so `drizzle(connection)` gives none: use the native `db.transaction()` on `drizzle(pool)`, with nested `tx.transaction()` savepoints |
+
+Calling cubrid-client's deprecated `client.beginTransaction()`, `commit()` and
+`rollback()` yourself around native statements on the same client is not a
+supported replacement. The native entry does not refuse it, and the statements
+do run inside that transaction, but so does any other statement on the client
+at the same time ([cubrid-client#112](https://github.com/cubrid-lab/cubrid-client/issues/112)). Those methods stay in cubrid-client 1.x;
+the native entry does not use them.
 
 ### Checklist
 

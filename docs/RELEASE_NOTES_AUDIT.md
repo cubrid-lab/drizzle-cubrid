@@ -10,6 +10,8 @@ At the time of this audit the three published GitHub Release bodies are byte-equ
 
 A merge to `main` that touches `docs/releases/**` triggers `.github/workflows/sync-release-notes.yml`, which runs `gh release edit --notes-file` for every existing tag, so merging the follow-up PR rewrites the three public bodies. That merge needs separate approval with a backup of the current bodies, a remote concurrency check and a fresh API read afterwards (see [RELEASE_NOTES_QUALITY.md](RELEASE_NOTES_QUALITY.md)). Until it is merged, the public bodies keep the text this audit marks as corrected.
 
+That was the workflow at the time of this audit. Since #289 it only compares the public bodies with `docs/releases/**` and changes nothing; a body is updated by hand, as in [RELEASE_PROCESS.md](RELEASE_PROCESS.md#releasing) step 8 or [HISTORICAL_RELEASE_BODY_REPAIRS.md](HISTORICAL_RELEASE_BODY_REPAIRS.md).
+
 ## Tags, commits and published artifacts
 
 All three tags are lightweight tags. Each npm tarball's `gitHead` equals the tag commit, and its `engines` and `peerDependencies` equal `package.json` at the tag.
@@ -187,9 +189,13 @@ connection through the native and legacy entries. PR #271 is the
 implementing PR for those declaration checks; the proposed credit does
 not imply a new runtime feature or widen the verified peer range.
 
-The current [sync workflow](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/.github/workflows/sync-release-notes.yml)
+Historical: the rest of this section describes the sync workflow on
+2026-11-26. Since #289 it only compares the public bodies with
+`docs/releases/**` and changes nothing (see [Public Release bodies](#public-release-bodies)).
+
+The then-current [sync workflow](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/.github/workflows/sync-release-notes.yml)
 (blob `5c19869726be39e63359f0e2af16a4c2ea227c77` on this audit date)
-is not a guarded historical publisher:
+was not a guarded historical publisher:
 
 - A push to main changing any file under `docs/releases/` triggers it;
   it loops over every versioned note with an existing Release.
