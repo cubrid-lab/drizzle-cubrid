@@ -53,6 +53,10 @@ The native API is released but not frozen. These remain open:
   foreign-dialect baseline is empty, on the reviewed 1.0 candidate, as
   [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides. Not
   done in a 0.3 patch.
+- **Supported server versions:** which CUBRID server versions 1.0 supports,
+  including whether 10.2 is one, is undecided. Only 11.4 is tested;
+  [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304) records a
+  failing one-row composite-key relational lookup on 10.2.
 - **Release checks:** the existing source, packed-package, Node 18,
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
@@ -69,10 +73,8 @@ The native API is released but not frozen. These remain open:
 
 Not part of the outstanding 1.0 work; each needs its own scope and evidence:
 
-- CUBRID server versions other than 11.4. Only 11.4 is tested;
-  [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304) records a
-  failing one-row composite-key relational lookup on 10.2, and whether 10.2 is
-  supported for 1.0 is undecided
+- Adding CUBRID server versions other than 11.4, unless the 1.0 server-version
+  decision above includes them
 - Drizzle ORM 1.x
 - Schema diffing, `ALTER` generation, catalog reflection, and Drizzle Kit or
   Drizzle Studio (Drizzle Kit's MySQL mode is not a supported path)
@@ -84,4 +86,4 @@ These are plans, not shipped features; see the
 
 ## Compatibility
 
-Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified. Real CUBRID server coverage is tracked in #164.
+Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. Only CUBRID 11.4 is tested; see [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified, and [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304) for 10.2.

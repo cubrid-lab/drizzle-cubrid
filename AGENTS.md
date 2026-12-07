@@ -25,8 +25,9 @@ relational database. Since 0.3 the root entry `drizzle-cubrid` is the
 CUBRID-native dialect in `src/native/`, built on Drizzle's database-neutral
 modules ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)), with no
 MySQL or other foreign-database implementation
-([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). It talks to
-CUBRID only through the `cubrid-client` TypeScript driver. The earlier API built
+([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). The
+`cubrid-client` TypeScript package is the standard driver; `drizzle()` accepts
+any client that structurally satisfies `CubridNativeClient`. The earlier API built
 on Drizzle's `mysql-core` classes is deprecated and kept only at
 `drizzle-cubrid/legacy` until 1.0
 ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
@@ -231,7 +232,7 @@ server other tests are using.
 
 ## Node.js 18 compatibility throughout stable 1.x
 
-The eventual `drizzle-cubrid@1.0.0` and **every 1.x release** must retain `engines.node >=18`, coordinated with the independent Node 18 guarantee of `cubrid-client@1.x`. [ADR 0006](docs/adr/0006-node-18-support-through-1x.md) is the source for this compatibility decision. Build, lint and test on modern Node where toolchain dependencies require it, but run **Node 18 smoke tests of packed ESM/CJS artifacts with verified peer versions**. The minimum Node floor may be reconsidered **no earlier than a reviewed 2.0 MAJOR**. Do not implement #100 by raising `engines.node` in 1.x or by skipping the Node 18 consumer lane.
+The eventual `drizzle-cubrid@1.0.0` and **every 1.x release** must retain `engines.node >=18`, coordinated with the independent Node 18 guarantee of `cubrid-client@1.x`. [ADR 0006](docs/adr/0006-node-18-support-through-1x.md) is the source for this compatibility decision. Build, lint and test on modern Node where toolchain dependencies require it, but run **Node 18 smoke tests of packed ESM/CJS artifacts with verified peer versions**. The minimum Node floor may be reconsidered **no earlier than a reviewed 2.0 MAJOR**. Never raise `engines.node` in 1.x or skip the Node 18 consumer lane (background: #100).
 
 ## Development setup before design and TDD implementation
 
@@ -316,8 +317,8 @@ Further measured behavior is listed under
 
 ### Connecting
 
-drizzle-cubrid takes a `cubrid-client` client or pool; it has no connection
-URL of its own:
+drizzle-cubrid takes a client object, normally a `cubrid-client` client or pool
+(any `CubridNativeClient` is accepted); it has no connection URL of its own:
 
 ```ts
 import { createClient } from 'cubrid-client';
@@ -328,11 +329,11 @@ const db = drizzle(createClient({ host, port, database, user, password, timezone
 
 ## CI/CD
 
-### Workflows
+### Main workflows
 
 | File | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live and fault-injection CUBRID 11.4 tests and packed-package checks. The `CI gate` job fails when a selected job did not pass |
+| `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live and fault-injection CUBRID 11.4 tests and packed-package checks; the Release PR also runs the TypeScript Cookbook recipes on live CUBRID. The `CI gate` job fails when a selected job did not pass |
 | `.github/workflows/pr-title.yml` | PR opened, edited or updated | Checks the PR title is a Conventional Commit |
 | `.github/workflows/release-please.yml` | Push to main, manual | Opens or updates the reviewed Release PR; never tags or publishes |
 | `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
@@ -348,6 +349,7 @@ const db = drizzle(createClient({ host, port, database, user, password, timezone
 - **Fault injection**: Node.js 22 × CUBRID 11.4, in a container of its own
 - **Packed-package consumer** (CJS and ESM imports of the built tarball): Node.js 18
 - **Packed package on live CUBRID 11.4**: with the lockfile peers and with the peer floors
+- **Cookbook recipes on live CUBRID**: the Release Please Release PR only
 
 See `docs/CI_VALIDATION.md` for which jobs run on which changes.
 

@@ -298,7 +298,7 @@ scrutiny. No existing repository CI or release safeguards are waived.
 ### Review Process
 
 - See [Pull Request Review and Merge Policy](#pull-request-review-and-merge-policy).
-- The CI checks that `.github/workflows/ci.yml` selects for the change must pass at the final head: `git diff --check` for a docs-only PR; lint, type check, build, unit, live CUBRID and packed-package jobs otherwise. Its `CI gate` job fails when a selected job did not pass.
+- The CI checks that `.github/workflows/ci.yml` selects for the change must pass at the final head: `git diff --check` for a docs-only PR; lint, the foreign-dialect boundary check, type check, build, unit tests with coverage, the lowest supported `drizzle-orm`, live CUBRID, CUBRID fault-injection and packed-package jobs otherwise. The Release Please Release PR also runs the Cookbook recipes on live CUBRID. Its `CI gate` job fails when a selected job did not pass.
 - Maintain backward compatibility unless explicitly approved.
 
 ---
