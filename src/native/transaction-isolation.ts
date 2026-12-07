@@ -41,49 +41,41 @@ function isDriverPrototype(object: object | undefined): boolean {
 }
 
 /**
- * The getter of a read-only `supportsTransactionIsolation` that `client`
- * inherits from a prototype, as cubrid-client's `CubridClient` and
- * `CubridPool` define it (cubrid-client #338).
+ * True when `client` inherits its `supportsTransactionIsolation` from
+ * cubrid-client's read-only getter on `CubridClient` or `CubridPool`
+ * (cubrid-client #338), which reports false once transaction() is replaced.
+ * The getter is never called to find out. It is recognized by identity with
+ * the installed driver's getters (`driverGetters`, native entry only), or
+ * when the prototype defining it also defines a transaction() that
+ * `isDriverTransaction` accepts. Not recognized, so a false refuses: a
+ * patched prototype transaction() on a copy of the driver other than the
+ * installed one, and in the legacy entry renamed (minified) driver classes.
+ * Such clients declare `supportsTransactionIsolation` as an own property.
+ * The legacy entry judges transaction() by class name, so there a user class
+ * named CubridClient or CubridPool with a getter and a two-parameter
+ * prototype transaction() is judged by arity, as in 0.3.2.
  */
-export function inheritedCapabilityGetter(client: object): ((this: unknown) => unknown) | undefined {
+function isDriverCapabilityGetter(
+	client: object,
+	isDriverTransaction: (client: TransactionIsolationSource) => boolean,
+	driverGetters: readonly unknown[],
+): boolean {
 	const source = definer(client, 'supportsTransactionIsolation');
-	if (source === undefined || source === client) return undefined;
-	const descriptor = Object.getOwnPropertyDescriptor(source, 'supportsTransactionIsolation');
-	return typeof descriptor?.get === 'function' && descriptor.set === undefined ? descriptor.get : undefined;
-}
-
-/**
- * True for a capability getter that behaves like cubrid-client's: it reads
- * `this.transaction` and reports false for a transaction() it does not know.
- * Judged without the class name, which minifiers rename, and without loading
- * cubrid-client. A getter that returns false without looking at
- * transaction() is a declaration, whatever its class is called. The getter is
- * called once on a probe object; one that throws is not cubrid-client's.
- */
-export function judgesTransactionMethod(getter: (this: unknown) => unknown): boolean {
-	let read = false;
-	const probe = Object.create(null, {
-		transaction: {
-			get() {
-				read = true;
-				return async () => undefined;
-			},
-		},
-	});
-	try {
-		return getter.call(probe) === false && read;
-	} catch {
-		return false;
-	}
+	if (source === undefined || source === client) return false;
+	const getter = Object.getOwnPropertyDescriptor(source, 'supportsTransactionIsolation')?.get;
+	if (getter === undefined) return false;
+	return (
+		driverGetters.includes(getter) ||
+		(Object.hasOwn(source, 'transaction') && isDriverTransaction(Object.create(source) as TransactionIsolationSource))
+	);
 }
 
 /**
  * True for a transaction() that cubrid-client defines on `CubridClient` or
  * `CubridPool` and that the client inherits unchanged, judged by class name
- * without loading cubrid-client (the legacy entry). It only spares the
- * deprecation warning: whatever it says, such a method declares the two
- * parameters that drizzle-cubrid 0.3.2 required and is accepted. With
- * minified class names, cubrid-client 1.4 to 1.6 get the warning.
+ * without loading cubrid-client (the legacy entry), and only with the two
+ * declared parameters that drizzle-cubrid 0.3.2 required. With minified
+ * class names, cubrid-client 1.4 to 1.6 get the deprecation warning.
  */
 export function inheritsDriverTransaction(client: TransactionIsolationSource): boolean {
 	const transaction = client.transaction;
@@ -114,7 +106,7 @@ function warnInferred(): void {
  *
  * 1. A declared `supportsTransactionIsolation` decides: true accepts and
  *    false refuses. A false from cubrid-client's own getter
- *    (`isDriverCapabilityGetter`) is not a declaration: it reports that
+ *    (isDriverCapabilityGetter) is not a declaration: it reports that
  *    transaction() was replaced, for example by instrumentation, so the
  *    driver cannot vouch for the replacement. drizzle-cubrid 0.3.2 judged
  *    such a client by its arity, so it goes on to step 3.
@@ -126,14 +118,11 @@ function warnInferred(): void {
 export function supportsTransactionIsolation(
 	client: TransactionIsolationSource,
 	isDriverTransaction: (client: TransactionIsolationSource) => boolean,
-	isDriverCapabilityGetter: (getter: (this: unknown) => unknown) => boolean = judgesTransactionMethod,
+	driverGetters: readonly unknown[] = [],
 ): boolean {
 	const declared = client.supportsTransactionIsolation;
 	if (declared === true) return true;
-	if (declared !== undefined) {
-		const getter = inheritedCapabilityGetter(client);
-		if (getter === undefined || !isDriverCapabilityGetter(getter)) return false;
-	}
+	if (declared !== undefined && !isDriverCapabilityGetter(client, isDriverTransaction, driverGetters)) return false;
 	if (declared === undefined && isDriverTransaction(client)) return true;
 	const transaction = client.transaction;
 	if (typeof transaction !== 'function' || transaction.length < 2) return false;

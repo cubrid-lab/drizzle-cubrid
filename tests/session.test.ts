@@ -1021,38 +1021,6 @@ describe('CubridSession with a driver that owns transaction connections', () => 
 		}
 	});
 
-	it("treats a minified driver's capability getter reporting a replaced transaction() as undeclared", async () => {
-		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
-		delete (globalThis as { [WARNED]?: boolean })[WARNED];
-		const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
-		const options: unknown[] = [];
-		let builtin: unknown;
-		// cubrid-client #338's getter in a class esbuild --minify renamed.
-		class e extends MockClient {
-			get supportsTransactionIsolation(): boolean {
-				return this.transaction === builtin;
-			}
-			async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, txOptions?: unknown): Promise<T> {
-				options.push(txOptions);
-				return callback(new MockClient());
-			}
-		}
-		builtin = e.prototype.transaction;
-		try {
-			const client = new e();
-			const original = client.transaction;
-			client.transaction = <T>(callback: (tx: CubridQueryable) => Promise<T>, txOptions?: unknown) =>
-				original.call(client, callback, txOptions) as Promise<T>;
-			const session = new CubridSession(client, dialect, undefined, { mode: 'default', binding: 'prepared' });
-			await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).resolves.toBe('ok');
-			expect(options).toEqual([{ isolationLevel: 'serializable' }]);
-			expect(emitWarning).toHaveBeenCalledTimes(1);
-		} finally {
-			emitWarning.mockRestore();
-			delete (globalThis as { [WARNED]?: boolean })[WARNED];
-		}
-	});
-
 	it('trusts a cubrid-client transaction() inherited unchanged, without a warning', async () => {
 		const { createPool } = await import('cubrid-client');
 		const pool = createPool({ host: '127.0.0.1', database: 'testdb', user: 'dba', min: 0 });
