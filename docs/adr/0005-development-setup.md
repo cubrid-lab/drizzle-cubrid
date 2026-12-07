@@ -62,10 +62,11 @@ it was; this ADR was accepted on 2026-11-20 (#260), so its "proposed" wording
 describes the proposal.
 
 - **2026-12-07:** The live harness is no longer absent:
-  `tests/integration.test.ts` and `vitest.integration.config.ts` exist,
-  `npm run integration` runs them, and CI runs them in **Live CUBRID 11.4**
-  and **CUBRID 11.4 fault injection** (see
-  [DEVELOPMENT_SETUP.md](../DEVELOPMENT_SETUP.md#real-cubrid-integration)).
+  CI has two live jobs (see
+  [DEVELOPMENT_SETUP.md](../DEVELOPMENT_SETUP.md#real-cubrid-integration)):
+  **Live CUBRID 11.4** runs `npm run integration`
+  (`tests/integration.test.ts`), and **CUBRID 11.4 fault injection** runs
+  `npm run integration:faults` (`tests/faults.test.ts`).
   There is still no Docker Compose file; the guide uses `docker run`.
 - **2026-12-07:** [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100)
   is closed (2026-11-07, PR #101): Vitest runs on Node 20/22 only, and the

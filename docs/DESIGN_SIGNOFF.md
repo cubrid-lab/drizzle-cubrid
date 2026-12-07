@@ -95,14 +95,17 @@ These are outstanding verifications, not proof of failure. Existing code and cur
 Sign-off is an explicit maintainer statement in a reviewed PR that checks, or
 rejects with a reason, each of these. Nothing here is checked yet.
 
-1. **CUBRID-only final acceptance** (6 boxes). Two of them (no foreign-dialect
-   path in the public exports; legacy imports as unresolved blockers) cannot
-   be true while `drizzle-cubrid/legacy` ships. The maintainer decides whether
-   sign-off waits for 1.0 or covers the root and `/native` entries only, with
-   the legacy entry under its ADR 0010 removal plan.
+1. **CUBRID-only final acceptance** (6 boxes). The box on foreign-dialect
+   paths in the native source, examples or public exports cannot be true while
+   `drizzle-cubrid/legacy` ships. How to treat the box on legacy 0.x imports as
+   unresolved blockers is the maintainer's call, as is whether sign-off waits
+   for 1.0 or covers the root and `/native` entries only, with the legacy entry
+   under its ADR 0010 removal plan.
 2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
    lint and test results recorded rather than commands.
-3. **Node.js 18 through 1.x** (4 boxes); evidence: CI job `node18-consumer`.
+3. **Node.js 18 through 1.x** (4 boxes). CI job `node18-consumer` is evidence
+   for the packed ESM/CJS runtime box only, and only with the peer versions it
+   installs. It does not by itself show the other three.
 4. **Design-first gate** (10 boxes), including **Review approval**.
 5. **TDD acceptance cases**: the five proposed test contracts in the table,
    as the test contract.

@@ -91,7 +91,7 @@ one.
 | `CubridQueryable` (client type) | `CubridNativeClient` |
 | `CubridExecuteResult`, `CubridRawQueryResult` | `CubridDmlResult` (`{ affectedRows, lastInsertId? }`) for writes |
 | `CubridSetColumnBuilder`, `CubridMultisetColumnBuilder`, `CubridSequenceColumnBuilder` (types) | `CubridCollectionBuilder`, one class for `set()`, `multiset()` and `sequence()` |
-| `CubridCollectionElement` (type: union of element values) | None. The element type comes from the element builder: `CubridCollectionElementData<B>` for builder type `B`; `CubridCollectionElementBuilder` is the type of the allowed builders |
+| `CubridCollectionElement` (type: union of element values) | None. The element type comes from the element builder: `CubridCollectionElementData<B> \| null` for builder type `B`; `CubridCollectionElementBuilder` is the type of the allowed builders |
 | `CubridBinding` | `CubridBinding` (same values) |
 | `cubridTable(name, columns, extra?)` | `cubridTable(name, columns, extra?)`, native table with `primaryKey`, `unique`, `index`, `uniqueIndex`, `foreignKey` |
 | `int('id')` | `int('id')` or `integer()` (name defaults to the key) |
@@ -178,7 +178,7 @@ one.
 
 ### Checklist
 
-1. Install 0.3.1 or later and change `'drizzle-cubrid'` imports to
+1. Install 0.3.x (0.3.1 or later) and change `'drizzle-cubrid'` imports to
    `'drizzle-cubrid/legacy'` (step 1). Run your tests.
 2. Rewrite one schema module at a time with the native builders and import
    them from `'drizzle-cubrid'`. Queries over those tables must use the native

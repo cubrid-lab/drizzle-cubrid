@@ -3,9 +3,10 @@
 > **The root entry since 0.3.** `drizzle-cubrid` is the CUBRID-native dialect
 > ([ADR 0003](adr/0003-native-architecture-boundaries.md),
 > [ADR 0007](adr/0007-drizzle-extension-boundary.md),
-> [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). Until 0.2 it was
-> the experimental `drizzle-cubrid/native` entry, which stays an alias of the
-> root through 1.x: both specifiers load the same module, so tables, databases
+> [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). It was developed
+> after 0.2.1 as the experimental `drizzle-cubrid/native` entry (never in a
+> published 0.2.x release), which stays an alias of the root through 1.x: both
+> specifiers load the same module, so tables, databases
 > and classes from either are the same objects. **Pre-1.0:** the API can
 > still change in a minor release, with migration notes
 > ([ADR 0001](adr/0001-release-governance.md)), and production use is not yet

@@ -270,13 +270,11 @@ Facts recorded after acceptance; the decisions above are unchanged.
 - **2026-12-07, release:** `v0.3.0` was tagged on 2026-11-20 but never
   reached npm (its publish was refused by the registry; see the 0.3.1 entry in
   [CHANGELOG.md](../../CHANGELOG.md)). The first published release with this
-  layout is **0.3.1** (2026-11-22), then 0.3.2. The unchecked "0.3.0 is
-  released" criterion stays unchecked: 0.3.0 itself was never published.
-  "0.3.0" in the text above means the 0.3 line.
+  layout is **0.3.1** (on npm 2026-11-22 UTC; CHANGELOG.md dates it
+  2026-11-21), then 0.3.2. Whether a later 0.3 release satisfies the unchecked
+  "0.3.0 is released" criterion is left to the maintainer.
 - **2026-12-07, decision 8 (removal in 1.0):** the list above does not name
   everything 1.0 has to remove with the legacy entry. Also removed then:
-  - `CubridRemovedExportError` and the `RemovedFromRoot` type
-    (`src/native/removed.ts`), not only the placeholder values;
   - the `./legacy` key of `exports` and the `legacy` key of `typesVersions`
     in `package.json`;
   - the `legacy` entry of `tsup.config.ts`.
@@ -285,3 +283,7 @@ Facts recorded after acceptance; the decisions above are unchanged.
   `import 'drizzle-cubrid/legacy'` fail with Node's
   `ERR_PACKAGE_PATH_NOT_EXPORTED`, and TypeScript reports TS2307. The 1.0
   migration notes should say so.
+
+  Open maintainer question, not covered by decision 8: whether 1.0 also removes
+  `CubridRemovedExportError` and the `RemovedFromRoot` type
+  (`src/native/removed.ts`), or only the placeholder values.
