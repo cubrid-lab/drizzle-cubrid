@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Last updated**: 2026-11-19
+> **Last updated**: 2026-12-07
 >
 > This roadmap reflects current priorities.
 
@@ -8,17 +8,18 @@
 
 - 📋 [GitHub Milestones](https://github.com/cubrid-lab/drizzle-cubrid/milestones)
 
-## Next Release — v0.3.0 — Native dialect at the root
+## Released — 0.3.x — Native dialect at the root
 
 - `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
   stays as an alias through 1.x, and `drizzle-cubrid/migrator` joins
   `drizzle-cubrid/native/migrator` ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md))
 - The MySQL-based 0.x API moves to `drizzle-cubrid/legacy`, deprecated with a
   one-time `DRIZZLE_CUBRID_LEGACY` warning ([migration guide](docs/MIGRATING_FROM_0X.md))
-- Implemented on `main`, not yet released; the release itself is the
-  maintainer's decision under [ADR 0001](docs/adr/0001-release-governance.md)
+- Released in the 0.3.x line. `v0.3.0` was tagged but never published to npm;
+  0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
+  [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
 
-## Then — v1.0.0 — Stable Release
+## Planned — v1.0.0 — Stable Release
 
 - API freeze and stability guarantees
 - Removal of `drizzle-cubrid/legacy` and every MySQL-derived class, so the
