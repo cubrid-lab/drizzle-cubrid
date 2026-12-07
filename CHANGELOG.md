@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3](https://github.com/cubrid-lab/drizzle-cubrid/compare/v0.3.2...v0.3.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* accept declared transaction wrappers and preserve relation keys ([#283](https://github.com/cubrid-lab/drizzle-cubrid/issues/283)) ([3c364fe](https://github.com/cubrid-lab/drizzle-cubrid/commit/3c364fe92fdc9205c6037bacae90df36ba9e187b))
+* ignore __pycache__ so release reconcile clean check passes ([#295](https://github.com/cubrid-lab/drizzle-cubrid/issues/295)) ([f914f59](https://github.com/cubrid-lab/drizzle-cubrid/commit/f914f59e85172570c79d6f09078fe39aacc9319e))
+* keep exact NUMERIC keys when loading relations ([3c364fe](https://github.com/cubrid-lab/drizzle-cubrid/commit/3c364fe92fdc9205c6037bacae90df36ba9e187b))
+* report when a migration rollback cannot be confirmed ([3c364fe](https://github.com/cubrid-lab/drizzle-cubrid/commit/3c364fe92fdc9205c6037bacae90df36ba9e187b))
+
 ## [0.3.2](https://github.com/cubrid-lab/drizzle-cubrid/compare/v0.3.1...v0.3.2) (2026-11-23)
 
 
