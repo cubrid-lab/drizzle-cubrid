@@ -2,8 +2,9 @@
 // is used, statements go to its transaction client, savepoint SQL order,
 // nested rollback, tx.rollback(), config refusals, use-after-finish and which
 // error wins.
+import { createClient, createPool } from 'cubrid-client';
 import { TransactionRollbackError } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	type CubridNativeClient,
@@ -16,6 +17,21 @@ import {
 	drizzle,
 	integer,
 } from '../../src/native/index';
+
+import { driverCapabilityGetters, isDriverTransaction } from '../../src/native/session';
+import {
+	inheritsDriverTransaction,
+	supportsTransactionIsolation as supportsWith,
+	TRANSACTION_ISOLATION_DEPRECATION_CODE,
+	TRANSACTION_ISOLATION_DEPRECATION_MESSAGE,
+	type TransactionIsolationSource,
+} from '../../src/native/transaction-isolation';
+
+const supportsTransactionIsolation = (client: TransactionIsolationSource) =>
+	supportsWith(client, isDriverTransaction, driverCapabilityGetters);
+const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
+const warningFlags = globalThis as { [WARNED]?: boolean };
+const nodeProcess = (globalThis as unknown as { process: { emitWarning(...args: unknown[]): void } }).process;
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 const t = cubridTable('t', { id: integer().primaryKey(), at: datetime() });
@@ -60,10 +76,14 @@ function fakeClient(options: FakeOptions = {}) {
 	};
 	const client = {
 		...methods('client'),
+		supportsTransactionIsolation: true,
 		timezone: options.timezone ?? 'utc',
 		calls,
 		transactions,
-		async transaction<T>(callback: (tx: ReturnType<typeof methods>) => Promise<T>, txOptions?: unknown): Promise<T> {
+		async transaction<T>(
+			callback: (tx: ReturnType<typeof methods>) => Promise<T>,
+			txOptions: unknown = undefined,
+		): Promise<T> {
 			transactions.push(txOptions);
 			const on = `tx${++txCount}`;
 			calls.push({ on, method: 'begin', sql: 'BEGIN', options: txOptions });
@@ -85,6 +105,245 @@ function fakeClient(options: FakeOptions = {}) {
 }
 
 const sqlOf = (calls: Call[]) => calls.map((c) => `${c.on}: ${c.sql}`);
+
+/**
+ * A stand-in for cubrid-client's `CubridPool` with the read-only capability
+ * of cubrid-client #338: true while the instance uses the class's own
+ * transaction(), false once instrumentation replaces it.
+ */
+class CubridPool {
+	get supportsTransactionIsolation(): boolean {
+		return this.transaction === CubridPool.prototype.transaction;
+	}
+	async query(): Promise<unknown[]> {
+		return [];
+	}
+	async queryPrepared(): Promise<unknown[]> {
+		return [];
+	}
+	async transaction<T>(callback: (tx: CubridNativeClient) => Promise<T>, options?: unknown): Promise<T> {
+		this.options.push(options);
+		return callback(this as unknown as CubridNativeClient);
+	}
+	readonly options: unknown[] = [];
+}
+
+describe('transaction isolation capability', () => {
+	let emitWarning: ReturnType<typeof vi.spyOn>;
+	beforeEach(() => {
+		delete warningFlags[WARNED];
+		emitWarning = vi.spyOn(nodeProcess, 'emitWarning').mockImplementation(() => undefined);
+	});
+	afterEach(() => {
+		emitWarning.mockRestore();
+		delete warningFlags[WARNED];
+	});
+	const forwarding = <T>(callback: (tx: CubridNativeClient) => Promise<T>, _options: unknown) => callback(fakeClient());
+	const defaulted = <T>(callback: (tx: CubridNativeClient) => Promise<T>, _options: unknown = {}) =>
+		callback(fakeClient());
+
+	it('recognizes the installed client and pool transaction methods and checks overrides separately', async () => {
+		const config = { database: 'testdb', host: '127.0.0.1', user: 'dba' };
+		const client = createClient(config);
+		const pool = createPool({ ...config, min: 0 });
+		try {
+			for (const source of [client, pool]) {
+				expect(supportsTransactionIsolation(source)).toBe(true);
+				expect(inheritsDriverTransaction(source)).toBe(true);
+				expect(
+					supportsTransactionIsolation({ transaction: source.transaction, supportsTransactionIsolation: false }),
+				).toBe(false);
+			}
+			const overridden = Object.create(client) as CubridNativeClient;
+			overridden.transaction = async (callback) => callback(client);
+			expect(supportsTransactionIsolation(overridden)).toBe(false);
+			expect(emitWarning).not.toHaveBeenCalled();
+		} finally {
+			await Promise.all([client.close(), pool.close()]);
+		}
+	});
+
+	it('follows a declaration whatever the arity', () => {
+		expect(supportsTransactionIsolation({ supportsTransactionIsolation: true, transaction: defaulted })).toBe(true);
+		expect(supportsTransactionIsolation({ supportsTransactionIsolation: false, transaction: forwarding })).toBe(false);
+		expect(emitWarning).not.toHaveBeenCalled();
+	});
+
+	it('accepts an undeclared two-parameter transaction() as 0.3.2 did, with a one-time deprecation warning', () => {
+		expect(supportsTransactionIsolation({ transaction: forwarding })).toBe(true);
+		expect(supportsTransactionIsolation({ transaction: forwarding })).toBe(true);
+		expect(emitWarning).toHaveBeenCalledTimes(1);
+		expect(emitWarning).toHaveBeenCalledWith(TRANSACTION_ISOLATION_DEPRECATION_MESSAGE, {
+			type: 'DeprecationWarning',
+			code: TRANSACTION_ISOLATION_DEPRECATION_CODE,
+		});
+		expect(TRANSACTION_ISOLATION_DEPRECATION_MESSAGE).toMatch(/supportsTransactionIsolation/);
+	});
+
+	it('refuses an undeclared transaction() with fewer parameters', () => {
+		expect(supportsTransactionIsolation({ transaction: defaulted })).toBe(false);
+		expect(supportsTransactionIsolation({ transaction: async (...args: unknown[]) => args })).toBe(false);
+		expect(supportsTransactionIsolation({ transaction: async (callback: unknown) => callback })).toBe(false);
+		expect(emitWarning).not.toHaveBeenCalled();
+	});
+
+	it("treats a false from cubrid-client's own getter as undeclared, as 0.3.2 judged instrumented clients", async () => {
+		const pool = createPool({ database: 'testdb', host: '127.0.0.1', user: 'dba', min: 0 });
+		// cubrid-client #338's getter, on the installed driver's prototype.
+		const prototype = Object.getPrototypeOf(pool) as object;
+		const builtin = pool.transaction as (...args: unknown[]) => Promise<unknown>;
+		Object.defineProperty(prototype, 'supportsTransactionIsolation', {
+			configurable: true,
+			get(this: { transaction: unknown }) {
+				return this.transaction === builtin;
+			},
+		});
+		try {
+			expect(supportsTransactionIsolation(pool)).toBe(true);
+			// Instrumentation that keeps both parameters: 0.3.2 accepted it.
+			const instrumented = Object.create(pool) as CubridNativeClient;
+			instrumented.transaction = function <T>(callback: (tx: CubridNativeClient) => Promise<T>, options?: unknown) {
+				return builtin.call(this, callback, options) as Promise<T>;
+			};
+			expect(instrumented.supportsTransactionIsolation).toBe(false);
+			expect(supportsTransactionIsolation(instrumented)).toBe(true);
+			expect(emitWarning).toHaveBeenCalledTimes(1);
+			// A rest-parameter wrapper has no declared parameters: 0.3.2 refused it.
+			const rest = Object.create(pool) as CubridNativeClient;
+			rest.transaction = (...args: unknown[]) => builtin.apply(pool, args) as never;
+			expect(supportsTransactionIsolation(rest)).toBe(false);
+			// An own property decides either way.
+			Object.defineProperty(rest, 'supportsTransactionIsolation', { value: true });
+			expect(supportsTransactionIsolation(rest)).toBe(true);
+			Object.defineProperty(instrumented, 'supportsTransactionIsolation', { value: false });
+			expect(supportsTransactionIsolation(instrumented)).toBe(false);
+		} finally {
+			Reflect.deleteProperty(prototype, 'supportsTransactionIsolation');
+			await pool.close();
+		}
+	});
+
+	it('refuses a false from a getter of another class that looks at transaction()', () => {
+		class Applies {
+			get supportsTransactionIsolation() {
+				return Boolean((this.transaction as { appliesIsolation?: boolean }).appliesIsolation);
+			}
+			transaction = forwarding;
+		}
+		class Delegates {
+			inner?: { supportsTransactionIsolation?: boolean };
+			get supportsTransactionIsolation() {
+				return this.transaction !== undefined && this.inner?.supportsTransactionIsolation === true;
+			}
+			transaction = forwarding;
+		}
+		expect(new Applies().supportsTransactionIsolation).toBe(false);
+		expect(supportsTransactionIsolation(new Applies())).toBe(false);
+		expect(supportsTransactionIsolation(new Delegates())).toBe(false);
+		expect(emitWarning).not.toHaveBeenCalled();
+	});
+
+	it('refuses a constant false getter of any other class, even one named like the driver', () => {
+		class Wrapper {
+			get supportsTransactionIsolation() {
+				return false;
+			}
+			transaction = forwarding;
+		}
+		expect(supportsTransactionIsolation(new Wrapper())).toBe(false);
+		// A user class that happens to share the driver's name.
+		const CubridClient = class {
+			get supportsTransactionIsolation() {
+				return false;
+			}
+			transaction = forwarding;
+		};
+		expect(CubridClient.name).toBe('CubridClient');
+		expect(supportsTransactionIsolation(new CubridClient())).toBe(false);
+		expect(emitWarning).not.toHaveBeenCalled();
+	});
+
+	it("recognizes the installed driver's getter by identity", async () => {
+		// Stands in for the driver's own getter; only identity can recognize it.
+		class t {
+			get supportsTransactionIsolation(): boolean {
+				return false;
+			}
+			transaction<T>(callback: (tx: CubridNativeClient) => Promise<T>, _options: unknown) {
+				return callback(fakeClient());
+			}
+		}
+		vi.resetModules();
+		vi.doMock('cubrid-client', async (importOriginal) => ({
+			...(await importOriginal<typeof import('cubrid-client')>()),
+			CubridPool: t,
+		}));
+		try {
+			const session = await import('../../src/native/session');
+			const isolation = await import('../../src/native/transaction-isolation');
+			// The driver's getter over a prototype whose transaction() was patched.
+			const patched = Object.defineProperty(
+				{
+					transaction<T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown) {
+						return t.prototype.transaction(callback, options);
+					},
+				},
+				'supportsTransactionIsolation',
+				Object.getOwnPropertyDescriptor(t.prototype, 'supportsTransactionIsolation') as PropertyDescriptor,
+			);
+			const client = Object.create(patched) as TransactionIsolationSource;
+			expect(
+				isolation.supportsTransactionIsolation(client, session.isDriverTransaction, session.driverCapabilityGetters),
+			).toBe(true);
+			expect(isolation.supportsTransactionIsolation(client, session.isDriverTransaction)).toBe(false);
+		} finally {
+			vi.doUnmock('cubrid-client');
+			vi.resetModules();
+		}
+	});
+
+	it('runs the documented declaration on a getter-only capability, where Object.assign throws', async () => {
+		const instrumented = new CubridPool();
+		const original = instrumented.transaction;
+		instrumented.transaction = (...args: Parameters<CubridPool['transaction']>) =>
+			original.apply(instrumented, args) as never;
+		expect(() => Object.assign(instrumented, { supportsTransactionIsolation: true })).toThrow(TypeError);
+
+		// docs/NATIVE_API.md#transactions and docs/QUERIES.md
+		const db = drizzle(Object.defineProperty(instrumented, 'supportsTransactionIsolation', { value: true }));
+
+		await expect(db.transaction(async () => 'ok', { isolationLevel: 'serializable' })).resolves.toBe('ok');
+		expect(instrumented.options).toEqual([{ isolationLevel: 'serializable' }]);
+		// Also on a plain object, as with cubrid-client 1.4 to 1.6.
+		const plain = { ...fakeClient(), supportsTransactionIsolation: undefined as boolean | undefined };
+		delete plain.supportsTransactionIsolation;
+		expect(
+			Object.defineProperty(plain, 'supportsTransactionIsolation', { value: true }).supportsTransactionIsolation,
+		).toBe(true);
+		expect(emitWarning).not.toHaveBeenCalled();
+	});
+
+	it('applies the same rule to explicit transactions and snapshot relation reads', async () => {
+		const client = fakeClient();
+		const { supportsTransactionIsolation: _, ...unmarked } = client;
+		const twoParameters = {
+			...unmarked,
+			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown) =>
+				client.transaction(callback, options),
+		};
+		await expect(
+			drizzle(twoParameters).transaction(async () => 'ok', { isolationLevel: 'serializable' }),
+		).resolves.toBe('ok');
+		expect(client.transactions).toEqual([{ isolationLevel: 'serializable' }]);
+		expect(emitWarning).toHaveBeenCalledTimes(1);
+
+		const declaredFalse = { ...twoParameters, supportsTransactionIsolation: false };
+		await expect(
+			drizzle(declaredFalse).transaction(async () => undefined, { isolationLevel: 'serializable' }),
+		).rejects.toThrow(/supportsTransactionIsolation/);
+		await expect(drizzle(declaredFalse).transaction(async () => 'ok')).resolves.toBe('ok');
+	});
+});
 
 describe('db.transaction()', () => {
 	it("runs every statement on the driver's transaction client and returns the callback's value", async () => {
@@ -207,16 +466,32 @@ describe('db.transaction()', () => {
 		expect(rest.calls).toEqual([]);
 	});
 
-	it('refuses an isolation level when transaction() declares no options parameter', async () => {
+	it('refuses an isolation level when an undeclared transaction() declares no options parameter', async () => {
 		const client = fakeClient();
+		const { supportsTransactionIsolation: _, ...unmarked } = client;
 		const legacy = {
-			...client,
-			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>) => client.transaction(callback),
+			...unmarked,
+			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, _ignored: unknown = {}) =>
+				client.transaction(callback),
 		};
 		await expect(
 			drizzle(legacy).transaction(async () => undefined, { isolationLevel: 'serializable' }),
-		).rejects.toThrow(/declares an options parameter/);
+		).rejects.toThrow(/supportsTransactionIsolation/);
 		await expect(drizzle(legacy).transaction(async () => 'ok')).resolves.toBe('ok');
+	});
+
+	it('accepts a custom wrapper with defaulted options once it declares the capability', async () => {
+		const client = fakeClient();
+		const declared = {
+			...client,
+			transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown = {}) =>
+				client.transaction(callback, options),
+		};
+		expect(declared.transaction.length).toBe(1);
+		await expect(drizzle(declared).transaction(async () => 'ok', { isolationLevel: 'repeatable read' })).resolves.toBe(
+			'ok',
+		);
+		expect(client.transactions).toEqual([{ isolationLevel: 'repeatable read' }]);
 	});
 });
 

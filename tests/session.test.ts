@@ -54,6 +54,7 @@ vi.mock('drizzle-orm/sql/sql', async () => {
 const { mapResultRowMock, fillPlaceholdersMock } = hoistedMocks;
 
 import { bigint, int, varchar } from '../src/columns';
+import { inheritsDriverTransaction } from '../src/native/transaction-isolation';
 import {
 	CubridPreparedQuery,
 	type CubridQueryable,
@@ -742,12 +743,13 @@ describe('CubridTransaction', () => {
 // connection it owns, so statements from unrelated requests cannot join the
 // transaction (#185). This mock records which client each statement ran on.
 class OwnedTransactionClient extends MockClient {
+	supportsTransactionIsolation = true;
 	readonly txClients: MockClient[] = [];
 	readonly transactionOptions: unknown[] = [];
 	commitError: Error | undefined;
 	rollbackError: Error | undefined;
 
-	async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, options?: unknown): Promise<T> {
+	async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, options: unknown = undefined): Promise<T> {
 		const txClient = new MockClient();
 		this.txClients.push(txClient);
 		this.transactionOptions.push(options);
@@ -955,14 +957,96 @@ describe('CubridSession with a driver that owns transaction connections', () => 
 		expect((error as Error & { rollbackError?: unknown }).rollbackError).toBe(inner);
 	});
 
-	it('refuses isolationLevel when the driver transaction() takes no options', async () => {
+	it('refuses isolationLevel when the client declares it unsupported or declares no options parameter', async () => {
 		const client = new OwnedTransactionClient();
-		// cubrid-client before 1.3.0: transaction(callback) only.
-		client.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>) => callback(new MockClient());
+		client.supportsTransactionIsolation = false;
 		const session = new CubridSession(client, dialect, undefined, { mode: 'default' });
-
-		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(/1\.3\.0/);
+		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(
+			/supportsTransactionIsolation/,
+		);
 		await expect(session.transaction(async () => 'ok')).resolves.toBe('ok');
+
+		const undeclared = new MockClient() as MockClient & CubridQueryable;
+		undeclared.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>, _ignored: unknown = {}) =>
+			callback(new MockClient());
+		const undeclaredSession = new CubridSession(undeclared, dialect, undefined, { mode: 'default' });
+		await expect(undeclaredSession.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(
+			/supportsTransactionIsolation/,
+		);
+	});
+
+	it('accepts an undeclared two-parameter transaction() as 0.3.2 did, with a deprecation warning', async () => {
+		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
+		const flags = globalThis as { [WARNED]?: boolean };
+		delete flags[WARNED];
+		const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+		try {
+			const owned = new OwnedTransactionClient();
+			const undeclared = new MockClient() as MockClient & CubridQueryable;
+			undeclared.transaction = <T>(callback: (tx: CubridQueryable) => Promise<T>, options?: unknown) =>
+				owned.transaction(callback, options);
+			const session = new CubridSession(undeclared, dialect, undefined, { mode: 'default' });
+			await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).resolves.toBe('ok');
+			expect(owned.transactionOptions).toEqual([{ isolationLevel: 'serializable' }]);
+			expect(emitWarning).toHaveBeenCalledTimes(1);
+			expect(emitWarning.mock.calls[0]?.[1]).toEqual({
+				type: 'DeprecationWarning',
+				code: 'DRIZZLE_CUBRID_TRANSACTION_ISOLATION',
+			});
+		} finally {
+			emitWarning.mockRestore();
+			delete flags[WARNED];
+		}
+	});
+
+	it('trusts a transaction() inherited from a driver class with prepared binding, without a warning', async () => {
+		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
+		delete (globalThis as { [WARNED]?: boolean })[WARNED];
+		const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+		const options: unknown[] = [];
+		// Named like cubrid-client 1.4 to 1.6's pool, which has no capability property.
+		class CubridPool extends MockClient {
+			async transaction<T>(callback: (tx: CubridQueryable) => Promise<T>, txOptions?: unknown): Promise<T> {
+				options.push(txOptions);
+				return callback(new MockClient());
+			}
+		}
+		try {
+			const session = new CubridSession(new CubridPool(), dialect, undefined, { mode: 'default', binding: 'prepared' });
+			await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).resolves.toBe('ok');
+			expect(options).toEqual([{ isolationLevel: 'serializable' }]);
+			expect(emitWarning).not.toHaveBeenCalled();
+		} finally {
+			emitWarning.mockRestore();
+		}
+	});
+
+	it('calls the transaction() it judged when the client replaced it after drizzle()', async () => {
+		const client = new OwnedTransactionClient();
+		const session = new CubridSession(client, dialect, undefined, { mode: 'default', binding: 'prepared' });
+		const ignored: unknown[] = [];
+		client.supportsTransactionIsolation = false;
+		client.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>, _ignored?: unknown) => {
+			ignored.push(_ignored);
+			return callback(new MockClient());
+		};
+		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(
+			/supportsTransactionIsolation/,
+		);
+		await expect(session.transaction(async () => 'ok')).resolves.toBe('ok');
+		expect(ignored).toEqual([undefined]);
+		expect(client.transactionOptions).toEqual([]);
+	});
+
+	it('trusts a cubrid-client transaction() inherited unchanged, without a warning', async () => {
+		const { createPool } = await import('cubrid-client');
+		const pool = createPool({ host: '127.0.0.1', database: 'testdb', user: 'dba', min: 0 });
+		try {
+			expect(inheritsDriverTransaction(pool)).toBe(true);
+			expect(inheritsDriverTransaction({ transaction: pool.transaction })).toBe(false);
+		} finally {
+			await pool.close();
+		}
 	});
 
 	it('keeps the driver error on the callback error as transactionError', async () => {

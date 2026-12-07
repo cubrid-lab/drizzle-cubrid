@@ -3,9 +3,10 @@
 > **The root entry since 0.3.** `drizzle-cubrid` is the CUBRID-native dialect
 > ([ADR 0003](adr/0003-native-architecture-boundaries.md),
 > [ADR 0007](adr/0007-drizzle-extension-boundary.md),
-> [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). Until 0.2 it was
-> the experimental `drizzle-cubrid/native` entry, which stays an alias of the
-> root through 1.x: both specifiers load the same module, so tables, databases
+> [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). It was developed
+> after 0.2.1 as the experimental `drizzle-cubrid/native` entry (never in a
+> published 0.2.x release), which stays an alias of the root through 1.x: both
+> specifiers load the same module, so tables, databases
 > and classes from either are the same objects. **Pre-1.0:** the API can
 > still change in a minor release, with migration notes
 > ([ADR 0001](adr/0001-release-governance.md)), and production use is not yet
@@ -501,6 +502,52 @@ and `CubridPool` declare their zone and are never probed, and for a custom
 client that declares none the zone probe runs on that outer client or pool,
 not inside the transaction.
 
+An isolation level, explicit or the [default relational
+snapshot](#consistency-and-connections), is passed to
+`transaction(callback, options)` only when the client can apply it:
+
+| Client | Isolation level |
+| --- | --- |
+| `supportsTransactionIsolation` is `true` | Accepted |
+| `supportsTransactionIsolation` is `false`, except cubrid-client's own getter (below) | Refused before anything is sent |
+| cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted. Includes cubrid-client 1.4 to 1.6, which have no capability property, and both of their ESM and CommonJS builds |
+| No declaration, `transaction()` declares two or more parameters | Accepted as in 0.3.2, with a one-time `DeprecationWarning` (code `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`). Declare the capability instead |
+| No declaration, fewer parameters (`(callback, options = {})` or `(...args)`) | Refused before anything is sent |
+
+cubrid-client releases that report `supportsTransactionIsolation` from a
+read-only getter report `false` when instrumentation replaces
+`transaction()`. That means the driver cannot vouch for the replacement, so
+the adapter treats it as undeclared and applies the parameter rule above,
+as 0.3.2 did. The adapter never calls a getter to decide this. It
+recognizes the driver's getter by identity with the installed driver, or
+when the class that defines the getter also has the driver's standard
+`transaction()`. Every other `false` is a refusal. Two cases are not
+recognized and are refused: a `transaction()` patched on the prototype of
+a copy of the driver other than the one drizzle-cubrid loads, and, in
+`drizzle-cubrid/legacy`, a driver whose class names a minifier renamed.
+Declare the capability on such a client. In `drizzle-cubrid/legacy`, a
+class of your own named `CubridClient` or `CubridPool` that declares
+`false` through a prototype getter should declare it as an own property
+instead, because there it can be taken for the driver's getter.
+
+Declare the capability on a custom wrapper, or on a client or pool whose
+`transaction()` a bundler, minifier or instrumentation changed, when you
+pass it to Drizzle. Declare it as an own property with
+`Object.defineProperty`, which works on a plain object and on a
+cubrid-client instance whose capability is a getter, where `Object.assign`
+throws a `TypeError`:
+
+```ts
+const db = drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', { value: true }));
+```
+
+Declare `true` only when `transaction(callback, options)` applies the
+requested isolation level, for example by forwarding the options to a
+driver that applies them. To opt out, declare `false` the same way, as an
+own property: `Object.defineProperty(client, 'supportsTransactionIsolation',
+{ value: false })`. Isolation levels are then refused; use an unconfigured
+transaction or choose a `relationalReads` mode your client supports.
+
 | Behavior | Details |
 | --- | --- |
 | Result | Commits when the callback resolves and resolves to its value |
@@ -523,7 +570,7 @@ Refused before a connection is taken:
 | `isolationLevel: 'read uncommitted'` or any other level | CUBRID has no READ UNCOMMITTED |
 | `accessMode`, `withConsistentSnapshot`, any other config key | CUBRID has no read-only transactions or consistent-snapshot start; cubrid-client options such as `lockTimeout` are not passed yet |
 | A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client 1.3+ client or pool |
-| `isolationLevel` with a `transaction()` that declares no options parameter | It would run at the server's default level |
+| `isolationLevel` with a client that does not declare isolation support | It would run at the server's default level |
 | Two nested transactions of one level at the same time | They would roll back to the same point of one connection |
 | A config that is not a plain object (`null`, an array); only an own `isolationLevel` is read | |
 
@@ -695,6 +742,8 @@ at runtime too, rather than given a meaning Drizzle does not type.
 | `CHAR` with `VARCHAR`, numbers with strings, `FLOAT` with `DOUBLE`, dates with times, any other pair | Refused | CUBRID matched a `VARCHAR` value against `CHAR` column values but not a `CHAR` value against `VARCHAR` ones, and `FLOAT` `0.1` does not equal `DOUBLE` `0.1` |
 | A SET/MULTISET/SEQUENCE column | Refused | cubrid-client cannot bind a collection value |
 
+A `NUMERIC` relation key uses the driver's exact decimal digits for both binding and matching, including hidden keys. With `mode: 'number'`, two distinct keys can appear as the same JavaScript number in the result and still load their own related rows.
+
 `VARCHAR` comparison is exact on 11.4: trailing spaces and case count. A
 column with a case-insensitive collation can match on the server values
 that differ in case; those rows are not joined in JavaScript, so give such
@@ -720,8 +769,7 @@ reads, a new connection per query) and `'client'` (no reconnects, statements
 may see different commits). cubrid-client's settings are private, so the
 dialect cannot tell what level a pool was created with.
 
-`'snapshot'` needs a client whose `transaction()` declares an options
-parameter, and `'client'` a client with `transaction()`; for any other client
+The default `'snapshot'` needs a client that can apply an isolation level, as described in [Transactions](#transactions): the standard client or pool transaction method, or a client declaring `supportsTransactionIsolation: true`. The `'client'` mode needs only `transaction()`. For any other client
 a query with `with` is refused before anything is sent unless
 `relationalReads: 'separate'` is given.
 
@@ -857,9 +905,12 @@ prepared select reads the rows through cubrid-client's `stream()` with
 `execute()` (bigint, CHAR padding, dates, collections, `mapWith()`). It
 returns an `AsyncGenerator` of the select's row type.
 
-**Binding: a stream never silently differs from `execute()`.** cubrid-client
-1.4's `stream()` can send values only as SQL literals, and CUBRID compares
-some values differently as literals than as typed binds. Verified on 11.4:
+**Binding: a stream never silently differs from `execute()`.** `iterator()`
+always sends its values as SQL literals: cubrid-client 1.4.0, the peer floor,
+cannot stream with typed binds and silently ignores `stream()`'s
+`binding: 'prepared'` (added in 1.5.0), so the dialect does not pass it. CUBRID
+compares some values differently as literals than as typed binds. Verified on
+11.4:
 
 | Condition | Typed binds (`execute()` under `'prepared'`) | Literals (a stream) |
 | --- | --- | --- |
@@ -884,8 +935,11 @@ So:
   for that stream, with the differences above. The stream's SQL is then
   rendered as for `binding: 'literal'`: a CHAR placeholder list is not
   expanded (#239), since literal lists compare padded already.
-- This is revisited when cubrid-client can stream with typed binds
-  (cubrid-lab/cubrid-client#307).
+- Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
+  1.5.0) is not used while the peer range admits 1.4.0, which would run such
+  a stream with literals without saying so
+  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). It is
+  revisited when the peer floor reaches 1.5.0.
 
 | Behavior | Details |
 | --- | --- |
@@ -894,6 +948,7 @@ So:
 | Connection | A pool's stream holds one connection from the first read until it ends; a statement awaited inside the loop takes another connection of the pool (or waits for one). A `CubridClient`'s stream holds the client's shared connection: its other statements wait, and one awaited inside the loop is refused with cubrid-client's `kind: 'stream-busy'` `QueryError` after `consumerTimeout` (5000 ms by default) since it could never run. Stream next to other work with a pool |
 | Ending early | `break`, a `return`, a throw in the loop body or `iterator.return()` closes the server cursor and releases the connection (verified live: `pool.stats().active` back to 0). Drive it with `for await`; code that calls `next()` by hand must call `return()`, or the connection stays held |
 | Cancellation | `options.signal`: aborting it makes the next read reject with `signal.reason`, closes the cursor and releases the connection; already aborted, nothing is sent. A reply already awaited is not interrupted (cubrid-client's `readTimeout` limits it) |
+| On a transaction client | A cubrid-client 1.5.0 or later transaction client passed to `drizzle()` (the `tx` of `client.transaction()` or `pool.transaction()`, a `beginTransactionScope()` handle) has `stream()`, and `iterator()` on it reads inside that transaction, uncommitted rows included; the binding rules above apply. Ending the transaction with a stream open is cubrid-client's contract, verified live on 11.4: a commit (`scope.commit()`, or the `transaction()` callback returning) is refused with a `TransactionError` and the transaction rolled back; a rollback (`scope.rollback()`, or the callback throwing) goes ahead; either way the stream's next read rejects with cubrid-client's `TransactionError`, and `pool.transaction()` does not return that connection to the pool. Read the stream to its end or leave the loop before the transaction ends. With cubrid-client 1.4 these clients have no `stream()`, so `iterator()` is refused (below) |
 | Errors | cubrid-client's errors pass through unchanged. CUBRID evaluates a result when the statement runs, so a server error (division by zero, a failed cast) rejects the first read, before any row (verified on 11.4). A row that fails to decode (a codec or `mapWith()` error) rejects that read and closes the stream |
 | Binding | Always literals; see above. Rows equal `execute()`'s when the database uses `binding: 'literal'`; under `'prepared'` only with `{ literal: true }`, and then they can differ as the table above shows |
 | `options` | `literal` (see above), and `signal` (typed `CubridAbortSignal`, `{ readonly aborted: boolean; readonly reason?: unknown }`, which a Node or DOM `AbortSignal` satisfies; the declarations never name `AbortSignal`, so they compile without the DOM lib and `@types/node`; at runtime it must be an `AbortSignal`: a plain object of that shape type-checks but is refused with a `TypeError` when `iterator()` is called), `fetchSize` (an integer from 1 to 2^31 − 1) and `consumerTimeout` (an integer from 0 to 2^31 − 1 ms), passed to cubrid-client. Any other key, `rowMode` included, is refused |
@@ -905,8 +960,8 @@ Refused, before anything is sent:
 | --- | --- |
 | `iterator()` under `binding: 'prepared'` without `{ literal: true }` | See Binding above |
 | A prepared select of a `tx` iterated after its transaction ended | `This transaction has ended …`, as for its `execute()` |
-| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | cubrid-client 1.4's transaction client has no `stream()` (1.5.0 added one). It is refused whatever the driver provides: an open cursor's interaction with savepoints and with a callback that returns has no defined behavior yet. Await the select in the transaction, or stream with `db`, which runs outside it and sees only committed rows |
-| `iterator()` on a client without `stream()` (such as a cubrid-client 1.4 transaction client passed to `drizzle()`) | Nothing to stream with. A cubrid-client 1.5.0 or later transaction client has `stream()`, so `iterator()` on it runs; that path is not covered by this package's tests ([#272](https://github.com/cubrid-lab/drizzle-cubrid/issues/272)) |
+| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | Refused whatever the driver provides (cubrid-client 1.5.0 and later transaction clients have `stream()`): an open cursor's interaction with savepoints and with a callback that returns has no defined behavior in this dialect. Await the select in the transaction, stream with `db`, which runs outside it and sees only committed rows, or pass the driver's transaction client to `drizzle()` (see On a transaction client above). Upstream Drizzle's MySQL dialects run `iterator()` on the transaction's connection and define nothing for a transaction that ends with a stream open |
+| `iterator()` on a client without `stream()` (such as a cubrid-client 1.4 transaction client passed to `drizzle()`) | Nothing to stream with |
 | `iterator()` on a relational query | Its rows are complete only after every level is loaded; stream a `select()` |
 | Writes | Have no `iterator()` |
 

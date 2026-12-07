@@ -2125,6 +2125,26 @@ describe('drizzle-cubrid/native transactions (#161)', () => {
 		return { open, opened };
 	};
 
+	it('applies isolation with CommonJS driver clients and the ESM adapter', async () => {
+		const cjs = createRequire(import.meta.url)('cubrid-client') as Pick<
+			typeof import('cubrid-client'),
+			'createClient' | 'createPool'
+		>;
+		const cjsClient = cjs.createClient(config);
+		const cjsPool = cjs.createPool({ ...config, min: 0 });
+		try {
+			expect(cjsClient.transaction).not.toBe(client.transaction);
+			for (const source of [cjsClient, cjsPool]) {
+				const rows = await native.drizzle(source).transaction((tx) => tx.execute(sql`SELECT 42 AS id FROM db_root`), {
+					isolationLevel: 'repeatable read',
+				});
+				expect(rows).toEqual([{ id: 42 }]);
+			}
+		} finally {
+			await Promise.all([cjsClient.close(), cjsPool.close()]);
+		}
+	});
+
 	beforeAll(async () => {
 		for (const t of [items, events]) {
 			await client.query(createTableSql(t));
@@ -2727,6 +2747,37 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 
 	const selects = () => statements.filter((statement) => statement.startsWith('select'));
 
+	it('matches exact NUMERIC relation keys when the projected parent numbers round together', async () => {
+		const nodes = native.cubridTable(tableName('nrdecimal'), {
+			id: native.numeric({ precision: 20, mode: 'number' }).primaryKey(),
+			parentId: native.numeric({ precision: 22, scale: 2 }).notNull(),
+			label: native.integer().notNull(),
+		});
+		const nodesRelations = relations(nodes, ({ one, many }) => ({
+			parent: one(nodes, { fields: [nodes.parentId], references: [nodes.id], relationName: 'tree' }),
+			children: many(nodes, { relationName: 'tree' }),
+		}));
+		await client.query(createTableSql(nodes));
+		created.push(`"${native.getTableConfig(nodes).name}"`);
+		const db = native.drizzle(client, { schema: { nodes, nodesRelations } });
+		const first = '9007199254740992';
+		const second = '9007199254740993';
+		await db.insert(nodes).values([
+			{ id: sql`cast(${first} as NUMERIC(20))`, parentId: first, label: 1 },
+			{ id: sql`cast(${second} as NUMERIC(20))`, parentId: second, label: 2 },
+		]);
+		expect(
+			await db.query.nodes.findMany({
+				columns: { id: true },
+				orderBy: (node) => node.id,
+				with: { children: { columns: { label: true } } },
+			}),
+		).toEqual([
+			{ id: Number(first), children: [{ label: 1 }] },
+			{ id: Number(second), children: [{ label: 2 }] },
+		]);
+	});
+
 	it('loads one-to-many and nullable many-to-one with one statement per relation, keeping codec types', async () => {
 		statements = [];
 		const rows = await db().query.users.findMany({
@@ -3060,9 +3111,10 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 	const racingClient = (source: CubridPool): native.CubridNativeClient => {
 		const c = native.getTableConfig(comments).name;
 		return {
+			supportsTransactionIsolation: true,
 			query: (text, params) => source.query(text, params as unknown[], { rowMode: 'array' }),
 			queryPrepared: (text, params) => source.queryPrepared(text, params as unknown[], { rowMode: 'array' }),
-			transaction: (callback, options) =>
+			transaction: (callback, options = {}) =>
 				source.transaction(async (tx) => {
 					let first = true;
 					const run = async (text: string, params?: readonly unknown[]) => {
@@ -4037,16 +4089,15 @@ describe('drizzle-cubrid/native prepared queries and streaming (#165)', () => {
 	});
 });
 
-// Characterizes behavior pending #272; change these assertions deliberately when #272 is decided.
-//
-// What iterator() does today on the cubrid-client objects that hold one
+// Supported (#272): iterator() on the cubrid-client objects that hold one
 // connection, passed to drizzle() directly. The transaction clients (the tx of
 // client.transaction() and pool.transaction(), a beginTransactionScope()
 // handle) have stream() from cubrid-client 1.5.0; with 1.4, the floor of the
 // peer range that the packed floor lane installs, they have none. The
 // connection of pool.connection() has stream() from 1.4. The assertions follow
-// the installed cubrid-client version instead of skipping.
-describe('iterator() on cubrid-client transaction clients passed to drizzle() (pending #272)', () => {
+// the installed cubrid-client version; only the cases that end a transaction
+// with a stream open need stream() and are registered only from 1.5.0.
+describe('iterator() on cubrid-client transaction clients passed to drizzle() (#272)', () => {
 	// cubrid-client does not export ./package.json, so the version is read from
 	// dirname(require.resolve('cubrid-client'))/../package.json. That assumes the
 	// resolved entry is one directory below the package root (dist/index.cjs,
@@ -4064,7 +4115,7 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (p
 	const NO_STREAM =
 		'The CUBRID client has no stream() for iterator() (a cubrid-client 1.4 or later client or pool has one; transaction clients have one from 1.5.0)';
 	const PREPARED_REFUSED =
-		"iterator() is refused under binding 'prepared': cubrid-client 1.4's stream() sends values only as SQL literals, and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
+		"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
 	const IN_DB_TRANSACTION =
 		'iterator() is not supported inside db.transaction(): await the select in the transaction, or stream with db outside it';
 	const rows = native.cubridTable(name('n272'), {
@@ -4188,6 +4239,96 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (p
 			expect(pool.stats().active).toBe(0);
 			expect(await native.drizzle(client).select().from(rows).orderBy(rows.id)).toEqual(seeded);
 		});
+	}
+
+	// Ending the transaction with a stream open is cubrid-client's contract
+	// (1.5.0+): a commit is refused and rolled back, a rollback goes ahead, and
+	// either way the stream's next read rejects. Each source ends as asked: a
+	// callback returns or throws, a scope calls commit() or rollback().
+	const rollBack = new Error('roll back');
+	const transactions: {
+		label: string;
+		end: (use: (tx: Tx) => Promise<void>, outcome: 'commit' | 'rollback') => Promise<void>;
+	}[] = [
+		{
+			label: 'client.transaction(cb)',
+			end: (use, outcome) =>
+				client.transaction(async (tx) => {
+					await use(tx as never);
+					if (outcome === 'rollback') throw rollBack;
+				}),
+		},
+		{
+			label: 'pool.transaction(cb)',
+			end: (use, outcome) =>
+				pool.transaction(async (tx) => {
+					await use(tx as never);
+					if (outcome === 'rollback') throw rollBack;
+				}),
+		},
+		{
+			label: 'client.beginTransactionScope()',
+			end: async (use, outcome) => {
+				const scope = await client.beginTransactionScope();
+				try {
+					await use(scope as never);
+				} catch (error) {
+					await scope.rollback().catch(() => undefined);
+					throw error;
+				}
+				await (outcome === 'commit' ? scope.commit() : scope.rollback());
+			},
+		},
+	];
+	// Registered only with cubrid-client 1.5.0 or later: the live gate allows no
+	// skipped tests, and with 1.4 the tests above already assert the refusal.
+	for (const source of txHasStream ? transactions : []) {
+		for (const outcome of ['commit', 'rollback'] as const) {
+			it(`${source.label}: ${outcome === 'commit' ? 'a commit with an iterator() open is refused and rolls back' : 'a rollback with an iterator() open closes it'} (cubrid-client 1.5.0+)`, async () => {
+				const onPool = source.label.startsWith('pool');
+				// An idle connection for pool.transaction() to lease, so the total shows whether it came back.
+				if (onPool) await pool.query('SELECT 1');
+				const total = pool.stats().total;
+				let iterator: AsyncGenerator<unknown, void, undefined> | undefined;
+				const ended = await source
+					.end(async (tx) => {
+						const db = native.drizzle(tx);
+						await db.insert(rows).values({ id: 5, label: 'five' });
+						iterator = db.select().from(rows).orderBy(rows.id).iterator({}, { literal: true });
+						expect(await iterator.next()).toEqual({ value: seeded[0], done: false });
+					}, outcome)
+					.then(
+						() => undefined,
+						(error: unknown) => error,
+					);
+				const closed =
+					outcome === 'commit'
+						? /^Cannot commit while a stream\(\) of this transaction is still open; the transaction was rolled back\./
+						: /^The transaction was rolled back while this stream was open; the stream was closed\.$/;
+				if (outcome === 'commit') {
+					expect(ended).toMatchObject({ name: 'TransactionError' });
+					expect((ended as Error).cause).toMatchObject({ message: expect.stringMatching(closed) });
+				} else if (source.label.endsWith('Scope()')) {
+					expect(ended).toBeUndefined();
+				} else {
+					expect(ended).toMatchObject({ name: 'TransactionError' });
+					expect((ended as Error).cause).toBe(rollBack);
+				}
+				await expect(iterator?.next()).rejects.toMatchObject({
+					name: 'TransactionError',
+					message: expect.stringMatching(closed),
+				});
+				// The insert made in the transaction was rolled back.
+				expect(await native.drizzle(client).select().from(rows).orderBy(rows.id)).toEqual(seeded);
+				expect(pool.stats().active).toBe(0);
+				// pool.transaction() does not return the connection to the pool.
+				if (onPool) expect(pool.stats().total).toBe(total - 1);
+				// The client's shared connection runs the next statement.
+				expect(await native.drizzle(client).select({ id: rows.id }).from(rows).where(eq(rows.id, 2))).toEqual([
+					{ id: 2 },
+				]);
+			});
+		}
 	}
 
 	for (const [label, source] of [
@@ -4517,6 +4658,8 @@ describe('drizzle-cubrid/native/migrator on CUBRID (#163)', () => {
 				sql: `ALTER TABLE "${users}" DROP COLUMN "no_such_column"`,
 			});
 			expect(error.cause).toBeInstanceOf(ClientTransactionError);
+			expect(error.message).toContain('The driver reports that the transaction was rolled back.');
+			expect(error.stack?.startsWith(`CubridMigrationError: ${error.message}`)).toBe(true);
 			// Nothing of migration 4 stayed: its table, its row and its record are gone.
 			expect(await exists(after)).toBe(false);
 			expect(await client.query(`SELECT COUNT(*) n FROM "${users}" WHERE "name" = 'in_failed'`)).toEqual([{ n: 0n }]);

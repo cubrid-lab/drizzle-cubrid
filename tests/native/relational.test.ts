@@ -47,13 +47,17 @@ function fakeClient(results: unknown[][] = []) {
 	});
 	const client = {
 		...methods('client'),
+		supportsTransactionIsolation: true,
 		timezone: 'utc',
 		calls,
 		/** The SQL of every SELECT, in order. */
 		get selects() {
 			return calls.filter((call) => call.method === 'queryPrepared').map((call) => call.sql);
 		},
-		async transaction<T>(callback: (tx: ReturnType<typeof methods>) => Promise<T>, options?: unknown): Promise<T> {
+		async transaction<T>(
+			callback: (tx: ReturnType<typeof methods>) => Promise<T>,
+			options: unknown = undefined,
+		): Promise<T> {
 			calls.push({ on: 'tx', method: 'begin', sql: 'BEGIN', options });
 			try {
 				const result = await callback(methods('tx'));
@@ -420,6 +424,55 @@ describe('findMany', () => {
 		]);
 	});
 
+	it('reads the snapshot through an undeclared two-parameter transaction() as 0.3.2 did, with a deprecation warning', async () => {
+		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
+		const flags = globalThis as { [WARNED]?: boolean };
+		const nodeProcess = (globalThis as unknown as { process: { emitWarning(...args: unknown[]): void } }).process;
+		delete flags[WARNED];
+		const emitWarning = vi.spyOn(nodeProcess, 'emitWarning').mockImplementation(() => undefined);
+		try {
+			const client = fakeClient([[[1n]], [[10, 1n]]]);
+			const { supportsTransactionIsolation: _, ...unmarked } = client;
+			const undeclared = {
+				...unmarked,
+				transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown) =>
+					client.transaction(callback, options),
+			};
+			const rows = await drizzle(undeclared, { schema }).query.users.findMany({
+				columns: { id: true },
+				with: { posts: { columns: { id: true } } },
+			});
+			expect(rows).toEqual([{ id: 1n, posts: [{ id: 10 }] }]);
+			expect(client.calls[0]).toMatchObject({
+				on: 'tx',
+				method: 'begin',
+				options: { isolationLevel: 'repeatable read' },
+			});
+			expect(emitWarning).toHaveBeenCalledTimes(1);
+			expect(emitWarning.mock.calls[0]?.[1]).toEqual({
+				type: 'DeprecationWarning',
+				code: 'DRIZZLE_CUBRID_TRANSACTION_ISOLATION',
+			});
+		} finally {
+			emitWarning.mockRestore();
+			delete flags[WARNED];
+		}
+	});
+
+	it('reads the snapshot through a declared wrapper with a defaulted options parameter', async () => {
+		const client = fakeClient([[[1n]], [[10, 1n]]]);
+		expect(client.transaction.length).toBe(1);
+		await drizzle(client, { schema }).query.users.findMany({
+			columns: { id: true },
+			with: { posts: { columns: { id: true } } },
+		});
+		expect(client.calls[0]).toMatchObject({
+			on: 'tx',
+			method: 'begin',
+			options: { isolationLevel: 'repeatable read' },
+		});
+	});
+
 	it("refuses a client without transaction() unless relationalReads is 'separate'", async () => {
 		const client = clientWithoutTransactions([]);
 		await expect(drizzle(client, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
@@ -428,15 +481,23 @@ describe('findMany', () => {
 		await expect(
 			drizzle(client, { schema, relationalReads: 'client' }).query.users.findMany({ with: { posts: true } }),
 		).rejects.toThrow(/relationalReads: 'client' needs a client with transaction\(\)/);
+		const { supportsTransactionIsolation: _, ...unmarked } = fakeClient();
+		// Undeclared, with a defaulted options parameter (length 1).
 		const noOptions = {
-			...fakeClient(),
-			transaction: async <T>(callback: (tx: CubridNativeClient) => Promise<T>) => callback(fakeClient()),
+			...unmarked,
+			transaction: async <T>(callback: (tx: CubridNativeClient) => Promise<T>, _ignored: unknown = {}) =>
+				callback(fakeClient()),
 		};
 		await expect(drizzle(noOptions, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
 			/transaction\(callback, options\)/,
 		);
+		const declaredFalse = { ...fakeClient(), supportsTransactionIsolation: false };
+		await expect(drizzle(declaredFalse, { schema }).query.users.findMany({ with: { posts: true } })).rejects.toThrow(
+			/supportsTransactionIsolation: true/,
+		);
 		expect(client.calls).toEqual([]);
 		expect(noOptions.calls).toEqual([]);
+		expect(declaredFalse.calls).toEqual([]);
 		expect(() => drizzle(client, { relationalReads: 'always' as never })).toThrow(
 			'Unknown relationalReads string "always"',
 		);
@@ -517,6 +578,39 @@ describe('keys and config edge cases', () => {
 		});
 	});
 
+	it('matches distinct NUMERIC keys even when their projected numbers round to the same value', async () => {
+		const parents = cubridTable('parents', { id: numeric({ precision: 20, mode: 'number' }).primaryKey() });
+		const children = cubridTable('children', {
+			id: integer().primaryKey(),
+			parentId: numeric({ precision: 20, mode: 'number' }),
+		});
+		const keyed = {
+			parents,
+			children,
+			parentsRelations: relations(parents, ({ many }) => ({ children: many(children) })),
+			childrenRelations: relations(children, ({ one }) => ({
+				parent: one(parents, { fields: [children.parentId], references: [parents.id] }),
+			})),
+		};
+		const first = '9007199254740992';
+		const second = '9007199254740993';
+		const client = fakeClient([
+			[[first], [second]],
+			[
+				[1, first],
+				[2, second],
+			],
+		]);
+		const rows = await drizzle(client, { schema: keyed }).query.parents.findMany({
+			with: { children: { columns: { id: true } } },
+		});
+		expect(rows).toEqual([
+			{ id: Number(first), children: [{ id: 1 }] },
+			{ id: Number(second), children: [{ id: 2 }] },
+		]);
+		expect(client.calls.filter((call) => call.method === 'queryPrepared')[1]?.params).toEqual([first, second]);
+	});
+
 	it('matches CHAR keys of other lengths and NUMERIC keys of other scales on the cast parent type', async () => {
 		const codes = cubridTable('codes', {
 			code: char({ length: 5 }).primaryKey(),
@@ -551,7 +645,7 @@ describe('keys and config edge cases', () => {
 		expect(rows).toEqual([{ code: 'ab   ', amount: '1.50', byCode: [item], byAmount: [item] }]);
 		expect(client.selects.slice(1)).toEqual([
 			'select "items"."id", "items"."code", "items"."amount", cast("items"."code" as CHAR(5)) from "items" where "items"."code" in (cast(? as CHAR(5)))',
-			'select "items"."id", "items"."code", "items"."amount", cast("items"."amount" as NUMERIC(10,2)) from "items" where "items"."amount" in (?)',
+			'select "items"."id", "items"."code", "items"."amount", cast("items"."amount" as NUMERIC(10,2)) from "items" where "items"."amount" in (cast(? as NUMERIC(10,2)))',
 		]);
 	});
 

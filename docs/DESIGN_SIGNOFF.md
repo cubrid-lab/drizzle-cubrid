@@ -15,7 +15,7 @@ This mandate applies even if a foreign-dialect compatibility path would make an 
 
 ## Project setup prerequisite
 
-**ADR 0005 and the development setup guide** were merged as Proposed in #168; check [the setup documentation](DEVELOPMENT_SETUP.md) and the manifest/CI before checking these boxes.
+**ADR 0005 and the development setup guide** were merged as Proposed in #168 (ADR 0005 accepted 2026-11-20, #260); check [the setup documentation](DEVELOPMENT_SETUP.md) and the manifest/CI before checking these boxes.
 
 - [ ] **Clean checkout verified:** language-native runtime/compiler and tooling are selected with a documented developer versus published consumer support distinction.
 - [ ] **Dependency resolution verified:** npm lockfile, Drizzle peer dependencies and published driver compatibility resolve without undocumented replacement, incompatible versions, or incorrect import paths.
@@ -69,15 +69,50 @@ For each feature or bug: first run a targeted test that fails for the intended r
 
 The native builder must not inherit MySQL SQL generation; `cubrid-client` owns CAS connections and returns real driver metadata. Drizzle public extension feasibility is not established.
 
-## Decisions still blocking full sign-off
+## Current state of the former blockers (2026-12-07)
 
-#156 Drizzle public extension feasibility, #157 schema, #158 SELECT, #159 DML, #160 driver mapping, #161 transaction scope, #162 types, #163 migrations, #164 live DB. No native design signoff until the extension/migration path is justified.
+This section used to list #156 (extension feasibility), #157 (schema), #158
+(SELECT), #159 (DML), #160 (driver mapping), #161 (transaction scope), #162
+(types), #163 (migrations) and #164 (live DB) as blocking. All of them, and
+#181 (CUBRID 11.4 live target), are **closed** (2026-11-13 to 2026-11-19).
+Their code, tests and ADRs (0007, 0008, 0009, 0010) are evidence for the
+review below, not sign-off: no box in this file is checked by them.
+
+Still open:
+
+- [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192): the guard
+  runs in CI and the root/native entry is held to zero findings, but the
+  baseline still holds 316 0.x entries under `dist/legacy.*` and the `src/`
+  0.x modules. They go only when 1.0 removes the legacy entry (ADR 0010,
+  decision 8).
+- [#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155): this epic,
+  open until the sign-off below and the 1.0 removal.
 
 These are outstanding verifications, not proof of failure. Existing code and currently declared support are not silently reclassified as unsupported merely because a test is absent.
 
+## What the maintainer has to sign
+
+Sign-off is an explicit maintainer statement in a reviewed PR that checks, or
+rejects with a reason, each of these. Nothing here is checked yet.
+
+1. **CUBRID-only final acceptance** (6 boxes). The box on foreign-dialect
+   paths in the native source, examples or public exports cannot be true while
+   `drizzle-cubrid/legacy` ships. How to treat the box on legacy 0.x imports as
+   unresolved blockers is the maintainer's call, as is whether sign-off waits
+   for 1.0 or covers the root and `/native` entries only, with the legacy entry
+   under its ADR 0010 removal plan.
+2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
+   lint and test results recorded rather than commands.
+3. **Node.js 18 through 1.x** (4 boxes). CI job `node18-consumer` is evidence
+   for the packed ESM/CJS runtime box only, and only with the peer versions it
+   installs. It does not by itself show the other three.
+4. **Design-first gate** (10 boxes), including **Review approval**.
+5. **TDD acceptance cases**: the five proposed test contracts in the table,
+   as the test contract.
+
 ## Release and implementation sequencing
 
-1. Accept the repository release policy and [TDD ADR 0004](adr/0004-test-first-development.md) (merged as Proposed in #168).
+1. Accept the repository release policy and [TDD ADR 0004](adr/0004-test-first-development.md) (merged as Proposed in #168; ADR 0001 accepted 2026-11-13, #225; ADR 0004 accepted 2026-11-20, #260).
 2. Resolve the above design/feasibility blockers with evidence, review [native architecture](CUBRID_NATIVE_ARCHITECTURE.md), and explicitly accept the architecture/contract ADR when applicable.
 3. Implement each scoped issue with test-first evidence, one observable contract at a time. No implementation-wide PR before essential extension feasibility.
 4. Run real CUBRID and downstream consumer tests on the final release candidate; document exact versions and test counts; do not publish based on mocks alone.

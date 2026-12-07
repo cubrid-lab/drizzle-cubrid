@@ -43,6 +43,7 @@ import * as drizzleUtils from 'drizzle-orm/utils';
 
 import { isCubridTemporalColumn, TEMPORAL_COLUMN_TYPES } from './columns/temporal.js';
 import { fieldsOfRelationalQuery, type RelationalFields } from './dialect.js';
+import { inheritsDriverTransaction, supportsTransactionIsolation } from './native/transaction-isolation.js';
 import { assertUtcDecoding } from './timezone.js';
 
 type QueryRow = Record<string, unknown>;
@@ -86,6 +87,14 @@ export interface CubridTransactionOptions {
 
 /** @deprecated Use `CubridNativeClient` from `drizzle-cubrid`. The 0.x API (drizzle-cubrid/legacy) is removed in 1.0; see docs/MIGRATING_FROM_0X.md. */
 export interface CubridQueryable {
+	/**
+	 * Whether transaction() applies options.isolationLevel: declare true on a
+	 * custom client whose transaction() applies it and false on one that does
+	 * not. Without it, only cubrid-client's standard methods are trusted, and a
+	 * transaction() declaring two parameters is accepted with a deprecation
+	 * warning (docs/NATIVE_API.md#transactions).
+	 */
+	readonly supportsTransactionIsolation?: boolean;
 	query<T extends QueryRow = QueryRow>(sql: string, params?: readonly unknown[]): Promise<T[]>;
 	/**
 	 * With `{ rowMode: 'array' }`, each row is an array of its values in
@@ -537,14 +546,15 @@ export class CubridSession<
 		) => Promise<T>,
 		config?: MySqlTransactionConfig,
 	): Promise<T> {
-		if (typeof this.client.transaction === 'function') {
+		// The client given to drizzle(), not its withBinding() copy: the method
+		// judged below is the one called, even if it was replaced since.
+		const client = this.zoneClient;
+		if (typeof client.transaction === 'function') {
 			const options = toDriverTransactionOptions(config);
-			if (options !== undefined && this.client.transaction.length < 2) {
-				// cubrid-client before 1.3.0 has transaction(callback) only and would
-				// silently run at the server's default isolation level. A wrapper
-				// declared as `(...args)` also has length 0 and is refused here.
+			// A wrapper may accept options but silently ignore isolationLevel.
+			if (options !== undefined && !supportsTransactionIsolation(client, inheritsDriverTransaction)) {
 				throw new Error(
-					'isolationLevel needs a client whose transaction() declares an options parameter (cubrid-client 1.3.0 or later)',
+					'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 				);
 			}
 			let callbackFailure: { error: unknown } | undefined;
@@ -567,7 +577,7 @@ export class CubridSession<
 				}
 			};
 			try {
-				return options === undefined ? await this.client.transaction(run) : await this.client.transaction(run, options);
+				return options === undefined ? await client.transaction(run) : await client.transaction(run, options);
 			} catch (driverError) {
 				// cubrid-client wraps a callback failure in its own TransactionError.
 				// Rethrow the callback's error itself, so Drizzle's rollback signal

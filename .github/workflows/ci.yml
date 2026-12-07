@@ -133,6 +133,22 @@ jobs:
             exit 1
           }
           rm src/format-probe.ts
+      # The Release PR run below and the tag-triggered publisher must run the
+      # same reviewed Cookbook commit, as workflow reference and checkout input.
+      - name: Cookbook gate pins one commit in ci.yml and publish.yml
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in .github/workflows/ci.yml .github/workflows/publish.yml; do
+            uses=$(grep -E '^[[:space:]]*uses:[[:space:]]*cubrid-lab/cubrid-cookbook-typescript/' "$workflow" || true)
+            refs=$(grep -E '^[[:space:]]*cookbook_ref:' "$workflow" || true)
+            test "$(grep -c . <<<"$uses")" -eq 1 || { echo "::error::$workflow must call the Cookbook workflow once"; exit 1; }
+            test "$(grep -c . <<<"$refs")" -eq 1 || { echo "::error::$workflow must pass cookbook_ref once"; exit 1; }
+            sed -nE 's/.*release-consumer\.yml@([0-9a-f]{40})[[:space:]]*$/\1/p' <<<"$uses"
+            sed -nE 's/^[[:space:]]*cookbook_ref:[[:space:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' <<<"$refs"
+          done > "$RUNNER_TEMP/cookbook-shas"
+          test "$(wc -l < "$RUNNER_TEMP/cookbook-shas")" -eq 4 || { echo '::error::Cookbook references must be full commit SHAs'; exit 1; }
+          test "$(sort -u "$RUNNER_TEMP/cookbook-shas" | wc -l)" -eq 1 || { echo '::error::Cookbook SHAs differ between ci.yml and publish.yml'; cat "$RUNNER_TEMP/cookbook-shas"; exit 1; }
 
   peer-floor:
     name: Lowest supported drizzle-orm
@@ -271,6 +287,8 @@ jobs:
     needs: impact
     if: ${{ needs.impact.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
+    outputs:
+      integrity: ${{ steps.pack.outputs.integrity }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -282,6 +300,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Pack candidate and record exact installed peer versions
+        id: pack
         shell: bash
         run: |
           set -euo pipefail
@@ -297,6 +316,7 @@ jobs:
           }
           NODE
           test "$(find packed -maxdepth 1 -name '*.tgz' | wc -l)" -eq 1
+          echo "integrity=sha512-$(openssl dgst -sha512 -binary packed/*.tgz | base64 -w0)" >> "$GITHUB_OUTPUT"
       - name: Foreign-dialect boundary (packed ESM, CJS and .d.ts)
         shell: bash
         run: |
@@ -430,10 +450,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  cookbook-consumer:
+    # publish.yml runs the same Cookbook gate on the tag's tarball. Running it on
+    # the Release PR finds a failure before the tag is pushed. It publishes
+    # nothing; the called workflow reads the repository and this run's artifact.
+    name: Cookbook recipes on live CUBRID (Release PR)
+    needs: package-artifact
+    if: ${{ github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--drizzle-cubrid' && github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
+    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@b9fb9508c6d6ad403bd8251085168ea6348530ed
+    with:
+      cookbook_ref: b9fb9508c6d6ad403bd8251085168ea6348530ed
+      library: drizzle-cubrid
+      artifact_name: npm-package
+      integrity: ${{ needs.package-artifact.outputs.integrity }}
+
   ci-gate:
     name: CI gate
     if: always()
-    needs: [impact, docs-check, lint, lint-and-test, peer-floor, live-cubrid, fault-cubrid, package-artifact, node18-consumer, packed-live-cubrid]
+    needs: [impact, docs-check, lint, lint-and-test, peer-floor, live-cubrid, fault-cubrid, package-artifact, node18-consumer, packed-live-cubrid, cookbook-consumer]
     runs-on: ubuntu-latest
     env:
       IMPACT: ${{ needs.impact.result }}
@@ -447,6 +483,8 @@ jobs:
       PACKAGE: ${{ needs.package-artifact.result }}
       NODE18: ${{ needs.node18-consumer.result }}
       PACKED_LIVE: ${{ needs.packed-live-cubrid.result }}
+      COOKBOOK: ${{ needs.cookbook-consumer.result }}
+      RELEASE_PR: ${{ github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--drizzle-cubrid' && github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - name: Fail closed on missing selected validation
         shell: bash
@@ -462,4 +500,10 @@ jobs:
             for result in "$LINT" "$TESTS" "$PEER_FLOOR" "$LIVE_CUBRID" "$FAULT_CUBRID" "$PACKAGE" "$NODE18" "$PACKED_LIVE"; do
               [[ "$result" == success ]] || { echo "::error::Required runtime check: $result"; exit 1; }
             done
+          fi
+          # The Cookbook gate runs only on the Release PR, and must pass there.
+          if [[ "$RELEASE_PR" == true ]]; then
+            [[ "$COOKBOOK" == success ]] || { echo "::error::Cookbook recipes on the Release PR: $COOKBOOK"; exit 1; }
+          else
+            [[ "$COOKBOOK" == skipped ]] || { echo "::error::Unexpected Cookbook run outside the Release PR: $COOKBOOK"; exit 1; }
           fi

@@ -262,3 +262,28 @@ this reason (ADR 0009, decision 1).
 - [MIGRATING_FROM_0X.md](../MIGRATING_FROM_0X.md), [NATIVE_API.md](../NATIVE_API.md), [MIGRATIONS.md](../MIGRATIONS.md), [COMPATIBILITY.md](../COMPATIBILITY.md)
 - `src/native/index.ts`, `src/native/removed.ts`, `src/legacy.ts`, `src/deprecation.ts`, `tsup.config.ts`, `package.json` `exports`, `scripts/check-dialect-boundary.mjs`
 - Node.js: [`process.emitWarning()`](https://nodejs.org/api/process.html#processemitwarningwarning-options), [`--no-deprecation`](https://nodejs.org/api/cli.html#--no-deprecation), [`--disable-warning`](https://nodejs.org/api/cli.html#--disable-warningcode-or-type)
+
+## Status notes
+
+Facts recorded after acceptance; the decisions above are unchanged.
+
+- **2026-12-07, release:** `v0.3.0` was tagged on 2026-11-20 but never
+  reached npm (its publish was refused by the registry; see the 0.3.1 entry in
+  [CHANGELOG.md](../../CHANGELOG.md)). The first published release with this
+  layout is **0.3.1** (on npm 2026-11-22 UTC; CHANGELOG.md dates it
+  2026-11-21), then 0.3.2. Whether a later 0.3 release satisfies the unchecked
+  "0.3.0 is released" criterion is left to the maintainer.
+- **2026-12-07, decision 8 (removal in 1.0):** the list above does not name
+  everything 1.0 has to remove with the legacy entry. Also removed then:
+  - the `./legacy` key of `exports` and the `legacy` key of `typesVersions`
+    in `package.json`;
+  - the `legacy` entry of `tsup.config.ts`.
+
+  After that, `require('drizzle-cubrid/legacy')` and
+  `import 'drizzle-cubrid/legacy'` fail with Node's
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`, and TypeScript reports TS2307. The 1.0
+  migration notes should say so.
+
+  Open maintainer question, not covered by decision 8: whether 1.0 also removes
+  `CubridRemovedExportError` and the `RemovedFromRoot` type
+  (`src/native/removed.ts`), or only the placeholder values.

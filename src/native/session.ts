@@ -2,6 +2,8 @@
 
 import {
 	ConstraintError,
+	CubridClient,
+	CubridPool,
 	DeadlockError,
 	LockTimeoutError,
 	QueryError,
@@ -12,6 +14,32 @@ import type { Logger } from 'drizzle-orm';
 import { describeValue } from './columns/common.js';
 import { quoteIdentifier } from './dialect.js';
 import { assertUtcDecoding } from './timezone.js';
+import { supportsTransactionIsolation, type TransactionIsolationSource } from './transaction-isolation.js';
+
+const driverTransactionMethods = [CubridClient.prototype.transaction, CubridPool.prototype.transaction];
+const driverTransactionSources = driverTransactionMethods.map((method) => Function.prototype.toString.call(method));
+
+/**
+ * True for cubrid-client's standard `CubridClient` and `CubridPool`
+ * transaction(). The released driver's ESM and CJS entry points have separate
+ * prototypes, so an unmodified inherited method of the other entry point is
+ * recognized by its source, without trusting the arity of a wrapper or
+ * loading another entry point.
+ */
+export function isDriverTransaction(client: TransactionIsolationSource): boolean {
+	const transaction = client.transaction;
+	if (driverTransactionMethods.some((method) => method === transaction)) return true;
+	return (
+		typeof transaction === 'function' &&
+		!Object.hasOwn(client, 'transaction') &&
+		driverTransactionSources.includes(Function.prototype.toString.call(transaction))
+	);
+}
+
+/** The installed driver's capability getters (cubrid-client #338), recognized by identity. */
+export const driverCapabilityGetters = [CubridClient.prototype, CubridPool.prototype].map(
+	(prototype) => Object.getOwnPropertyDescriptor(prototype, 'supportsTransactionIsolation')?.get,
+);
 
 /**
  * How statement values reach the server.
@@ -105,10 +133,12 @@ export interface CubridAbortSignal {
 export interface CubridStreamOptions {
 	/**
 	 * Under `binding: 'prepared'` (the default), `true` accepts that this
-	 * stream sends its values as SQL literals, which cubrid-client 1.4's
-	 * `stream()` always does: CUBRID compares some values differently as
-	 * literals than as typed binds (a NULL in `OR` under `NOT`, trailing spaces
-	 * in `LIKE`), so the stream can return other rows than `execute()`.
+	 * stream sends its values as SQL literals, as every `iterator()` does
+	 * (cubrid-client 1.4.0, the peer floor, cannot stream with typed binds
+	 * and ignores `binding: 'prepared'`): CUBRID compares some values
+	 * differently as literals than as typed binds (a NULL in `OR` under `NOT`,
+	 * trailing spaces in `LIKE`), so the stream can return other rows than
+	 * `execute()`.
 	 * Without it, `iterator()` is refused under that binding. Under
 	 * `binding: 'literal'` it changes nothing.
 	 */
@@ -238,14 +268,22 @@ export interface CubridTransactionConfig {
  * and `db.transaction()` needs `transaction()`.
  */
 export interface CubridNativeClient {
+	/**
+	 * Whether transaction() applies options.isolationLevel: declare true on a
+	 * custom client whose transaction() applies it and false on one that does
+	 * not. Without it, only cubrid-client's standard methods are trusted, and a
+	 * transaction() declaring two parameters is accepted with a deprecation
+	 * warning (docs/NATIVE_API.md#transactions).
+	 */
+	readonly supportsTransactionIsolation?: boolean;
 	query(sql: string, params?: readonly unknown[], options?: CubridArrayRowOptions): Promise<unknown[]>;
 	queryPrepared?(sql: string, params?: readonly unknown[], options?: CubridArrayRowOptions): Promise<unknown[]>;
 	execute?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	executePrepared?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	/**
-	 * Reads a SELECT's rows one server reply at a time, writing the values
-	 * into the SQL text as escaped literals (cubrid-client 1.4's `stream()`);
-	 * `iterator()` needs it.
+	 * Reads a SELECT's rows one server reply at a time; `iterator()` needs it
+	 * and calls it without `binding`, so the values are written into the SQL
+	 * text as escaped literals.
 	 */
 	stream?(
 		sql: string,
@@ -473,14 +511,17 @@ export class CubridSession {
 	 * The rows of a SELECT one at a time, as arrays in select-list order, from
 	 * cubrid-client's `stream()`, which sends the values as SQL literals. When
 	 * called it refuses, before anything is sent: a transaction level that
-	 * ended; anything inside `db.transaction()` (cubrid-client 1.4's
-	 * transaction client has no `stream()`); a client without `stream()`; bad
+	 * ended; anything inside `db.transaction()`, whatever the driver's
+	 * transaction client provides; a client without `stream()`; bad
 	 * options or an array parameter; and, under `binding: 'prepared'`, a
 	 * stream without `{ literal: true }`, since literals can match other rows
 	 * than typed binds (cubrid-lab/cubrid-client#307). The statement is sent,
 	 * and the UTC-decoding check made, on the first read; ending the iteration
 	 * early (`break`, `return()`, a throw) closes cubrid-client's stream, which
-	 * releases the cursor and a pool's connection.
+	 * releases the cursor and a pool's connection. On a transaction client
+	 * passed to `drizzle()` (cubrid-client 1.5.0 or later) the stream reads
+	 * inside that transaction, and what a commit or rollback does to an open
+	 * stream is the driver's contract (docs/NATIVE_API.md#streaming).
 	 */
 	streamRows(
 		sql: string,
@@ -503,7 +544,7 @@ export class CubridSession {
 		}
 		if (this.binding === 'prepared' && !literal) {
 			throw new Error(
-				"iterator() is refused under binding 'prepared': cubrid-client 1.4's stream() sends values only as SQL literals, and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)",
+				"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)",
 			);
 		}
 		refuseArrayParams(params);
@@ -566,10 +607,10 @@ export class CubridSession {
 				'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
 			);
 		}
-		if (options !== undefined && client.transaction.length < 2) {
+		if (options !== undefined && !supportsTransactionIsolation(client, isDriverTransaction, driverCapabilityGetters)) {
 			// transaction(callback) alone would silently run at the default level.
 			throw new Error(
-				'isolationLevel needs a client whose transaction() declares an options parameter (cubrid-client 1.3.0 or later)',
+				'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 			);
 		}
 		const zoneClient = this.options.zoneClient ?? this.client;
@@ -609,7 +650,7 @@ export class CubridSession {
 	 * transaction, on its connection at its isolation level; otherwise as
 	 * `relationalReads` says (see {@link CubridRelationalReads}). The
 	 * transactional modes need a client with `transaction()` (`'snapshot'`: one
-	 * that declares an options parameter) and are refused otherwise, before
+	 * that supports transaction isolation) and are refused otherwise, before
 	 * anything is sent. A failed statement rejects with the error class it has
 	 * outside a transaction (see asQueryError).
 	 */
@@ -617,10 +658,13 @@ export class CubridSession {
 		const mode = this.options.relationalReads ?? 'snapshot';
 		if (this.options.scope !== undefined || mode === 'separate') return run(this);
 		const transaction = this.client.transaction;
-		if (typeof transaction !== 'function' || (mode === 'snapshot' && transaction.length < 2)) {
+		if (
+			typeof transaction !== 'function' ||
+			(mode === 'snapshot' && !supportsTransactionIsolation(this.client, isDriverTransaction, driverCapabilityGetters))
+		) {
 			throw new Error(
 				mode === 'snapshot'
-					? "A relational query with 'with' reads one snapshot through the client's transaction(callback, options) (cubrid-client 1.3.0 or later), which this client lacks; pass relationalReads: 'separate' to drizzle() to run its statements separately"
+					? "A relational query with 'with' reads one snapshot through the client's transaction(callback, options) (cubrid-client 1.3.0 or later), which custom clients must declare with supportsTransactionIsolation: true; pass relationalReads: 'separate' to drizzle() to run its statements separately"
 					: "relationalReads: 'client' needs a client with transaction(); pass relationalReads: 'separate' to run the statements separately",
 			);
 		}

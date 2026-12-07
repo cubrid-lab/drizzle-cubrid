@@ -168,6 +168,12 @@ connection and that the pool recovers; what callers see is in
   connection of a pool; a server error at the first read and a decode error
   mid-stream releasing the connection; `iterator()` refused inside
   `db.transaction()` while a stream outside it reads only committed rows.
+- `iterator()` on a cubrid-client transaction client passed to `drizzle()`
+  (`client.transaction()`, `pool.transaction()`, `beginTransactionScope()`):
+  with 1.6.0 it streams inside the transaction, closes the cursor on `break`
+  and `return()`, and a commit with a stream open is refused and rolled back,
+  a rollback closes the stream, and `pool.transaction()` does not reuse the
+  connection; with 1.4.0 it is refused for lack of `stream()`.
 
 **SELECT-only database user verified** (CUBRID 11.4, the native API, in the
 live suite, #265): a run-created user granted only `SELECT` on a run-created
