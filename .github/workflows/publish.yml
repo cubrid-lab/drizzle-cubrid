@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 # Release gate (#164, docs/RELEASE_POLICY.md): the tarball is built and packed
-# once, tested against a real CUBRID 11.4 server and on Node 18, and that same
-# file is published. Nothing is published unless every job before it passed.
+# once, tested by live CUBRID 11.4 consumers and on Node 18, and that same file
+# is published. Nothing is published unless every required job passed.
 jobs:
   test:
     name: Type check and unit tests (Node ${{ matrix.node-version }})
@@ -245,9 +245,19 @@ jobs:
         working-directory: consumer
         run: cp ../scripts/packed-types-check.mjs . && node packed-types-check.mjs
 
+  cookbook-consumer:
+    name: Cookbook recipes on live CUBRID
+    needs: package
+    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@b9fb9508c6d6ad403bd8251085168ea6348530ed
+    with:
+      cookbook_ref: b9fb9508c6d6ad403bd8251085168ea6348530ed
+      library: drizzle-cubrid
+      artifact_name: release-candidate
+      integrity: ${{ needs.package.outputs.integrity }}
+
   publish-production:
     name: Publish the tested tarball
-    needs: [test, lint, package, live-cubrid, node18-consumer]
+    needs: [test, lint, package, live-cubrid, node18-consumer, cookbook-consumer]
     runs-on: ubuntu-latest
     # npm trusted publishing: the package's Trusted Publisher on npmjs.com is
     # cubrid-lab / drizzle-cubrid / publish.yml / environment production.
