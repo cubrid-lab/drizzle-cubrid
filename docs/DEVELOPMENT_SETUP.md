@@ -4,7 +4,7 @@
 
 ## Toolchain and fresh checkout
 
-- Use Node.js **22 for local development** with the current Vitest and Biome toolchain. `package.json` still advertises **Node >=18** to consumers; do not silently change this engine just because newer development tooling requires Node 20+. Existing [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100) tracks the Node 18 CI failure. Resolve it via a reviewed dev/tooling-versus-runtime compatibility decision before 1.0.
+- Use Node.js **22 for local development** with the current Vitest and Biome toolchain. `package.json` still advertises **Node >=18** to consumers; do not silently change this engine just because newer development tooling requires Node 20+. The Node 18 CI failure, [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100), was closed by PR #101: Vitest runs on Node 20/22 only, and the `node18-consumer` CI job tests the packed tarball on Node 18 ([ADR 0006](adr/0006-node-18-support-through-1x.md)).
 - Clone the adapter only; a local clone of `cubrid-client` is **not** automatically required because `npm ci` resolves it from the registry/lockfile. To test unpublished driver changes, use an explicitly reviewed linked/workspace integration approach and record the actual versions.
 - Committed `package-lock.json` is authoritative for reproducible installs.
 

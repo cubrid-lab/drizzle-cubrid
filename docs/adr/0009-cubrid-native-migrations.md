@@ -85,3 +85,12 @@ Other statement kinds (`TRUNCATE`, `GRANT`, `CREATE USER`, stored routines, part
 - `src/native/migrator.ts`, `src/native/migration-sql.ts`, `src/native/ddl.ts`
 - [ADR 0003](0003-native-architecture-boundaries.md), [ADR 0007](0007-drizzle-extension-boundary.md)
 - Issues: [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192), [#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164), [#193](https://github.com/cubrid-lab/drizzle-cubrid/pull/193)
+
+## Status notes
+
+- **2026-12-07:** Since 0.3 (first published as 0.3.1),
+  [ADR 0010](0010-promote-native-root-deprecate-0x.md) makes
+  `drizzle-cubrid/migrator` the migrator entry and `drizzle-cubrid/native/migrator`
+  an alias of the same files, kept through 1.x; `generateInitialMigration` is
+  exported by the root, `drizzle-cubrid`. "The 0.x `drizzle-cubrid` entry" in
+  decision 9 is now `drizzle-cubrid/legacy`. The decisions above are unchanged.

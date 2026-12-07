@@ -42,3 +42,14 @@
 ## References
 
 [Release policy](../RELEASE_POLICY.md), [development setup](../DEVELOPMENT_SETUP.md), [architecture draft PR #166](https://github.com/cubrid-lab/drizzle-cubrid/pull/166), [CI issue #100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100), [runtime/tooling issue #167](https://github.com/cubrid-lab/drizzle-cubrid/issues/167).
+
+## Status notes
+
+- **2026-12-07:** Tool versions above are those of 2026-11-08. The current
+  development toolchain is Vitest 5.1 and tsup 9 (both declare Node 22.12+ /
+  22.18+ in `engines`) and Biome 2.6 for lint; there is no ESLint
+  ([#167](https://github.com/cubrid-lab/drizzle-cubrid/issues/167), closed).
+  [#100](https://github.com/cubrid-lab/drizzle-cubrid/issues/100) was closed
+  on 2026-11-07 by PR #101, which added the split of decisions 4 and 5 (CI job
+  `node18-consumer`). This ADR was accepted on 2026-11-20 (#260); "proposed"
+  in its last criterion describes the proposal. The decision is unchanged.

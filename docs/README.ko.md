@@ -20,7 +20,7 @@
 
 > **커뮤니티 어댑터:** `drizzle-cubrid`는 CUBRID Lab이 독립적으로 유지보수하는 어댑터이며, 공식 `drizzle-orm` 다이얼렉트나 Drizzle Kit 내장 통합이 아닙니다. Drizzle Kit은 어떤 다이얼렉트로도 지원하지 않으며, Drizzle Kit의 MySQL 다이얼렉트가 CUBRID와 호환된다고 가정하지 마세요. 실험적 CUBRID 전용 마이그레이터가 CUBRID SQL 파일을 순서대로 적용합니다 ([스키마 마이그레이션](MIGRATIONS.md), [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163)).
 
-> **0.3부터 루트 엔트리가 바뀝니다.** `drizzle-cubrid`는 이제 CUBRID 네이티브 다이얼렉트입니다(0.2까지의 `drizzle-cubrid/native` 미리보기이며, 이 경로도 별칭으로 계속 동작합니다). Drizzle의 MySQL 클래스를 기반으로 한 0.x API는 **`drizzle-cubrid/legacy`** 로 옮겨졌습니다. 이 API는 더 이상 권장되지 않으며(deprecated), 처음 불러올 때 `DRIZZLE_CUBRID_LEGACY` 코드의 DeprecationWarning을 한 번 출력하고, 1.0에서 제거됩니다. [0.x에서 마이그레이션하기](MIGRATING_FROM_0X.md)(영문)와 [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)을 참고하세요.
+> **0.3부터 루트 엔트리가 바뀝니다.** `drizzle-cubrid`는 이제 CUBRID 네이티브 다이얼렉트입니다(0.2.1 이후 `drizzle-cubrid/native`로 개발되었으며 npm에 게시된 0.2.x에는 없었습니다. 이 경로도 별칭으로 계속 동작합니다. 0.3.0은 태그만 있고 npm에 게시되지 않았으며, 처음 게시된 0.3 릴리스는 0.3.1입니다). Drizzle의 MySQL 클래스를 기반으로 한 0.x API는 **`drizzle-cubrid/legacy`** 로 옮겨졌습니다. 이 API는 더 이상 권장되지 않으며(deprecated), 처음 불러올 때 `DRIZZLE_CUBRID_LEGACY` 코드의 DeprecationWarning을 한 번 출력하고, 1.0에서 제거됩니다. [0.x에서 마이그레이션하기](MIGRATING_FROM_0X.md)(영문)와 [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)을 참고하세요.
 
 ## 왜 drizzle-cubrid인가?
 
