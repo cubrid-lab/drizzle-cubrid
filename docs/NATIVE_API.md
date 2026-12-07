@@ -937,7 +937,7 @@ So:
 - Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
   1.5.0) is not used while the peer range admits 1.4.0, which would run such
   a stream with literals without saying so
-  ([#272](https://github.com/cubrid-lab/drizzle-cubrid/issues/272)). It is
+  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). It is
   revisited when the peer floor reaches 1.5.0.
 
 | Behavior | Details |

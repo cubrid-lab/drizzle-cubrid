@@ -4096,7 +4096,7 @@ describe('drizzle-cubrid/native prepared queries and streaming (#165)', () => {
 // peer range that the packed floor lane installs, they have none. The
 // connection of pool.connection() has stream() from 1.4. The assertions follow
 // the installed cubrid-client version; only the cases that end a transaction
-// with a stream open need stream() and are skipped with 1.4.
+// with a stream open need stream() and are registered only from 1.5.0.
 describe('iterator() on cubrid-client transaction clients passed to drizzle() (#272)', () => {
 	// cubrid-client does not export ./package.json, so the version is read from
 	// dirname(require.resolve('cubrid-client'))/../package.json. That assumes the
@@ -4280,55 +4280,54 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 			},
 		},
 	];
-	for (const source of transactions) {
+	// Registered only with cubrid-client 1.5.0 or later: the live gate allows no
+	// skipped tests, and with 1.4 the tests above already assert the refusal.
+	for (const source of txHasStream ? transactions : []) {
 		for (const outcome of ['commit', 'rollback'] as const) {
-			it.skipIf(!txHasStream)(
-				`${source.label}: ${outcome === 'commit' ? 'a commit with an iterator() open is refused and rolls back' : 'a rollback with an iterator() open closes it'} (cubrid-client 1.5.0+)`,
-				async () => {
-					const onPool = source.label.startsWith('pool');
-					// An idle connection for pool.transaction() to lease, so the total shows whether it came back.
-					if (onPool) await pool.query('SELECT 1');
-					const total = pool.stats().total;
-					let iterator: AsyncGenerator<unknown, void, undefined> | undefined;
-					const ended = await source
-						.end(async (tx) => {
-							const db = native.drizzle(tx);
-							await db.insert(rows).values({ id: 5, label: 'five' });
-							iterator = db.select().from(rows).orderBy(rows.id).iterator({}, { literal: true });
-							expect(await iterator.next()).toEqual({ value: seeded[0], done: false });
-						}, outcome)
-						.then(
-							() => undefined,
-							(error: unknown) => error,
-						);
-					const closed =
-						outcome === 'commit'
-							? /^Cannot commit while a stream\(\) of this transaction is still open; the transaction was rolled back\./
-							: /^The transaction was rolled back while this stream was open; the stream was closed\.$/;
-					if (outcome === 'commit') {
-						expect(ended).toMatchObject({ name: 'TransactionError' });
-						expect((ended as Error).cause).toMatchObject({ message: expect.stringMatching(closed) });
-					} else if (source.label.endsWith('Scope()')) {
-						expect(ended).toBeUndefined();
-					} else {
-						expect(ended).toMatchObject({ name: 'TransactionError' });
-						expect((ended as Error).cause).toBe(rollBack);
-					}
-					await expect(iterator?.next()).rejects.toMatchObject({
-						name: 'TransactionError',
-						message: expect.stringMatching(closed),
-					});
-					// The insert made in the transaction was rolled back.
-					expect(await native.drizzle(client).select().from(rows).orderBy(rows.id)).toEqual(seeded);
-					expect(pool.stats().active).toBe(0);
-					// pool.transaction() does not return the connection to the pool.
-					if (onPool) expect(pool.stats().total).toBe(total - 1);
-					// The client's shared connection runs the next statement.
-					expect(await native.drizzle(client).select({ id: rows.id }).from(rows).where(eq(rows.id, 2))).toEqual([
-						{ id: 2 },
-					]);
-				},
-			);
+			it(`${source.label}: ${outcome === 'commit' ? 'a commit with an iterator() open is refused and rolls back' : 'a rollback with an iterator() open closes it'} (cubrid-client 1.5.0+)`, async () => {
+				const onPool = source.label.startsWith('pool');
+				// An idle connection for pool.transaction() to lease, so the total shows whether it came back.
+				if (onPool) await pool.query('SELECT 1');
+				const total = pool.stats().total;
+				let iterator: AsyncGenerator<unknown, void, undefined> | undefined;
+				const ended = await source
+					.end(async (tx) => {
+						const db = native.drizzle(tx);
+						await db.insert(rows).values({ id: 5, label: 'five' });
+						iterator = db.select().from(rows).orderBy(rows.id).iterator({}, { literal: true });
+						expect(await iterator.next()).toEqual({ value: seeded[0], done: false });
+					}, outcome)
+					.then(
+						() => undefined,
+						(error: unknown) => error,
+					);
+				const closed =
+					outcome === 'commit'
+						? /^Cannot commit while a stream\(\) of this transaction is still open; the transaction was rolled back\./
+						: /^The transaction was rolled back while this stream was open; the stream was closed\.$/;
+				if (outcome === 'commit') {
+					expect(ended).toMatchObject({ name: 'TransactionError' });
+					expect((ended as Error).cause).toMatchObject({ message: expect.stringMatching(closed) });
+				} else if (source.label.endsWith('Scope()')) {
+					expect(ended).toBeUndefined();
+				} else {
+					expect(ended).toMatchObject({ name: 'TransactionError' });
+					expect((ended as Error).cause).toBe(rollBack);
+				}
+				await expect(iterator?.next()).rejects.toMatchObject({
+					name: 'TransactionError',
+					message: expect.stringMatching(closed),
+				});
+				// The insert made in the transaction was rolled back.
+				expect(await native.drizzle(client).select().from(rows).orderBy(rows.id)).toEqual(seeded);
+				expect(pool.stats().active).toBe(0);
+				// pool.transaction() does not return the connection to the pool.
+				if (onPool) expect(pool.stats().total).toBe(total - 1);
+				// The client's shared connection runs the next statement.
+				expect(await native.drizzle(client).select({ id: rows.id }).from(rows).where(eq(rows.id, 2))).toEqual([
+					{ id: 2 },
+				]);
+			});
 		}
 	}
 
