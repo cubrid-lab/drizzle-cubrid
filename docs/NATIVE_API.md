@@ -517,7 +517,7 @@ cubrid-client releases that report `supportsTransactionIsolation` from a
 read-only getter report `false` when instrumentation replaces
 `transaction()`. That means the driver cannot vouch for the replacement, so
 the adapter treats it as undeclared and applies the parameter rule above,
-as 0.3.2 did. A `false` that you declare yourself is always a refusal.
+as 0.3.2 did. The adapter recognizes that getter by identity with the installed driver, and on another copy of the driver by its behavior: it reads `transaction()` and reports `false` for one it does not know. Minified class names therefore do not matter. A `false` that you declare yourself, as a property or as a getter that does not look at `transaction()`, is always a refusal.
 
 Declare the capability on a custom wrapper, or on a client or pool whose
 `transaction()` a bundler, minifier or instrumentation changed, when you pass
