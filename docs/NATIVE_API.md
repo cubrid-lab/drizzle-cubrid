@@ -508,7 +508,7 @@ snapshot](#consistency-and-connections), is passed to
 | Client | Isolation level |
 | --- | --- |
 | `supportsTransactionIsolation` is `true` | Accepted |
-| `supportsTransactionIsolation` is `false` | Refused before anything is sent |
+| `supportsTransactionIsolation` is `false`, except cubrid-client's own getter (below) | Refused before anything is sent |
 | cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted. Includes cubrid-client 1.4 to 1.6, which have no capability property, and both of their ESM and CommonJS builds |
 | No declaration, `transaction()` declares two or more parameters | Accepted as in 0.3.2, with a one-time `DeprecationWarning` (code `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`). Declare the capability instead |
 | No declaration, fewer parameters (`(callback, options = {})` or `(...args)`) | Refused before anything is sent |
@@ -517,11 +517,19 @@ cubrid-client releases that report `supportsTransactionIsolation` from a
 read-only getter report `false` when instrumentation replaces
 `transaction()`. That means the driver cannot vouch for the replacement, so
 the adapter treats it as undeclared and applies the parameter rule above,
-as 0.3.2 did. The adapter recognizes that getter by identity with the installed driver, and on another copy of the driver by its behavior: it reads `transaction()` and reports `false` for one it does not know. Minified class names therefore do not matter. A `false` that you declare yourself, as a property or as a getter that does not look at `transaction()`, is always a refusal.
+as 0.3.2 did. The adapter never calls a getter to decide this. It
+recognizes the driver's getter by identity with the installed driver, or
+when the class that defines the getter also has the driver's standard
+`transaction()`. Every other `false` is a refusal. Two cases are not
+recognized and are refused: a `transaction()` patched on the prototype of
+a copy of the driver other than the one drizzle-cubrid loads, and, in
+`drizzle-cubrid/legacy`, a driver whose class names a minifier renamed.
+Declare the capability on such a client.
 
 Declare the capability on a custom wrapper, or on a client or pool whose
-`transaction()` a bundler, minifier or instrumentation changed, when you pass
-it to Drizzle. `Object.defineProperty` works on a plain object and on a
+`transaction()` a bundler, minifier or instrumentation changed, when you
+pass it to Drizzle. Declare it as an own property with
+`Object.defineProperty`, which works on a plain object and on a
 cubrid-client instance whose capability is a getter, where `Object.assign`
 throws a `TypeError`:
 
@@ -530,10 +538,11 @@ const db = drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', {
 ```
 
 Declare `true` only when `transaction(callback, options)` applies the
-requested isolation level, for example by forwarding the options to a driver
-that applies them. Declare `false` for a wrapper that ignores them; with it,
-use an unconfigured transaction or choose a `relationalReads` mode your client
-supports.
+requested isolation level, for example by forwarding the options to a
+driver that applies them. To opt out, declare `false` the same way, as an
+own property: `Object.defineProperty(client, 'supportsTransactionIsolation',
+{ value: false })`. Isolation levels are then refused; use an unconfigured
+transaction or choose a `relationalReads` mode your client supports.
 
 | Behavior | Details |
 | --- | --- |
