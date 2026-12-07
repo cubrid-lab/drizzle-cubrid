@@ -373,8 +373,19 @@ added to it as `error.transactionError`, and a failed rollback also as
 
 `isolationLevel` accepts `"read committed"`, `"repeatable read"` and
 `"serializable"`, and needs cubrid-client 1.3.0 or later (`createPool()` needs
-1.4.0). CUBRID has no `"read uncommitted"` level, read-only mode or
-consistent-snapshot start, so `accessMode`, `withConsistentSnapshot` and
+1.4.0). Custom transaction wrappers that apply the requested level should
+declare `supportsTransactionIsolation: true`; an undeclared wrapper is still
+accepted if its `transaction()` declares two parameters, with a deprecation
+warning. Declare it with `Object.defineProperty`, which also works on a
+cubrid-client instance whose capability is a read-only getter, where
+`Object.assign` throws (see [Transactions](NATIVE_API.md#transactions)):
+
+```ts
+const db = drizzle(Object.defineProperty(pool, "supportsTransactionIsolation", { value: true }));
+```
+
+CUBRID has no `"read uncommitted"` level, read-only mode or consistent-snapshot
+start, so `accessMode`, `withConsistentSnapshot` and
 `"read uncommitted"` are rejected before the transaction starts:
 
 ```ts

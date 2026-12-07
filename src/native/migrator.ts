@@ -33,13 +33,16 @@ export type CubridMigrationErrorCode =
 	| 'invalid-sql'
 	/** The applied migrations recorded in the database do not match the files. */
 	| 'applied-mismatch'
-	/** A statement of a migration failed; its transaction was rolled back. */
+	/** A statement of a migration failed. */
 	| 'statement-failed';
 
-/** Every refusal of the migrator: nothing of the failing step is applied. */
+/** A migration validation or statement failure. */
 export class CubridMigrationError extends Error {
 	override readonly name = 'CubridMigrationError';
 	readonly code: CubridMigrationErrorCode;
+	/** Driver diagnostics attached after the transaction settles. */
+	declare readonly rollbackError?: unknown;
+	declare readonly transactionError?: unknown;
 	/** The problems found, each with its file and position where known. */
 	readonly issues: readonly CubridMigrationIssue[];
 	/** The migration that failed, for `'statement-failed'`. */
@@ -376,6 +379,10 @@ async function prepareTables(db: CubridMigrationDatabase, table: string, lock: s
 	}
 }
 
+function reportedOutcomeUnknown(error: unknown): unknown {
+	return typeof error === 'object' && error !== null && 'outcomeUnknown' in error ? error.outcomeUnknown : undefined;
+}
+
 /** `DATETIME'YYYY-MM-DD HH:MM:SS.mmm'` of the current UTC time. */
 function utcNow(): string {
 	return `DATETIME'${new Date().toISOString().replace('T', ' ').replace('Z', '')}'`;
@@ -388,8 +395,8 @@ function utcNow(): string {
  * recorded migrations (names and checksums). Each pending migration then runs
  * in its own `'read committed'` transaction, which first takes the lock row
  * (so concurrent calls apply each migration once), runs the statements in
- * order, records the migration and commits. A failed statement rolls the
- * migration back and rejects with a `'statement-failed'` error; migrations
+ * order, records the migration and commits. A failed statement triggers a
+ * rollback attempt and rejects with a `'statement-failed'` error; migrations
  * before it stay applied. Running it again when up to date changes nothing.
  * Records beyond the folder's last file (a newer version migrated) are
  * returned as `ahead` and nothing is applied.
@@ -427,38 +434,71 @@ export async function migrate(
 
 	const applied: CubridMigrationFile[] = [];
 	for (const file of files.slice(records.length)) {
-		const done = await db.transaction(
-			async (tx) => {
-				// Held until this transaction ends: another migrate() waits here.
-				await tx.execute(
-					sql`update ${sql.identifier(lock)} set ${sql.identifier('generation')} = ${sql.identifier('generation')} + 1 where ${sql.identifier('id')} = 1`,
+		const done = await db
+			.transaction(
+				async (tx) => {
+					// Held until this transaction ends: another migrate() waits here.
+					await tx.execute(
+						sql`update ${sql.identifier(lock)} set ${sql.identifier('generation')} = ${sql.identifier('generation')} + 1 where ${sql.identifier('id')} = 1`,
+					);
+					// Read again under the lock: another migrate() may have applied more.
+					const records = await appliedRecords(tx, table);
+					checkAppliedMigrations(records, files, table);
+					if (records.length >= file.id) return false;
+					for (const [index, statement] of file.statements.entries()) {
+						try {
+							await tx.execute(statement.sql);
+						} catch (error) {
+							throw new CubridMigrationError(
+								'statement-failed',
+								`Migration ${file.fileName} failed at statement ${index + 1} of ${file.statements.length}. Statement (line ${statement.line}): ${statement.sql.slice(0, 200)}`,
+								{
+									migration: { id: file.id, name: file.name },
+									statement: { index: index + 1, line: statement.line, sql: statement.sql },
+									cause: error,
+								},
+							);
+						}
+					}
+					await tx.execute(
+						sql`insert into ${sql.identifier(table)} (${sql.identifier('id')}, ${sql.identifier('name')}, ${sql.identifier('checksum')}, ${sql.identifier('applied_at')}) values (${file.id}, ${file.name}, ${file.checksum}, ${sql.raw(utcNow())})`,
+					);
+					return true;
+				},
+				{ isolationLevel: 'read committed' },
+			)
+			.catch((error: unknown) => {
+				if (!(error instanceof CubridMigrationError) || error.code !== 'statement-failed') throw error;
+				// The outcome is known only now, so the error is built again with its
+				// final message: appending to `message` would leave `stack` stale.
+				// A wrapper that rethrows the callback's error unchanged attaches no
+				// transactionError, so its rollback is reported as unknown.
+				const rollbackConfirmed =
+					error.rollbackError === undefined &&
+					reportedOutcomeUnknown(error.transactionError) === false &&
+					reportedOutcomeUnknown(error) !== true &&
+					reportedOutcomeUnknown(error.cause) !== true;
+				const settled = new CubridMigrationError(
+					'statement-failed',
+					`${error.message} ${
+						rollbackConfirmed
+							? 'The driver reports that the transaction was rolled back.'
+							: 'The transaction outcome is unknown. Check the database schema, data and migration record before retrying.'
+					}`,
+					{ migration: error.migration, statement: error.statement, cause: error.cause },
 				);
-				// Read again under the lock: another migrate() may have applied more.
-				const records = await appliedRecords(tx, table);
-				checkAppliedMigrations(records, files, table);
-				if (records.length >= file.id) return false;
-				for (const [index, statement] of file.statements.entries()) {
-					try {
-						await tx.execute(statement.sql);
-					} catch (error) {
-						throw new CubridMigrationError(
-							'statement-failed',
-							`Migration ${file.fileName} failed at statement ${index + 1} of ${file.statements.length}; its transaction is rolled back, so none of its statements stay applied and it is not recorded. Migrations before it stay applied. Fix the file and run migrate() again. Statement (line ${statement.line}): ${statement.sql.slice(0, 200)}`,
-							{
-								migration: { id: file.id, name: file.name },
-								statement: { index: index + 1, line: statement.line, sql: statement.sql },
-								cause: error,
-							},
-						);
+				for (const key of ['rollbackError', 'transactionError'] as const) {
+					if (key in error) {
+						Object.defineProperty(settled, key, {
+							value: error[key],
+							configurable: true,
+							enumerable: true,
+							writable: true,
+						});
 					}
 				}
-				await tx.execute(
-					sql`insert into ${sql.identifier(table)} (${sql.identifier('id')}, ${sql.identifier('name')}, ${sql.identifier('checksum')}, ${sql.identifier('applied_at')}) values (${file.id}, ${file.name}, ${file.checksum}, ${sql.raw(utcNow())})`,
-				);
-				return true;
-			},
-			{ isolationLevel: 'read committed' },
-		);
+				throw settled;
+			});
 		if (done) applied.push(file);
 	}
 	return { applied, pending: [], ahead };

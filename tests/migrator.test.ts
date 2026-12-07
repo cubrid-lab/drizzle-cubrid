@@ -304,6 +304,10 @@ describe('readMigrationFiles', () => {
 function fakeDatabase(
 	options: {
 		failOn?: RegExp;
+		rollbackError?: Error;
+		unknownOutcome?: boolean;
+		/** Rethrows the callback's error unchanged instead of wrapping it. */
+		rethrowCallbackError?: boolean;
 		onLock?: (state: FakeState) => void;
 		createdByOther?: RegExp;
 		lockRowByOther?: boolean;
@@ -341,6 +345,7 @@ function fakeDatabase(
 		return [];
 	};
 	const client = {
+		supportsTransactionIsolation: true,
 		query: respond,
 		execute: async () => ({ affectedRows: 0 }),
 		async transaction<T>(callback: (tx: typeof client) => Promise<T>, txOptions?: unknown): Promise<T> {
@@ -349,8 +354,16 @@ function fakeDatabase(
 			try {
 				return await callback(client);
 			} catch (error) {
+				if (options.rollbackError) {
+					throw Object.assign(new Error('Transaction failed.', { cause: error }), {
+						rollbackError: options.rollbackError,
+					});
+				}
 				state.records.length = before;
-				throw new Error('Transaction failed.', { cause: error });
+				if (options.rethrowCallbackError) throw error;
+				throw Object.assign(new Error('Transaction failed.', { cause: error }), {
+					outcomeUnknown: options.unknownOutcome,
+				});
 			}
 		},
 	};
@@ -463,7 +476,7 @@ describe('migrate() over a fake client', () => {
 	});
 
 	it('stops at a failing statement with its migration, statement and the driver error', async () => {
-		const { db, state } = fakeDatabase({ failOn: /"broken"/ });
+		const { db, state } = fakeDatabase({ failOn: /"broken"/, unknownOutcome: false });
 		const migrationsFolder = folder({
 			...twoMigrations,
 			'0003_broken.sql': 'ALTER TABLE "t" ADD COLUMN "m" INT;\n\nALTER TABLE "broken" ADD COLUMN "x" INT;',
@@ -473,12 +486,54 @@ describe('migrate() over a fake client', () => {
 		expect(error.code).toBe('statement-failed');
 		expect(error.migration).toEqual({ id: 3, name: 'broken' });
 		expect(error.statement).toEqual({ index: 2, line: 3, sql: 'ALTER TABLE "broken" ADD COLUMN "x" INT' });
-		expect(error.message).toMatch(
-			/^Migration 0003_broken.sql failed at statement 2 of 2; its transaction is rolled back/,
-		);
+		expect(error.message).toMatch(/^Migration 0003_broken.sql failed at statement 2 of 2/);
+		expect(error.message).toContain('The driver reports that the transaction was rolled back.');
+		expect(error.stack?.startsWith(`CubridMigrationError: ${error.message}`)).toBe(true);
+		expect(error.transactionError).toMatchObject({ outcomeUnknown: false });
 		expect((error.cause as Error).message).toMatch(/fake failure/);
 		expect(state.records.map((r) => r.id)).toEqual([1, 2]);
 		expect(state.log.some((s) => s.includes('"after"'))).toBe(false);
+	});
+
+	it('reports an unknown migration outcome when rollback fails after a statement error', async () => {
+		const rollbackError = new Error('connection lost during rollback');
+		const { db } = fakeDatabase({ failOn: /"broken"/, rollbackError });
+		const migrationsFolder = folder({ '0001_first.sql': 'CREATE TABLE t (id INT);\nDROP TABLE "broken";' });
+		const error = await rejection(migrate(db, { migrationsFolder }));
+		expect(error.message).toMatch(/0001_first.sql.*statement 2 of 2.*line 2/is);
+		expect(error.message).toMatch(/outcome.*unknown/i);
+		expect(error.message).not.toMatch(/is rolled back|none of its statements|run migrate\(\) again/i);
+		expect(error).toMatchObject({
+			code: 'statement-failed',
+			migration: { id: 1, name: 'first' },
+			statement: { index: 2, line: 2, sql: 'DROP TABLE "broken"' },
+			rollbackError,
+		});
+		expect(error.cause).toBeInstanceOf(Error);
+		expect((error.cause as Error).message).toContain('fake failure');
+	});
+
+	it.each([true, undefined])(
+		'reports an unconfirmed rollback even without rollbackError (outcomeUnknown: %s)',
+		async (unknownOutcome) => {
+			const { db } = fakeDatabase({ failOn: /DROP TABLE/, unknownOutcome });
+			const migrationsFolder = folder({ '0001_first.sql': 'DROP TABLE t;' });
+			const error = await rejection(migrate(db, { migrationsFolder }));
+			expect(error.message).toMatch(/outcome is unknown/);
+			expect(error.message).toContain('Check the database schema, data and migration record before retrying.');
+			expect(error.stack?.startsWith(`CubridMigrationError: ${error.message}`)).toBe(true);
+			expect(error.transactionError).toMatchObject({ outcomeUnknown: unknownOutcome });
+			expect(error.rollbackError).toBeUndefined();
+		},
+	);
+
+	it('reports an unknown outcome when the wrapper rethrows the callback error unchanged', async () => {
+		// No driver error to read the rollback outcome from, even though this one rolled back.
+		const { db, state } = fakeDatabase({ failOn: /DROP TABLE/, rethrowCallbackError: true });
+		const error = await rejection(migrate(db, { migrationsFolder: folder({ '0001_first.sql': 'DROP TABLE t;' }) }));
+		expect(error.message).toMatch(/outcome is unknown/);
+		expect(error.transactionError).toBeUndefined();
+		expect(state.records).toEqual([]);
 	});
 
 	it('skips a migration another migrate() applied while it waited for the lock', async () => {

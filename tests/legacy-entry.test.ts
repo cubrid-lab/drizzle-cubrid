@@ -95,3 +95,21 @@ describe('drizzle-cubrid/legacy exports', () => {
 		);
 	});
 });
+
+describe('drizzle-cubrid/legacy dependencies', () => {
+	it('loads without cubrid-client at runtime, as before the transaction capability check', async () => {
+		vi.resetModules();
+		vi.doMock('cubrid-client', () => {
+			throw new Error('drizzle-cubrid/legacy loaded cubrid-client');
+		});
+		const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+		try {
+			const legacy = await import('../src/legacy');
+			expect(typeof legacy.drizzle).toBe('function');
+		} finally {
+			emitWarning.mockRestore();
+			vi.doUnmock('cubrid-client');
+			vi.resetModules();
+		}
+	});
+});

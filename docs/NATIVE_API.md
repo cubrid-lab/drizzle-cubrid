@@ -501,6 +501,52 @@ and `CubridPool` declare their zone and are never probed, and for a custom
 client that declares none the zone probe runs on that outer client or pool,
 not inside the transaction.
 
+An isolation level, explicit or the [default relational
+snapshot](#consistency-and-connections), is passed to
+`transaction(callback, options)` only when the client can apply it:
+
+| Client | Isolation level |
+| --- | --- |
+| `supportsTransactionIsolation` is `true` | Accepted |
+| `supportsTransactionIsolation` is `false`, except cubrid-client's own getter (below) | Refused before anything is sent |
+| cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted. Includes cubrid-client 1.4 to 1.6, which have no capability property, and both of their ESM and CommonJS builds |
+| No declaration, `transaction()` declares two or more parameters | Accepted as in 0.3.2, with a one-time `DeprecationWarning` (code `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`). Declare the capability instead |
+| No declaration, fewer parameters (`(callback, options = {})` or `(...args)`) | Refused before anything is sent |
+
+cubrid-client releases that report `supportsTransactionIsolation` from a
+read-only getter report `false` when instrumentation replaces
+`transaction()`. That means the driver cannot vouch for the replacement, so
+the adapter treats it as undeclared and applies the parameter rule above,
+as 0.3.2 did. The adapter never calls a getter to decide this. It
+recognizes the driver's getter by identity with the installed driver, or
+when the class that defines the getter also has the driver's standard
+`transaction()`. Every other `false` is a refusal. Two cases are not
+recognized and are refused: a `transaction()` patched on the prototype of
+a copy of the driver other than the one drizzle-cubrid loads, and, in
+`drizzle-cubrid/legacy`, a driver whose class names a minifier renamed.
+Declare the capability on such a client. In `drizzle-cubrid/legacy`, a
+class of your own named `CubridClient` or `CubridPool` that declares
+`false` through a prototype getter should declare it as an own property
+instead, because there it can be taken for the driver's getter.
+
+Declare the capability on a custom wrapper, or on a client or pool whose
+`transaction()` a bundler, minifier or instrumentation changed, when you
+pass it to Drizzle. Declare it as an own property with
+`Object.defineProperty`, which works on a plain object and on a
+cubrid-client instance whose capability is a getter, where `Object.assign`
+throws a `TypeError`:
+
+```ts
+const db = drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', { value: true }));
+```
+
+Declare `true` only when `transaction(callback, options)` applies the
+requested isolation level, for example by forwarding the options to a
+driver that applies them. To opt out, declare `false` the same way, as an
+own property: `Object.defineProperty(client, 'supportsTransactionIsolation',
+{ value: false })`. Isolation levels are then refused; use an unconfigured
+transaction or choose a `relationalReads` mode your client supports.
+
 | Behavior | Details |
 | --- | --- |
 | Result | Commits when the callback resolves and resolves to its value |
@@ -523,7 +569,7 @@ Refused before a connection is taken:
 | `isolationLevel: 'read uncommitted'` or any other level | CUBRID has no READ UNCOMMITTED |
 | `accessMode`, `withConsistentSnapshot`, any other config key | CUBRID has no read-only transactions or consistent-snapshot start; cubrid-client options such as `lockTimeout` are not passed yet |
 | A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client 1.3+ client or pool |
-| `isolationLevel` with a `transaction()` that declares no options parameter | It would run at the server's default level |
+| `isolationLevel` with a client that does not declare isolation support | It would run at the server's default level |
 | Two nested transactions of one level at the same time | They would roll back to the same point of one connection |
 | A config that is not a plain object (`null`, an array); only an own `isolationLevel` is read | |
 
@@ -695,6 +741,8 @@ at runtime too, rather than given a meaning Drizzle does not type.
 | `CHAR` with `VARCHAR`, numbers with strings, `FLOAT` with `DOUBLE`, dates with times, any other pair | Refused | CUBRID matched a `VARCHAR` value against `CHAR` column values but not a `CHAR` value against `VARCHAR` ones, and `FLOAT` `0.1` does not equal `DOUBLE` `0.1` |
 | A SET/MULTISET/SEQUENCE column | Refused | cubrid-client cannot bind a collection value |
 
+A `NUMERIC` relation key uses the driver's exact decimal digits for both binding and matching, including hidden keys. With `mode: 'number'`, two distinct keys can appear as the same JavaScript number in the result and still load their own related rows.
+
 `VARCHAR` comparison is exact on 11.4: trailing spaces and case count. A
 column with a case-insensitive collation can match on the server values
 that differ in case; those rows are not joined in JavaScript, so give such
@@ -720,8 +768,7 @@ reads, a new connection per query) and `'client'` (no reconnects, statements
 may see different commits). cubrid-client's settings are private, so the
 dialect cannot tell what level a pool was created with.
 
-`'snapshot'` needs a client whose `transaction()` declares an options
-parameter, and `'client'` a client with `transaction()`; for any other client
+The default `'snapshot'` needs a client that can apply an isolation level, as described in [Transactions](#transactions): the standard client or pool transaction method, or a client declaring `supportsTransactionIsolation: true`. The `'client'` mode needs only `transaction()`. For any other client
 a query with `with` is refused before anything is sent unless
 `relationalReads: 'separate'` is given.
 
