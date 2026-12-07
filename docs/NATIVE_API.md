@@ -524,7 +524,10 @@ when the class that defines the getter also has the driver's standard
 recognized and are refused: a `transaction()` patched on the prototype of
 a copy of the driver other than the one drizzle-cubrid loads, and, in
 `drizzle-cubrid/legacy`, a driver whose class names a minifier renamed.
-Declare the capability on such a client.
+Declare the capability on such a client. In `drizzle-cubrid/legacy`, a
+class of your own named `CubridClient` or `CubridPool` that declares
+`false` through a prototype getter should declare it as an own property
+instead, because there it can be taken for the driver's getter.
 
 Declare the capability on a custom wrapper, or on a client or pool whose
 `transaction()` a bundler, minifier or instrumentation changed, when you

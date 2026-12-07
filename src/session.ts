@@ -546,11 +546,13 @@ export class CubridSession<
 		) => Promise<T>,
 		config?: MySqlTransactionConfig,
 	): Promise<T> {
-		if (typeof this.client.transaction === 'function') {
+		// The client given to drizzle(), not its withBinding() copy: the method
+		// judged below is the one called, even if it was replaced since.
+		const client = this.zoneClient;
+		if (typeof client.transaction === 'function') {
 			const options = toDriverTransactionOptions(config);
-			// A wrapper may accept options but silently ignore isolationLevel. Judge
-			// the client given to drizzle(), not its withBinding() copy.
-			if (options !== undefined && !supportsTransactionIsolation(this.zoneClient, inheritsDriverTransaction)) {
+			// A wrapper may accept options but silently ignore isolationLevel.
+			if (options !== undefined && !supportsTransactionIsolation(client, inheritsDriverTransaction)) {
 				throw new Error(
 					'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
 				);
@@ -575,7 +577,7 @@ export class CubridSession<
 				}
 			};
 			try {
-				return options === undefined ? await this.client.transaction(run) : await this.client.transaction(run, options);
+				return options === undefined ? await client.transaction(run) : await client.transaction(run, options);
 			} catch (driverError) {
 				// cubrid-client wraps a callback failure in its own TransactionError.
 				// Rethrow the callback's error itself, so Drizzle's rollback signal

@@ -1021,6 +1021,23 @@ describe('CubridSession with a driver that owns transaction connections', () => 
 		}
 	});
 
+	it('calls the transaction() it judged when the client replaced it after drizzle()', async () => {
+		const client = new OwnedTransactionClient();
+		const session = new CubridSession(client, dialect, undefined, { mode: 'default', binding: 'prepared' });
+		const ignored: unknown[] = [];
+		client.supportsTransactionIsolation = false;
+		client.transaction = async <T>(callback: (tx: CubridQueryable) => Promise<T>, _ignored?: unknown) => {
+			ignored.push(_ignored);
+			return callback(new MockClient());
+		};
+		await expect(session.transaction(async () => 'ok', { isolationLevel: 'serializable' })).rejects.toThrow(
+			/supportsTransactionIsolation/,
+		);
+		await expect(session.transaction(async () => 'ok')).resolves.toBe('ok');
+		expect(ignored).toEqual([undefined]);
+		expect(client.transactionOptions).toEqual([]);
+	});
+
 	it('trusts a cubrid-client transaction() inherited unchanged, without a warning', async () => {
 		const { createPool } = await import('cubrid-client');
 		const pool = createPool({ host: '127.0.0.1', database: 'testdb', user: 'dba', min: 0 });
