@@ -90,7 +90,7 @@ one.
 | `CubridPreparedQuery` | `prepare()` returns `CubridPreparedSelect`, `CubridPreparedWrite` or `CubridPreparedRelationalQuery` |
 | `CubridQueryable` (client type) | `CubridNativeClient` |
 | `CubridExecuteResult`, `CubridRawQueryResult` | `CubridDmlResult` (`{ affectedRows, lastInsertId? }`) for writes |
-| `CubridSetColumnBuilder`, `CubridMultisetColumnBuilder`, `CubridSequenceColumnBuilder` (types) | `CubridCollectionBuilder`, one class for `set()`, `multiset()` and `sequence()` |
+| `CubridSetColumnBuilder`, `CubridMultisetColumnBuilder`, `CubridSequenceColumnBuilder` (types) | `CubridCollectionBuilder`, one class for `set()`, `multiset()` and `sequence()`. It needs type arguments, so take the type from a built column: `const tags = set({ element: integer() })`, then `typeof tags` |
 | `CubridCollectionElement` (type: union of element values) | None. The element type comes from the element builder: `CubridCollectionElementData<B> \| null` for builder type `B`; `CubridCollectionElementBuilder` is the type of the allowed builders |
 | `CubridBinding` | `CubridBinding` (same values) |
 | `cubridTable(name, columns, extra?)` | `cubridTable(name, columns, extra?)`, native table with `primaryKey`, `unique`, `index`, `uniqueIndex`, `foreignKey` |
