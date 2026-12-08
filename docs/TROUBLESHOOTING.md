@@ -86,9 +86,9 @@ const client = createClient({
 
 ### `drizzle()` does not take connection settings
 
-Pass a `cubrid-client` client or pool. `drizzle({ connection })` is refused at
-once; an object of connection settings without `query()` is taken as the
-client and fails once a query runs:
+Pass a `cubrid-client` client or pool. `drizzle({ connection })` and an object
+of connection settings without `query()` are both refused by `drizzle()`
+itself, before any query runs:
 
 ```ts
 // ❌ Wrong — passing config directly
