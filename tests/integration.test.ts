@@ -4340,7 +4340,7 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 	// cubrid-client does not export ./package.json, so the version is read from
 	// dirname(require.resolve('cubrid-client'))/../package.json. That assumes the
 	// resolved entry is one directory below the package root (dist/index.cjs,
-	// true for 1.4.0 through 1.6.0).
+	// true for 1.4.0 through 1.7.1).
 	const clientVersion = (
 		JSON.parse(
 			readFileSync(
