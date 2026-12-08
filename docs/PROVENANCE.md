@@ -23,7 +23,7 @@ remaining MySQL dependency is [#192](https://github.com/cubrid-lab/drizzle-cubri
   - type-parameter lists (`TFullSchema`/`TSchema = ExtractTablesWithRelations<TFullSchema>` in `db.ts`, 35
     identical), the `db.query` type guard, which reuses Drizzle's `DrizzleTypeError` message so a missing schema
     generic reads as it does in Drizzle, and column and builder declarations;
-  - one-line builder methods (`unique()`, `autoIncrement()`, `limit()`, `$dynamic()`, `getSQL()`, `toSQL()`), an
+  - one-line builder methods (`unique()`, `autoincrement()`, `limit()`, `$dynamic()`, `getSQL()`, `toSQL()`), an
     export list in `index.ts` (59 same-shape tokens) and common loops.
 
   No method body or algorithm follows drizzle-orm; no notice is needed.
@@ -113,7 +113,7 @@ Categories: *original*, *imports* (uses drizzle-orm's exports), *subclass* (exte
 | `internal.ts` | 170 | original, imports | 9 | 22 | Reads Drizzle internals in one place (ADR 0007) |
 | `ddl.ts`, `foreign-keys.ts`, `removed.ts`, `timezone.ts` | 513 | original, imports | ≤ 18 | ≤ 39 | |
 | `migrator.ts`, `migration-sql.ts` | 703 | original | ≤ 18 | ≤ 26 | Not modelled on drizzle-orm's migrators |
-| `columns/common.ts` | 147 | original, subclass | 41 | 50 | `unique()` and `autoIncrement()` are the same assignments as mysql-core's (`config.isUnique`, `config.uniqueName`, `config.autoIncrement`, `config.hasDefault`), dictated by `ColumnBuilder`'s config and types |
+| `columns/common.ts` | 147 | original, subclass | 41 | 50 | `unique()` and `autoincrement()` (with its deprecated alias `autoIncrement()`) are the same assignments as mysql-core's (`config.isUnique`, `config.uniqueName`, `config.autoIncrement`, `config.hasDefault`), dictated by `ColumnBuilder`'s config and types |
 | `columns/*.ts` (others) | 1625 | original, subclass | ≤ 25 | ≤ 50 | Builders with CUBRID types and codecs; shared runs are builder declarations (`constructor(name) { super(name, …) }`, `static [entityKind]`), `getSQLType()` and `mapFromDriverValue()` openings |
 
 ### 0.x API (`src/*.ts`, `src/columns/*.ts`, in `dist/legacy.*`)

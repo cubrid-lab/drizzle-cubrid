@@ -32,7 +32,7 @@ export abstract class CubridColumn<
 > extends Column<T, TRuntimeConfig, { dialect: 'cubrid' }> {
 	static override readonly [entityKind]: string = 'CubridColumn';
 
-	/** Whether the column was declared with `.autoIncrement()` (CUBRID `AUTO_INCREMENT`). */
+	/** Whether the column was declared with `.autoincrement()` (CUBRID `AUTO_INCREMENT`). */
 	readonly autoIncrement: boolean;
 
 	constructor(table: Table, config: CubridBuilderRuntimeConfig<TRuntimeConfig>) {
@@ -93,11 +93,22 @@ export abstract class CubridAutoIncrementBuilder<
 > extends CubridColumnBuilder<T, TRuntimeConfig & { autoIncrement: boolean }> {
 	static override readonly [entityKind]: string = 'CubridAutoIncrementBuilder';
 
-	/** CUBRID `AUTO_INCREMENT`: the server generates the value, so it is optional on insert. */
-	autoIncrement(): IsAutoincrement<HasDefault<this>> {
+	/**
+	 * CUBRID `AUTO_INCREMENT`: the server generates the value, so it is
+	 * optional on insert. Spelled like drizzle-orm's own builders.
+	 */
+	autoincrement(): IsAutoincrement<HasDefault<this>> {
 		this.config.autoIncrement = true;
 		this.config.hasDefault = true;
 		return this as IsAutoincrement<HasDefault<this>>;
+	}
+
+	/**
+	 * @deprecated Use `.autoincrement()`, the name drizzle-orm's builders use.
+	 * This alias declares the same column and stays through 1.x.
+	 */
+	autoIncrement(): IsAutoincrement<HasDefault<this>> {
+		return this.autoincrement();
 	}
 }
 

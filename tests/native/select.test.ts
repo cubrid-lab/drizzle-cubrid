@@ -735,6 +735,37 @@ describe('drizzle() construction', () => {
 		const client = fakeClient();
 		expect(drizzle(client).$client).toBe(client);
 	});
+
+	it('accepts { client, ...config } like drizzle-orm drivers, the same as drizzle(client, config)', async () => {
+		const client = fakeClient([[[1, 'Ann']]]);
+		const logQuery = vi.fn();
+		const db = drizzle({ client, binding: 'literal', logger: { logQuery } });
+		expect(db.$client).toBe(client);
+		expect(await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, 1n))).toEqual([
+			{ id: 1n, name: 'Ann' },
+		]);
+		// 'literal' binding reached the session: query() ran the statement, not queryPrepared().
+		expect(client.calls.map(({ method, params }) => ({ method, params }))).toEqual([{ method: 'query', params: [1n] }]);
+		expect(logQuery).toHaveBeenCalledTimes(1);
+		const { queryPrepared: _, ...literalOnly } = fakeClient();
+		expect(() => drizzle({ client: literalOnly })).toThrow(/no queryPrepared\(\) for typed binding/);
+	});
+
+	it('refuses the forms drizzle-cubrid does not offer: a second argument after { client }, and connection settings', () => {
+		const client = fakeClient();
+		// @ts-expect-error the config is already in the first argument
+		expect(() => drizzle({ client }, { binding: 'literal' })).toThrow(
+			/drizzle\(\{ client, \.\.\.config \}\) takes no second argument/,
+		);
+		// @ts-expect-error a connection URL or options are not accepted
+		expect(() => drizzle({ connection: 'cubrid://dba@localhost:33000/testdb' })).toThrow(
+			/takes a cubrid-client client or pool, not connection settings/,
+		);
+		// @ts-expect-error connection settings are refused next to a client too
+		expect(() => drizzle({ client, connection: { host: 'localhost' } })).toThrow(/not connection settings/);
+		// @ts-expect-error a client is required
+		expect(() => drizzle({ client: undefined })).toThrow(/needs a cubrid-client client or pool/);
+	});
 });
 
 describe('UTC-decoding guard', () => {

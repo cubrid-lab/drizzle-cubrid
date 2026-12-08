@@ -41,7 +41,7 @@ import { createClient } from 'cubrid-client';
 import { cubridTable, drizzle, eq, integer, varchar } from 'drizzle-cubrid';
 
 const users = cubridTable('users', {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }).notNull(),
   email: varchar({ length: 255 }).notNull().unique(),
 });

@@ -56,6 +56,29 @@ describe('drizzle()', () => {
 		drizzle(client, { binding: 'inline' });
 	});
 
+	it('accepts { client, ...config }, typed like drizzle(client, config)', () => {
+		expectTypeOf(drizzle({ client: pool }).$client).toEqualTypeOf<CubridPool>();
+		expectTypeOf(drizzle({ client, binding: 'literal', logger: true })).toEqualTypeOf(
+			drizzle(client, { binding: 'literal', logger: true }),
+		);
+		const withSchema = drizzle({ client, schema: { users, posts } });
+		expectTypeOf(withSchema).toEqualTypeOf(drizzle(client, { schema: { users, posts } }));
+		expectTypeOf(withSchema.query.users.findFirst()).toEqualTypeOf(
+			drizzle(client, { schema: { users, posts } }).query.users.findFirst(),
+		);
+		// @ts-expect-error unknown binding
+		drizzle({ client, binding: 'inline' });
+		// @ts-expect-error the config is already in the first argument
+		drizzle({ client }, { binding: 'literal' });
+		// @ts-expect-error no connection URL or options, only a client
+		drizzle({ connection: 'cubrid://dba@localhost:33000/testdb' });
+		// @ts-expect-error a client is required
+		drizzle({ binding: 'literal' });
+		// Wrappers typed from the parameters keep accepting the client form.
+		const forwarded: Parameters<typeof drizzle<CubridClient>> = [client];
+		drizzle(...forwarded);
+	});
+
 	it('types raw execute rows', async () => {
 		expectTypeOf(await db.execute(sql`select 1`)).toEqualTypeOf<Record<string, unknown>[]>();
 		expectTypeOf(await db.execute<{ n: number }>('select 1 as n from db_root')).toEqualTypeOf<{ n: number }[]>();

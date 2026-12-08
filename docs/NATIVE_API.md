@@ -52,7 +52,7 @@ hand). Native tables are not supported by the 0.x `drizzle()` of `drizzle-cubrid
 import { bigint, cubridTable, integer, primaryKey, set, varchar } from 'drizzle-cubrid';
 
 export const users = cubridTable('users', {
-  id: integer().primaryKey().autoIncrement(), // column name "id" (the key)
+  id: integer().primaryKey().autoincrement(), // column name "id" (the key)
   name: varchar('user_name', { length: 50 }).notNull(),
   visits: bigint({ mode: 'bigint' }).notNull().default(0n),
   tags: set({ element: varchar({ length: 20 }) }),
@@ -73,8 +73,10 @@ name. Every builder has Drizzle's neutral modifiers `.notNull()`,
 `.default()`, `.$defaultFn()`, `.$onUpdateFn()`, `.$type<T>()` and
 `.primaryKey()`, plus `.unique(name?)` and `.references()` (see
 [Indexes and foreign keys](#indexes-and-foreign-keys)). `smallint`, `integer`/`int` and
-`bigint` also have `.autoIncrement()` (CUBRID `AUTO_INCREMENT`), which makes
-the column optional on insert. `.generatedAlwaysAs()` throws: CUBRID generated
+`bigint` also have `.autoincrement()` (CUBRID `AUTO_INCREMENT`), which makes
+the column optional on insert. It is spelled as in drizzle-orm's own builders;
+`.autoIncrement()`, the 0.3 spelling, is a deprecated alias that declares the
+same column and stays through 1.x. `.generatedAlwaysAs()` throws: CUBRID generated
 columns are not supported yet.
 
 ## Queries
@@ -100,7 +102,12 @@ const rows = await db
 
 `drizzle(client, { logger?, binding? })` takes a cubrid-client 1.4 or later client,
 pool or transaction client (anything with `query()`, and `queryPrepared()` for
-the default binding). Result types come from Drizzle's database-neutral select
+the default binding). `drizzle({ client, ...config })`, the form drizzle-orm's
+drivers accept, is the same call: `drizzle({ client: pool, schema })` equals
+`drizzle(pool, { schema })`. It takes no second argument. drizzle-cubrid has no
+connection URL or connection options of its own, so `drizzle('cubrid://…')` and
+`drizzle({ connection })` are not accepted; create the client with
+cubrid-client's `createClient()` or `createPool()` and pass it. Result types come from Drizzle's database-neutral select
 types, so they match Drizzle's other dialects.
 
 | Feature | Notes |
@@ -345,7 +352,7 @@ await db.delete(users).where(lt(users.visits, 1n)).limit(100);
 
 | Method | Notes |
 | --- | --- |
-| `insert(t).values(row \| rows)` | Every column of the table is listed; an `.autoIncrement()` column also accepts `null` (the server generates it). A column a row leaves out (or gives `undefined`) gets its `$defaultFn()` value, else its `$onUpdateFn()` value when it has no `.default()`, else the `DEFAULT` keyword. `null` writes NULL. An empty array is refused |
+| `insert(t).values(row \| rows)` | Every column of the table is listed; an `.autoincrement()` column also accepts `null` (the server generates it). A column a row leaves out (or gives `undefined`) gets its `$defaultFn()` value, else its `$onUpdateFn()` value when it has no `.default()`, else the `DEFAULT` keyword. `null` writes NULL. An empty array is refused |
 | `insert(t).select(query \| (qb) => query)` | INSERT … SELECT with a native select. Each selected field's key names the table column it goes to (`select({ name: users.name })` writes `name`); columns not selected get their DDL default, and `$defaultFn()` is not applied. A key that is not a column of the table, or a nested object or table, is refused. It is a separate method, so it cannot be combined with `values()` |
 | `.onDuplicateKeyUpdate({ set })` | `ON DUPLICATE KEY UPDATE "col" = value, …`; values as in `update().set()`, `$onUpdateFn()` columns not named are set too. An empty `set` is refused |
 | `update(t).set(values)` | Values are encoded by their columns; `undefined` ones are left out, and a set with no value is refused. Columns with `$onUpdateFn()` that `set` does not name get its value |
@@ -379,7 +386,7 @@ the driver's error and its `code` (-670 on CUBRID 11.4).
 ### `$returningId()`
 
 `insert(...).$returningId()` resolves to one object per inserted row with the
-table's `.primaryKey()` columns that have `.autoIncrement()` or `$defaultFn()`
+table's `.primaryKey()` columns that have `.autoincrement()` or `$defaultFn()`
 (typed so):
 
 - An AUTO_INCREMENT key comes from the keys the server says the INSERT
@@ -1106,7 +1113,7 @@ export const users = cubridTable(
 export const posts = cubridTable(
   'posts',
   {
-    id: integer().primaryKey().autoIncrement(),
+    id: integer().primaryKey().autoincrement(),
     authorId: integer('author_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
     editorId: integer('editor_id').references(() => users.id, { onDelete: 'set null' }),
     replyTo: integer('reply_to').references((): CubridColumn => posts.id), // self-reference
@@ -1211,7 +1218,7 @@ these names that throws, and fails to compile when called, with the replacement
 | `tinyint` | `smallint()` (CUBRID has no 8-bit integer) |
 | `mediumint` | `integer()` |
 | `int({ unsigned: true })`, other `unsigned` options | The next wider signed type (`bigint` for unsigned `int`); CUBRID has no unsigned integers |
-| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoIncrement()` (or `integer()`) |
+| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()` (or `integer()`) |
 | `year` | `smallint()` |
 | `mysqlEnum` | `varchar({ length }).$type<'a' \| 'b'>()`; CUBRID `ENUM` has no builder (see [Not supported in the native dialect](#not-supported-in-the-native-dialect)) |
 | `text`, `tinytext`, `mediumtext`, `longtext` | `string()` or `varchar({ length })` |
