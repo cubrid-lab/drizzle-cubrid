@@ -218,7 +218,10 @@ The native `drizzle()` accepts both kinds of client for `select` and
 `executePrepared()` (`execute()` under `binding: 'literal'`) and throw
 `The CUBRID client has no executePrepared() …` without it (`The CUBRID client
 has no execute() …` under `binding: 'literal'`), so a wrapper must forward that
-method too; the legacy entry wrote through `queryPrepared()`. A
+method too. The legacy entry wrote through `executePrepared()` (`execute()`
+under `binding: 'literal'`) when the client had it, and otherwise through
+`queryPrepared()` (`query()` under `binding: 'literal'`); it refused a client
+with `execute()` but no `executePrepared()` under the default binding. A
 relational query with `with` also needs `transaction()` unless you pass
 `relationalReads: 'separate'` ([Relational queries](NATIVE_API.md#relational-queries)).
 

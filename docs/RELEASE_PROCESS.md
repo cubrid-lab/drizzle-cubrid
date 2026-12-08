@@ -84,12 +84,12 @@ Later Release PRs need no fold, but the same review applies. `CHANGELOG.md` has 
      gh api --method PATCH "repos/$repo/releases/$id" --input - > /dev/null
    gh api "repos/$repo/releases/$id" | jq -e --rawfile body "$note" '.body == $body'
    # The PATCH can make this release Latest again if another one became Latest meanwhile,
-   # so the next check alone cannot see that; the last one fails if any release was
-   # published after this one.
+   # so the next check alone cannot see that; the last one fails if any other release
+   # was published after this one or in the same second.
    test "$(gh api "repos/$repo/releases/latest" --jq .id)" = "$id"
    gh api "repos/$repo/releases?per_page=100" |
      jq -e --argjson id "$id" --arg published "$published" \
-       'all(.[]; .draft or .prerelease or .id == $id or .published_at <= $published)'
+       'all(.[]; .draft or .prerelease or .id == $id or .published_at < $published)'
    ```
 
    The first `jq -e` command prints `true` when the public body equals the note byte for byte. If one of the last two checks fails, another release was published or became Latest while this step ran. `set -e` has then ended the shell running the block, so `repo` may no longer be set: find out which release should be Latest (normally the highest published version), then set and verify it before going on: `gh api --method PATCH "repos/cubrid-lab/drizzle-cubrid/releases/<its id>" -f make_latest=true` and `gh api "repos/cubrid-lab/drizzle-cubrid/releases/latest" --jq .tag_name`. Then run **Actions → Compare reviewed notes with existing GitHub Releases → Run workflow**, which must report `vX.Y.Z matches` for every tag, and check the public Release page. To correct the body of an older release, follow [Correct an existing public body](RELEASE_NOTES_QUALITY.md#correct-an-existing-public-body) instead.
