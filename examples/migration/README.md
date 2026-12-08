@@ -29,7 +29,7 @@ to run (its checksum is recorded); add a new numbered file instead.
   migration (`CREATE TABLE`) from a native schema.
 - **Not implemented:** schema diffing and `ALTER` generation (write later
   migrations by hand), catalog reflection (`pull`), `push`, down migrations,
-  migrations for the deprecated 0.x API (`drizzle-cubrid/legacy`), and CUBRID versions other
+  migrations for the 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0), and CUBRID versions other
   than 11.4 and 11.2.
 - **Unsupported:** drizzle-kit (`generate`, `migrate`, `push`, `pull`) in any
   dialect. The former `drizzle.config.ts` with `dialect: 'mysql'` was removed

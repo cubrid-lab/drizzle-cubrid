@@ -32,11 +32,8 @@ import {
 import { eq, relations } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { int as legacyInt } from '../src/columns';
-import { drizzle as legacyDrizzle } from '../src/driver';
 import { createTableSql } from '../src/native/ddl';
 import * as native from '../src/native/index';
-import { cubridTable as legacyTable } from '../src/table';
 import { CAS_FUNCTION, FaultProxy, isCommit, type RequestMatcher } from './support/fault-proxy';
 
 const host = process.env.CUBRID_TEST_HOST;
@@ -92,8 +89,6 @@ const items = native.cubridTable(`ft_items_${run}`, {
 	id: native.integer().primaryKey(),
 	label: native.varchar({ length: 20 }),
 });
-// The same table through the 0.x API.
-const legacyItems = legacyTable(`ft_items_${run}`, { id: legacyInt('id').primaryKey() });
 const users = native.cubridTable(`ft_users_${run}`, { id: native.integer().primaryKey() });
 const posts = native.cubridTable(`ft_posts_${run}`, {
 	id: native.integer().primaryKey(),
@@ -364,25 +359,6 @@ describe('a connection lost in the middle of a transaction', () => {
 		}
 	});
 
-	it('rejects, commits nothing and recovers through the 0.x API (drizzle-cubrid)', async () => {
-		await resetItems();
-		const pool = proxiedPool();
-		const db = legacyDrizzle(pool);
-		const outcome = await settle(
-			db.transaction(async (tx) => {
-				await tx.insert(legacyItems).values({ id: 1 });
-				proxy.cutAll();
-				await tx.insert(legacyItems).values({ id: 2 });
-			}),
-		);
-		log('0.x cut', { ...shape(outcome.error), ms: outcome.ms });
-		expect(outcome.error).toMatchObject({ name: 'TransactionError', kind: 'connection-lost' });
-		expect(await persisted()).toEqual([]);
-		await db.insert(legacyItems).values({ id: 3 });
-		expect(await persisted()).toEqual([{ id: 3, label: null }]);
-		await expectRecovered(pool, true);
-	});
-
 	it('rejects and commits nothing when the server kills the CAS process serving the transaction', async () => {
 		await resetItems();
 		const pool = directPool();
@@ -570,24 +546,6 @@ describe('a connection lost during COMMIT', () => {
 		// and only reading the database tells which it was.
 		expect(outcome.error).toMatchObject({ name: 'TransactionError', kind: 'connection-lost', outcomeUnknown: true });
 		expect(await persisted()).toEqual([{ id: 1, label: 'reply lost' }]);
-		await expectRecovered(pool, true);
-	});
-
-	it('rejects through the 0.x API when the COMMIT reply was lost, although the commit happened', async () => {
-		await resetItems();
-		const pool = proxiedPool();
-		const db = legacyDrizzle(pool);
-		let fired: Promise<void> | undefined;
-		const outcome = await settle(
-			db.transaction(async (tx) => {
-				await tx.insert(legacyItems).values({ id: 1 });
-				fired = proxy.failNextRequest(isCommit, 'after-server');
-			}),
-		);
-		await firedWithin(fired, '0.x COMMIT reply');
-		log('0.x COMMIT reply lost', { ...shape(outcome.error), ms: outcome.ms });
-		expect(outcome.error).toMatchObject({ name: 'TransactionError', kind: 'connection-lost', outcomeUnknown: true });
-		expect(await persisted()).toEqual([{ id: 1, label: null }]);
 		await expectRecovered(pool, true);
 	});
 

@@ -6,8 +6,7 @@
 //     checks what would be published, network-free: only package.json,
 //     README.md, LICENSE, THIRD_PARTY_NOTICES.md and dist/**, with every entry
 //     file; LICENSE is the MIT text; THIRD_PARTY_NOTICES.md carries the
-//     Apache-2.0 text and dist/legacy.* keeps the attribution comment of the
-//     0.x files; drizzle-orm and cubrid-client are peer dependencies, imported
+//     Apache-2.0 text; drizzle-orm and cubrid-client are peer dependencies, imported
 //     and not bundled; every source map lists only files under src/ (esbuild
 //     lists every bundled input, so a bundled dependency would appear as
 //     node_modules/...) and embeds them as they are in the repository.
@@ -39,7 +38,7 @@ import ts from 'typescript';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EXTERNALS = ['drizzle-orm', 'cubrid-client'];
-const ENTRIES = ['index', 'legacy', 'native-migrator'];
+const ENTRIES = ['index', 'native-migrator'];
 const TOP_LEVEL = ['package.json', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
 const REQUIRED = [
 	...TOP_LEVEL,
@@ -102,10 +101,6 @@ function checkPack() {
 			// drizzle-orm's own classes carry these entityKind names; drizzle-cubrid's never do.
 			if (/\[(?:\w+\.)?entityKind\]\s*=\s*["'](?:SQL|Table|Column|MySqlDialect|MySqlSession)["']/.test(code)) {
 				problems.push(`${file}: contains drizzle-orm classes (bundled instead of imported)`);
-			}
-			// The Apache-2.0 attribution of the 0.x files (THIRD_PARTY_NOTICES.md) must survive bundling.
-			if (/^dist\/legacy\.c?js$/.test(file) && !code.includes('Apache License, Version 2.0')) {
-				problems.push(`${file}: lost the drizzle-orm attribution comment of src/session.ts and src/driver.ts`);
 			}
 		}
 		for (const file of files.filter((f) => f.endsWith('.map'))) {

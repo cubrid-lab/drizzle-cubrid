@@ -112,8 +112,9 @@ jobs:
       # differences and unsorted imports (see biome.json).
       - name: Biome
         run: npm run lint
-      # Foreign-dialect boundary (#192, ADR 0003, ADR 0007): no new MySQL or
-      # other dialect dependency in src, and none at all in src/native.
+      # Foreign-dialect boundary (#192, ADR 0003, ADR 0007): no MySQL or other
+      # dialect dependency in src. The 0.x API is removed and the baseline is
+      # empty, so every finding fails.
       - name: Foreign-dialect boundary (src)
         run: node scripts/check-dialect-boundary.mjs src
       - name: Biome rejects a misformatted file

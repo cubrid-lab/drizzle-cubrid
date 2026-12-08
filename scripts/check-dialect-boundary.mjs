@@ -28,7 +28,7 @@
 //                 any `createRequire`, and any import outside an allowlist (files in
 //                 src/native, drizzle-orm's neutral entry points,
 //                 cubrid-client, node: built-ins), since every other path can
-//                 reach the 0.x modules built on Drizzle's MySQL classes
+//                 reach code outside the native boundary
 //
 //   - native-dynamic: in native code (src/native/** and the packed native
 //                 entries dist/index.* and dist/native*.* as JavaScript), code loading the
@@ -48,15 +48,14 @@
 //                 Comments, ordinary strings, type annotations and properties
 //                 such as `.function` never match. Never baselinable.
 //
-// The 0.x code still depends on Drizzle's MySQL classes. Each of those
-// findings is pinned in scripts/dialect-boundary-baseline.json by scope,
-// file, rule and match, with a count. A new or larger finding fails, and so
-// does an entry that no longer occurs, so the baseline only shrinks unless a
-// PR visibly regenerates it. Native code can never be baselined: src/native/**
-// and the packed native entries, dist/index.* (the root entry since 0.3,
-// ADR 0010) and dist/native*.*, including their .d.ts. The 0.x findings in the
-// package are pinned under dist/legacy.*, the deprecated drizzle-cubrid/legacy
-// entry.
+// Findings outside native code can be pinned in
+// scripts/dialect-boundary-baseline.json by scope, file, rule and match, with
+// a count. A new or larger finding fails, and so does an entry that no longer
+// occurs. Native code can never be baselined: src/native/** and the packed
+// native entries, dist/index.* (the root entry since 0.3, ADR 0010) and
+// dist/native*.*, including their .d.ts. 1.0 removed the 0.x API and its
+// drizzle-cubrid/legacy entry (#192), so the checked-in baseline is empty and
+// tests/dialect-boundary.test.ts keeps it empty: every finding fails.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -131,7 +130,7 @@ export function bannedSpecifier(spec) {
  * the `~/native/` alias), drizzle-orm's neutral entry points, cubrid-client and
  * Node built-ins. Anything else, including a bare `src/...` path through
  * tsconfig's baseUrl, `~/` outside native, or the package's own name, can
- * reach the MySQL-based 0.x modules.
+ * reach code outside the native boundary.
  */
 export function nativeMayImport(file, spec) {
 	if (spec.startsWith('.')) return posix.normalize(posix.join(posix.dirname(file), spec)).startsWith(NATIVE_DIR);
@@ -569,7 +568,7 @@ export function main(argv, options = {}) {
 
 	const problems = compare(findings, baseline.entries, scope);
 	const files = new Set(findings.map((f) => f.file)).size;
-	const line = `Foreign-dialect boundary (${scope}): ${findings.length} known 0.x findings in ${files} files, ${problems.length} problems`;
+	const line = `Foreign-dialect boundary (${scope}): ${findings.length} findings in ${files} files, ${problems.length} problems`;
 	console.log(line);
 	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`);
 	for (const p of problems) console.error(`::error::${p}`);

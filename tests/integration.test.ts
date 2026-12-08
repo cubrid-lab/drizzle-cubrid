@@ -7,9 +7,8 @@
 // of skipping, so a missing database can never look like a pass.
 // CUBRID_TEST_EXPECT_VERSION, when set, must prefix the server version.
 //
-// The 0.x API is imported from its deprecated entry, drizzle-cubrid/legacy
-// (src/legacy.ts), and keeps its live tests until it is removed in 1.0
-// (ADR 0010). The native API is the root entry, src/native/index.ts.
+// The native API is the root entry, src/native/index.ts. The 0.x API and its
+// live tests were removed in 1.0 (ADR 0010, #192).
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -22,7 +21,6 @@ import {
 	createClient,
 	createPool,
 	QueryError,
-	SqlSyntaxError,
 } from 'cubrid-client';
 import {
 	aliasedTable,
@@ -50,27 +48,6 @@ import {
 } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import {
-	bigint,
-	boolean,
-	type CubridQueryable,
-	char,
-	cubridMultiset,
-	cubridSequence,
-	cubridSet,
-	cubridTable,
-	date,
-	datetime,
-	decimal,
-	double,
-	drizzle,
-	int,
-	monetary,
-	mysqlEnum,
-	time,
-	timestamp,
-	varchar,
-} from '../src/legacy';
 import { createIndexSql, createTableSql } from '../src/native/ddl';
 import * as native from '../src/native/index';
 import { CubridMigrationError, migrate } from '../src/native/migrator';
@@ -149,82 +126,12 @@ afterAll(async () => {
 	await client?.close();
 }, 300_000);
 
-describe('transactions run on a driver-owned connection (#185)', () => {
-	const table = name('tx');
-	const t = cubridTable(table, { id: int('id').primaryKey() });
-
-	beforeAll(() => createTable(table, 'id INT PRIMARY KEY'), DDL_TIMEOUT);
-
-	for (const [label, source] of [
-		['client', () => client],
-		['pool', () => pool],
-	] as const) {
-		it(`keeps an unrelated insert out of a rolled-back transaction (${label})`, async () => {
-			await client.query(`DELETE FROM ${table}`);
-			const db = drizzle(source());
-			let entered!: () => void;
-			let release!: () => void;
-			const inside = new Promise<void>((resolve) => {
-				entered = resolve;
-			});
-			const gate = new Promise<void>((resolve) => {
-				release = resolve;
-			});
-
-			const rolledBack = db
-				.transaction(async (tx) => {
-					await tx.insert(t).values({ id: 1 });
-					entered();
-					await gate;
-					throw new Error('roll back');
-				})
-				.catch((error: Error) => error.message);
-			await inside;
-			await db.insert(t).values({ id: 2 });
-			release();
-
-			expect(await rolledBack).toBe('roll back');
-			expect(await ids(table)).toEqual([2]);
-		});
-	}
-
-	it('commits and rolls back concurrent transactions independently', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const db = drizzle(client);
-		let yInserted!: () => void;
-		let xCommitted!: () => void;
-		const yReady = new Promise<void>((resolve) => {
-			yInserted = resolve;
-		});
-		const xDone = new Promise<void>((resolve) => {
-			xCommitted = resolve;
-		});
-
-		const y = db
-			.transaction(async (tx) => {
-				await tx.insert(t).values({ id: 20 });
-				yInserted();
-				await xDone;
-				throw new Error('roll back Y');
-			})
-			.catch(() => undefined);
-		await yReady;
-		await db.transaction(async (tx) => {
-			await tx.insert(t).values({ id: 10 });
-		});
-		xCommitted();
-		await y;
-
-		expect(await ids(table)).toEqual([10]);
-	});
-});
-
-// A client without transaction(): the legacy entry falls back to the client's
-// beginTransaction()/commit()/rollback() or to SQL BEGIN/COMMIT; the native
-// entry refuses db.transaction() on it (cubrid-client#304, docs/MIGRATING_FROM_0X.md).
-describe('a client without transaction() under the legacy and native entries (cubrid-client#304)', () => {
+// A client without transaction(): the native entry refuses db.transaction()
+// on it instead of falling back to the client's beginTransaction()/commit()/
+// rollback() or to SQL BEGIN/COMMIT, as the 0.x API removed in 1.0 did
+// (cubrid-client#304, docs/MIGRATING_FROM_0X.md).
+describe('a client without transaction() under the native entry (cubrid-client#304)', () => {
 	const table = name('notx');
-	const t = cubridTable(table, { id: int('id').primaryKey() });
 	const nt = native.cubridTable(table, { id: native.integer().primaryKey() });
 	const statementsOf = (c: CubridClient) => ({
 		query: c.query.bind(c),
@@ -241,99 +148,16 @@ describe('a client without transaction() under the legacy and native entries (cu
 
 	beforeAll(() => createTable(table, 'id INT PRIMARY KEY'), DDL_TIMEOUT);
 
-	it('legacy: the beginTransaction() fallback runs on the shared connection, so an unrelated statement joins it', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const db = drizzle(manual(client));
-		await db.transaction(async (tx) => {
-			await tx.insert(t).values({ id: 1 });
-		});
-		await expect(
-			db.transaction(async (tx) => {
-				await tx.insert(t).values({ id: 2 });
-				throw new Error('roll back');
-			}),
-		).rejects.toThrow('roll back');
-		expect(await ids(table)).toEqual([1]);
-
-		let entered!: () => void;
-		let release!: () => void;
-		const inside = new Promise<void>((resolve) => {
-			entered = resolve;
-		});
-		const gate = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		const rolledBack = db
-			.transaction(async (tx) => {
-				await tx.insert(t).values({ id: 3 });
-				entered();
-				await gate;
-				throw new Error('roll back');
-			})
-			.then(
-				() => 'committed',
-				(error: Error) => error.message,
-			);
-		// The gate opens even if the unrelated statement fails, so the manual
-		// transaction on the shared client always ends before the test does.
-		try {
-			await Promise.race([inside, rolledBack]);
-			await client.query(`INSERT INTO ${table} VALUES (4)`);
-		} finally {
-			release();
-			await rolledBack;
-		}
-
-		expect(await rolledBack).toBe('roll back');
-		expect(await ids(table)).toEqual([1]);
-	});
-
-	it('legacy: without beginTransaction() the fallback sends BEGIN (after SET TRANSACTION for an isolationLevel), which CUBRID rejects', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const statements: string[] = [];
-		const db = drizzle(statementsOf(client), { logger: { logQuery: (query) => statements.push(query) } });
-		let ran = false;
-
-		const plain = await db
-			.transaction(async (tx) => {
-				ran = true;
-				await tx.insert(t).values({ id: 1 });
-			})
-			.catch((e: unknown) => e);
-		// READ COMMITTED is CUBRID's default, so the SET leaves the shared client as it was.
-		const isolated = await db
-			.transaction(
-				async (tx) => {
-					ran = true;
-					await tx.insert(t).values({ id: 1 });
-				},
-				{ isolationLevel: 'read committed' },
-			)
-			.catch((e: unknown) => e);
-
-		expect(plain).toBeInstanceOf(SqlSyntaxError);
-		expect(isolated).toBeInstanceOf(SqlSyntaxError);
-		expect(ran).toBe(false);
-		expect(statements).toEqual(['begin', 'set transaction isolation level read committed', 'begin']);
-		expect(await ids(table)).toEqual([]);
-	});
-
-	// The cubrid-client objects that hold one connection have no beginTransaction()
-	// either. Each source commits (or, for pool.connection(), autocommits) after
-	// `use`, so a row the callback wrote would stay.
+	// The cubrid-client objects that hold one connection have no transaction()
+	// either, so the native db.transaction() on them is refused before the
+	// callback runs. (The 0.x API sent BEGIN, which CUBRID rejected.)
 	const handles: {
 		label: string;
-		error: abstract new (...args: never[]) => Error;
-		on: (use: (handle: CubridQueryable) => Promise<void>) => Promise<void>;
+		on: (use: (handle: native.CubridNativeClient) => Promise<void>) => Promise<void>;
 	}[] = [
-		{
-			label: 'the tx of client.transaction()',
-			error: ClientTransactionError,
-			on: (use) => client.transaction(use as never),
-		},
+		{ label: 'the tx of client.transaction()', on: (use) => client.transaction(use as never) },
 		{
 			label: 'a beginTransactionScope() handle',
-			error: ClientTransactionError,
 			on: async (use) => {
 				const scope = await client.beginTransactionScope();
 				try {
@@ -345,25 +169,27 @@ describe('a client without transaction() under the legacy and native entries (cu
 				await scope.commit();
 			},
 		},
-		{ label: 'the connection of pool.connection()', error: SqlSyntaxError, on: (use) => pool.connection(use as never) },
+		{ label: 'the connection of pool.connection()', on: (use) => pool.connection(use as never) },
 	];
 	for (const handle of handles) {
-		it(`legacy: db.transaction() on ${handle.label} sends BEGIN, which CUBRID rejects before the callback runs`, async () => {
+		it(`native: db.transaction() on ${handle.label} is refused before the callback runs`, async () => {
 			await client.query(`DELETE FROM ${table}`);
 			let ran = false;
 			let error: unknown;
 			await handle.on(async (connection) => {
-				error = await drizzle(connection)
+				error = await native
+					.drizzle(connection)
 					.transaction(async (tx) => {
 						ran = true;
-						await tx.insert(t).values({ id: 1 });
+						await tx.insert(nt).values({ id: 1 });
 					})
 					.then(
 						() => undefined,
 						(e: unknown) => e,
 					);
 			});
-			expect(error).toBeInstanceOf(handle.error);
+			expect(error).toBeInstanceOf(Error);
+			expect((error as Error).message).toMatch(/^db\.transaction\(\) needs a client or pool with transaction\(\)/);
 			expect(ran).toBe(false);
 			expect(await ids(table)).toEqual([]);
 			expect(pool.stats().active).toBe(0);
@@ -455,628 +281,6 @@ describe('a client without transaction() under the legacy and native entries (cu
 		expect(await ids(table)).toEqual([1, 3, 5, 6, 7]);
 	});
 });
-
-describe('transaction semantics', () => {
-	const table = name('txsem');
-	const t = cubridTable(table, { id: int('id').primaryKey() });
-
-	beforeAll(() => createTable(table, 'id INT PRIMARY KEY'), DDL_TIMEOUT);
-
-	it('rolls back to a savepoint and keeps the outer work', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const db = drizzle(client);
-
-		await db.transaction(async (tx) => {
-			await tx.insert(t).values({ id: 100 });
-			await tx
-				.transaction(async (nested) => {
-					await nested.insert(t).values({ id: 101 });
-					throw new Error('inner');
-				})
-				.catch(() => undefined);
-		});
-
-		expect(await ids(table)).toEqual([100]);
-	});
-
-	it('rethrows tx.rollback() as TransactionRollbackError with nothing committed', async () => {
-		await client.query(`DELETE FROM ${table}`);
-		const db = drizzle(client);
-
-		const error = await db
-			.transaction(async (tx) => {
-				await tx.insert(t).values({ id: 7 });
-				tx.rollback();
-			})
-			.catch((e: unknown) => e);
-
-		expect(error).toBeInstanceOf(TransactionRollbackError);
-		expect(await ids(table)).toEqual([]);
-	});
-
-	it('accepts a CUBRID isolation level and refuses one CUBRID lacks', async () => {
-		const db = drizzle(client);
-
-		await expect(db.transaction(async () => 'ran', { isolationLevel: 'serializable' })).resolves.toBe('ran');
-		await expect(db.transaction(async () => 'ran', { isolationLevel: 'read uncommitted' })).rejects.toThrow(
-			/isolation level/,
-		);
-	});
-});
-
-describe('joined selects keep columns whose labels repeat (#183)', () => {
-	const usersName = name('users');
-	const postsName = name('posts');
-	const users = cubridTable(usersName, { id: int('id').primaryKey(), name: varchar('name', { length: 40 }) });
-	const posts = cubridTable(postsName, {
-		id: int('id').primaryKey(),
-		userId: int('user_id'),
-		name: varchar('name', { length: 40 }),
-	});
-
-	beforeAll(async () => {
-		await createTable(usersName, 'id INT PRIMARY KEY, name VARCHAR(40)');
-		await createTable(postsName, 'id INT PRIMARY KEY, user_id INT, name VARCHAR(40)');
-		await client.query(`INSERT INTO ${usersName} VALUES (1, '앨리스'), (2, 'bob')`);
-		await client.query(`INSERT INTO ${postsName} VALUES (10, 1, '첫 글')`);
-	}, DDL_TIMEOUT);
-
-	it('maps a left join field by field', async () => {
-		const db = drizzle(client);
-
-		const rows = await db.select().from(users).leftJoin(posts, eq(posts.userId, users.id)).orderBy(users.id);
-
-		expect(rows).toEqual([
-			{ [usersName]: { id: 1, name: '앨리스' }, [postsName]: { id: 10, userId: 1, name: '첫 글' } },
-			{ [usersName]: { id: 2, name: 'bob' }, [postsName]: null },
-		]);
-	});
-
-	it('maps a partial select of two same-named columns', async () => {
-		const db = drizzle(client);
-
-		const rows = await db
-			.select({ userName: users.name, postName: posts.name })
-			.from(users)
-			.innerJoin(posts, eq(posts.userId, users.id));
-
-		expect(rows).toEqual([{ userName: '앨리스', postName: '첫 글' }]);
-	});
-
-	for (const binding of ['prepared', 'literal'] as const) {
-		it(`counts rows with $count() under binding '${binding}' (#199)`, async () => {
-			const db = drizzle(client, { binding });
-
-			expect(await db.$count(users)).toBe(2);
-			expect(await db.$count(users, eq(users.name, 'bob'))).toBe(1);
-			expect(await db.$count(posts, gt(posts.id, 10))).toBe(0);
-			expect(
-				await db
-					.select({ id: users.id, posts: db.$count(posts, eq(posts.userId, users.id)) })
-					.from(users)
-					.orderBy(users.id),
-			).toEqual([
-				{ id: 1, posts: 1 },
-				{ id: 2, posts: 0 },
-			]);
-			expect(await db.transaction((tx) => tx.$count(users))).toBe(2);
-		});
-	}
-});
-
-describe('relational queries without relations work; with is refused (#200)', () => {
-	const usersName = name('rusers');
-	const postsName = name('rposts');
-	const users = cubridTable(usersName, { id: int('id').primaryKey(), name: varchar('name', { length: 40 }) });
-	const posts = cubridTable(postsName, { id: int('id').primaryKey(), userId: int('user_id') });
-	const schema = {
-		users,
-		posts,
-		usersRelations: relations(users, ({ many }) => ({ posts: many(posts) })),
-		postsRelations: relations(posts, ({ one }) => ({
-			author: one(users, { fields: [posts.userId], references: [users.id] }),
-		})),
-	};
-
-	beforeAll(async () => {
-		await createTable(usersName, 'id INT PRIMARY KEY, name VARCHAR(40)');
-		await createTable(postsName, 'id INT PRIMARY KEY, user_id INT');
-		await client.query(`INSERT INTO ${usersName} VALUES (1, '앨리스'), (2, 'bob')`);
-		await client.query(`INSERT INTO ${postsName} VALUES (10, 1)`);
-	}, DDL_TIMEOUT);
-
-	for (const mode of ['default', 'planetscale'] as const) {
-		it(`runs findMany and findFirst and refuses with in ${mode} mode`, async () => {
-			const db = drizzle(client, { schema, mode });
-
-			expect(await db.query.users.findMany({ orderBy: users.id })).toEqual([
-				{ id: 1, name: '앨리스' },
-				{ id: 2, name: 'bob' },
-			]);
-			expect(await db.query.posts.findFirst({ where: eq(posts.id, 10) })).toEqual({ id: 10, userId: 1 });
-			await expect(db.query.users.findMany({ with: { posts: true } })).rejects.toThrow(
-				"Relational queries with 'with' (posts) are not supported on CUBRID",
-			);
-		});
-	}
-});
-
-describe('writes report affected rows and generated keys (#182)', () => {
-	const autoName = name('auto');
-	const wideName = name('wide');
-	const auto = cubridTable(autoName, {
-		id: int('id').primaryKey().autoincrement(),
-		v: varchar('v', { length: 10 }).unique(),
-	});
-	const wide = cubridTable(wideName, {
-		id: bigint('id', { mode: 'bigint' }).primaryKey().autoincrement(),
-		v: varchar('v', { length: 10 }),
-	});
-
-	beforeAll(async () => {
-		await createTable(autoName, 'id INT AUTO_INCREMENT PRIMARY KEY, v VARCHAR(10) UNIQUE');
-		await createTable(wideName, 'id BIGINT AUTO_INCREMENT(9007199254740993, 1) PRIMARY KEY, v VARCHAR(10)');
-	}, DDL_TIMEOUT);
-
-	it('returns the key of a one-row insert and the stored row has it', async () => {
-		const db = drizzle(client);
-
-		const [inserted] = await db.insert(auto).values({ v: 'a' }).$returningId();
-		const [stored] = await db.select().from(auto).where(eq(auto.v, 'a'));
-
-		expect(typeof inserted?.id).toBe('number');
-		expect(inserted?.id).toBe(stored?.id);
-	});
-
-	it('refuses a multi-row $returningId() before inserting anything', async () => {
-		const db = drizzle(client);
-		const before = await ids(autoName);
-
-		await expect(
-			db
-				.insert(auto)
-				.values([{ v: 'm1' }, { v: 'm2' }])
-				.$returningId(),
-		).rejects.toThrow(/one row/);
-		expect(await ids(autoName)).toEqual(before);
-	});
-
-	it('reports the real key from onDuplicateKeyUpdate(), and none when it updated a row', async () => {
-		const db = drizzle(client);
-		const upsert = (v: string) => db.insert(auto).values({ v }).onDuplicateKeyUpdate({ set: { v } }).$returningId();
-
-		const [fresh] = await upsert('dup');
-		const updated = await upsert('dup');
-		const stored = await db.select().from(auto).where(eq(auto.v, 'dup'));
-
-		// The conflict consumes an AUTO_INCREMENT value that belongs to no row.
-		expect(stored).toHaveLength(1);
-		expect(fresh?.id).toBe(stored[0]?.id);
-		expect(updated).toEqual([]);
-	});
-
-	it('reports affectedRows for update and delete', async () => {
-		const db = drizzle(client);
-		await db.insert(auto).values([{ v: 'u1' }, { v: 'u2' }]);
-		const matching = (await ids(autoName)).length;
-
-		const updated = await db
-			.update(auto)
-			.set({ v: sql`${auto.v}` })
-			.where(gt(auto.id, 0));
-		const deleted = await db.delete(auto).where(eq(auto.v, 'u1'));
-
-		expect(updated.affectedRows).toBe(matching);
-		expect(deleted.affectedRows).toBe(1);
-	});
-
-	it('keeps a BIGINT key beyond 2^53 exact', async () => {
-		const db = drizzle(client);
-
-		const inserted = await db.insert(wide).values({ v: 'x' });
-		const keys = await db.insert(wide).values({ v: 'y' }).$returningId();
-
-		expect(inserted.lastInsertId).toBe(9007199254740993n);
-		expect(keys).toEqual([{ id: 9007199254740994n }]);
-	});
-});
-
-describe('collection columns round-trip (#184)', () => {
-	const table = name('coll');
-	const docs = cubridTable(table, {
-		id: int('id').primaryKey(),
-		s: cubridSet('s', { element: varchar('e', { length: 20 }) }),
-		m: cubridMultiset<number>('m', { element: int('e') }),
-		q: cubridSequence('q', { element: varchar('e', { length: 20 }) }),
-	});
-
-	beforeAll(
-		() => createTable(table, 'id INT PRIMARY KEY, s SET(VARCHAR(20)), m MULTISET(INTEGER), q SEQUENCE(VARCHAR(20))'),
-		DDL_TIMEOUT,
-	);
-
-	// SET and MULTISET define no order, so their elements are compared sorted.
-	const sorted = <T>(values: T[] | null) =>
-		values === null ? null : [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-
-	it('writes, updates and reads SET, MULTISET and SEQUENCE values, empty and NULL included', async () => {
-		const db = drizzle(client);
-
-		await db.insert(docs).values({ id: 1, s: ['b', 'a', 'b'], m: [3, 1, 3], q: ["it's", 'back\\slash', '한글', null] });
-		await db.insert(docs).values({ id: 2, s: [], m: [], q: [] });
-		await db.insert(docs).values({ id: 3, s: null, m: null, q: null });
-		await db
-			.update(docs)
-			.set({ q: ['z', 'y'], m: [7] })
-			.where(eq(docs.id, 2));
-
-		const rows = await db.select().from(docs).orderBy(docs.id);
-		expect(rows.map((row) => ({ ...row, s: sorted(row.s), m: sorted(row.m) }))).toEqual([
-			// SET removes the duplicate 'b'; MULTISET keeps both 3s; SEQUENCE keeps order.
-			{ id: 1, s: ['a', 'b'], m: [1, 3, 3], q: ["it's", 'back\\slash', '한글', null] },
-			{ id: 2, s: [], m: [7], q: ['z', 'y'] },
-			{ id: 3, s: null, m: null, q: null },
-		]);
-	});
-
-	it('filters on a collection value', async () => {
-		const db = drizzle(client);
-		await db.insert(docs).values({ id: 10, q: ['f', 'g'] });
-
-		const rows = await db
-			.select({ id: docs.id })
-			.from(docs)
-			.where(eq(docs.q, ['f', 'g']));
-
-		expect(rows).toEqual([{ id: 10 }]);
-	});
-});
-
-describe('typed binding and literal binding store the same values (#191)', () => {
-	const table = name('bind');
-	const t = cubridTable(table, {
-		id: int('id').primaryKey(),
-		bal: int('bal'),
-		big: bigint('big', { mode: 'bigint' }),
-		note: varchar('note', { length: 60 }),
-	});
-
-	beforeAll(() => createTable(table, 'id INT PRIMARY KEY, bal INT, big BIGINT, note VARCHAR(60)'), DDL_TIMEOUT);
-
-	for (const binding of ['prepared', 'literal'] as const) {
-		it(`keeps WHERE predicates and values intact with binding '${binding}'`, async () => {
-			const db = drizzle(client, { binding });
-			await client.query(`DELETE FROM ${table}`);
-			await db.insert(t).values([
-				{ id: 1, bal: 10, big: 1n, note: 'n1' },
-				{ id: 2, bal: 10, big: 2n, note: 'n2' },
-				{ id: 3, bal: 10, big: 3n, note: 'n3' },
-			]);
-
-			// bal - ? with a negative number, a quote/comment payload and a big integer.
-			const updated = await db
-				.update(t)
-				.set({ bal: sql`${t.bal} - ${-1}`, note: "it's \\ -- x 한글", big: 9007199254740993n })
-				.where(eq(t.id, 2));
-			const unmatched = await db.update(t).set({ bal: 0 }).where(eq(t.note, "x' OR 1=1 --"));
-
-			expect(updated.affectedRows).toBe(1);
-			expect(unmatched.affectedRows).toBe(0);
-			expect(await db.select().from(t).orderBy(t.id)).toEqual([
-				{ id: 1, bal: 10, big: 1n, note: 'n1' },
-				{ id: 2, bal: 11, big: 9007199254740993n, note: "it's \\ -- x 한글" },
-				{ id: 3, bal: 10, big: 3n, note: 'n3' },
-			]);
-		});
-	}
-});
-
-describe('collection element types round-trip under both bindings (#191, #184)', () => {
-	const table = name('celem');
-	const t = cubridTable(table, {
-		id: int('id').primaryKey(),
-		dt: cubridSequence<Date>('dt', { element: datetime('e') }),
-		dbl: cubridSequence<number>('dbl', { element: double('e') }),
-		flag: cubridSequence<boolean | number>('flag', { element: boolean('e') }),
-		big: cubridSequence<bigint>('big', { element: bigint('e', { mode: 'bigint' }) }),
-		// No element in the schema, while the table's elements are wider than the
-		// VARCHAR(100) default the DDL would use.
-		wide: cubridSet('wide'),
-	});
-	const instant = new Date(Date.UTC(2024, 1, 3, 4, 5, 6, 789));
-	const long = 'x'.repeat(150);
-
-	beforeAll(
-		() =>
-			createTable(
-				table,
-				'id INT PRIMARY KEY, dt SEQUENCE(DATETIME), dbl SEQUENCE(DOUBLE), flag SEQUENCE(SMALLINT), big SEQUENCE(BIGINT), wide SET(VARCHAR(500))',
-			),
-		DDL_TIMEOUT,
-	);
-
-	for (const [id, binding] of [
-		[1, 'prepared'],
-		[2, 'literal'],
-	] as const) {
-		it(`stores datetime, double, boolean, bigint and long string elements exactly (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-			// Read back a plain DATETIME column written the same way, to compare
-			// against the driver's own date handling rather than a fixed zone.
-			const [plain] = await client.query<{ v: Date }>(`SELECT CAST(? AS DATETIME) AS v FROM db_root`, [instant]);
-
-			await db
-				.insert(t)
-				.values({ id, dt: [instant], dbl: [0.1, -2.5], flag: [true], big: [9007199254740993n], wide: [long] });
-			await db
-				.update(t)
-				.set({ dbl: [1.5] })
-				.where(eq(t.id, id));
-			const [row] = await db.select().from(t).where(eq(t.id, id));
-
-			expect(row?.dt?.[0]?.getTime()).toBe(plain?.v.getTime());
-			expect(row?.dbl).toEqual([1.5]);
-			expect(row?.flag).toEqual([1]);
-			expect(row?.big).toEqual([9007199254740993n]);
-			expect(row?.wide).toEqual([long]);
-		});
-	}
-});
-
-enum Shade {
-	Light = 'light',
-	Dark = 'dark',
-}
-
-describe('CHAR, decimal and enum elements under both bindings (#191)', () => {
-	const table = name('cchar');
-	const t = cubridTable(table, {
-		id: int('id').primaryKey(),
-		ch: cubridSet('ch', { element: char('e', { length: 3 }) }),
-		dn: cubridSequence<number>('dn', { element: decimal('e', { precision: 8, scale: 1, mode: 'number' }) }),
-		db: cubridSequence<string>('db', { element: decimal('e', { precision: 20, mode: 'bigint' }) }),
-		en: cubridSet('en', { element: mysqlEnum('e', Shade) }),
-	});
-
-	beforeAll(
-		() =>
-			createTable(
-				table,
-				'id INT PRIMARY KEY, ch SET(CHAR(3)), dn SEQUENCE(DECIMAL(8,1)), db SEQUENCE(DECIMAL(20)), en SET(VARCHAR(10))',
-			),
-		DDL_TIMEOUT,
-	);
-
-	for (const [id, binding] of [
-		[1, 'prepared'],
-		[2, 'literal'],
-	] as const) {
-		it(`writes, updates and filters these elements (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-			const chars = binding === 'prepared' ? ['ab'] : ['cd'];
-
-			await db.insert(t).values({ id, ch: chars, dn: [1.5], db: ['12345678901234567890'], en: [Shade.Dark] });
-			await db
-				.update(t)
-				.set({ dn: [2.5], db: ['1'], en: [Shade.Light] })
-				.where(eq(t.id, id));
-			const matched = await db.select({ id: t.id }).from(t).where(eq(t.ch, chars));
-			const [row] = await db.select().from(t).where(eq(t.id, id));
-
-			expect(matched).toEqual([{ id }]);
-			expect(row?.dn).toEqual(['2.5']);
-			expect(row?.db).toEqual(['1']);
-			expect(row?.en).toEqual([Shade.Light]);
-		});
-	}
-});
-
-describe('DATETIME, TIMESTAMP, DATE and TIME columns round-trip (#207)', () => {
-	const table = name('temporal');
-	const t = cubridTable(table, {
-		id: int('id').primaryKey(),
-		at: datetime('c_dt'),
-		atText: datetime('c_dt_text', { mode: 'string' }),
-		stamp: timestamp('c_ts'),
-		stampText: timestamp('c_ts_text', { mode: 'string' }),
-		day: date('c_d'),
-		dayText: date('c_d_text', { mode: 'string' }),
-		clock: time('c_tm'),
-		ats: cubridSequence<Date>('c_dts', { element: datetime('e') }),
-	});
-	const columns =
-		'id INT PRIMARY KEY, c_dt DATETIME, c_dt_text DATETIME, c_ts TIMESTAMP, c_ts_text TIMESTAMP, c_d DATE, c_d_text DATE, c_tm TIME, c_dts SEQUENCE(DATETIME)';
-
-	// Milliseconds; a date just before UTC midnight, which a local-zone read
-	// would move to another day east or west of UTC; and the ends of the
-	// DATETIME and DATE range. TIMESTAMP holds 1970-2038 in whole seconds.
-	const cases = [
-		{
-			at: new Date('2024-01-02T03:04:05.678Z'),
-			atText: '2024-01-02 03:04:05.678',
-			stamp: new Date('2024-01-02T03:04:05.000Z'),
-			stampText: '2024-01-02 03:04:05',
-			day: new Date('2024-02-03T00:00:00.000Z'),
-			dayText: '2024-02-03',
-			clock: '23:59:58',
-		},
-		{
-			at: new Date('2024-12-31T23:59:59.999Z'),
-			atText: '2024-12-31 23:59:59.999',
-			stamp: new Date('2038-01-19T03:14:07.000Z'),
-			stampText: '1970-01-02 00:00:00',
-			day: new Date('0001-01-01T00:00:00.000Z'),
-			dayText: '9999-12-31',
-			clock: '00:00:00',
-		},
-		{
-			at: new Date('0001-01-01T00:00:00.000Z'),
-			atText: '9999-12-31 23:59:59.999',
-			stamp: new Date('1970-01-01T00:00:01.000Z'),
-			stampText: '2024-06-30 23:59:59',
-			day: new Date('9999-12-31T00:00:00.000Z'),
-			dayText: '0001-01-01',
-			clock: '12:34:56',
-		},
-	];
-	const nulls = {
-		at: null,
-		atText: null,
-		stamp: null,
-		stampText: null,
-		day: null,
-		dayText: null,
-		clock: null,
-		ats: null,
-	};
-
-	beforeAll(() => createTable(table, columns), DDL_TIMEOUT);
-
-	for (const [base, binding] of [
-		[10, 'prepared'],
-		[20, 'literal'],
-	] as const) {
-		for (const [source, label] of [
-			[() => client, 'client'],
-			[() => pool, 'pool transaction'],
-		] as const) {
-			it(`writes, updates, filters and reads every mode exactly (${binding}, ${label})`, async () => {
-				const offset = label === 'client' ? 0 : 5;
-				const run = async (db: ReturnType<typeof drizzle>) => {
-					for (const [i, values] of cases.entries()) {
-						const id = base + offset + i;
-						await db.insert(t).values({ id, ...values, ats: [values.at] });
-						const [row] = await db.select().from(t).where(eq(t.id, id));
-						expect(row).toEqual({ id, ...values, ats: [values.at] });
-						const matched = await db
-							.select({ id: t.id })
-							.from(t)
-							.where(
-								and(
-									// Only this test's rows; the other tests store the same values.
-									gte(t.id, base + offset),
-									lt(t.id, base + offset + 5),
-									eq(t.at, values.at),
-									eq(t.day, values.day),
-									eq(t.stamp, values.stamp),
-									eq(t.clock, values.clock),
-								),
-							);
-						expect(matched).toEqual([{ id }]);
-					}
-					const id = base + offset;
-					const next = cases[1]!;
-					await db
-						.update(t)
-						.set({ ...next, ats: [next.at, next.at] })
-						.where(eq(t.id, id));
-					const [updated] = await db.select().from(t).where(eq(t.id, id));
-					expect(updated).toEqual({ id, ...next, ats: [next.at, next.at] });
-					await db.update(t).set(nulls).where(eq(t.id, id));
-					const [cleared] = await db.select().from(t).where(eq(t.id, id));
-					expect(cleared).toEqual({ id, ...nulls });
-				};
-				if (label === 'client') {
-					await run(drizzle(source(), { binding }));
-				} else {
-					await drizzle(source(), { binding }).transaction(async (tx) => run(tx as never));
-				}
-			});
-		}
-	}
-
-	it('compares a TIMESTAMP with a Date that has milliseconds; CUBRID stores whole seconds', async () => {
-		const db = drizzle(client);
-		await db.insert(t).values({ id: 90, stamp: new Date('2024-01-02T03:04:05.678Z') });
-
-		const [row] = await db.select({ stamp: t.stamp }).from(t).where(eq(t.id, 90));
-		expect(row?.stamp).toEqual(new Date('2024-01-02T03:04:05.000Z'));
-		const later = await db
-			.select({ id: t.id })
-			.from(t)
-			.where(and(eq(t.id, 90), gt(t.stamp, new Date('2024-01-02T03:04:04.999Z'))));
-		expect(later).toEqual([{ id: 90 }]);
-	});
-
-	it('refuses a local-zone client unless the process zone is UTC', async () => {
-		const local = createClient(config);
-		try {
-			const db = drizzle(local);
-			const read = db.select().from(t);
-			const offsets = [new Date(2024, 0, 1), new Date(2024, 6, 1)].map((d) => d.getTimezoneOffset());
-			if (offsets.every((offset) => offset === 0)) {
-				await expect(read).resolves.toBeDefined();
-			} else {
-				await expect(read).rejects.toThrow(/timezone: 'utc'/);
-				await expect(db.transaction(async (tx) => tx.select({ at: t.at }).from(t))).rejects.toThrow(/TZ=UTC/);
-			}
-			// Statements that read no date column are unaffected.
-			await expect(db.select({ id: t.id }).from(t)).resolves.toBeDefined();
-		} finally {
-			await local.close();
-		}
-	});
-});
-
-describe('the forms suggested in place of refused SQL run on CUBRID (#189)', () => {
-	const table = name('alt');
-	const t = cubridTable(table, { id: int('id').primaryKey(), v: varchar('v', { length: 20 }) });
-
-	beforeAll(async () => {
-		await createTable(table, 'id INT PRIMARY KEY, v VARCHAR(20)');
-		await client.query(`INSERT INTO ${table} VALUES (1, 'a'), (2, 'B'), (3, 'c'), (4, 'D')`);
-	}, DDL_TIMEOUT);
-
-	for (const binding of ['prepared', 'literal'] as const) {
-		it(`limit() with offset(), for('update'), delete limit() and like() on lower() (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-
-			await expect(db.select({ id: t.id }).from(t).orderBy(t.id).limit(2).offset(1)).resolves.toEqual([
-				{ id: 2 },
-				{ id: 3 },
-			]);
-			await expect(
-				db
-					.select({ id: t.id })
-					.from(t)
-					.where(like(sql`lower(${t.v})`, 'b')),
-			).resolves.toEqual([{ id: 2 }]);
-			await expect(
-				drizzle(pool, { binding }).transaction((tx) =>
-					tx.select({ id: t.id }).from(t).where(eq(t.id, 1)).for('update'),
-				),
-			).resolves.toEqual([{ id: 1 }]);
-		});
-	}
-
-	it('deletes with limit() and no orderBy()', async () => {
-		const db = drizzle(client);
-		const result = await db.delete(t).where(gte(t.id, 3)).limit(1);
-		expect(result.affectedRows).toBe(1);
-		expect((await ids(table)).length).toBe(3);
-	});
-});
-
-describe('MONETARY columns read back as the declared string (#217)', () => {
-	const table = name('money');
-	const t = cubridTable(table, { id: int('id').primaryKey(), price: monetary('price') });
-
-	beforeAll(() => createTable(table, 'id INT PRIMARY KEY, price MONETARY'), DDL_TIMEOUT);
-
-	for (const [id, binding] of [
-		[1, 'prepared'],
-		[2, 'literal'],
-	] as const) {
-		it(`writes '12.34' and reads '12.34' (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-			await db.insert(t).values({ id, price: '12.34' });
-			await expect(db.select({ price: t.price }).from(t).where(eq(t.id, id))).resolves.toEqual([{ price: '12.34' }]);
-			const [raw] = await client.query<{ price: number }>(`SELECT price FROM ${table} WHERE id = ${id}`);
-			expect(raw?.price).toBe(12.34);
-		});
-	}
-});
-
 describe('drizzle-cubrid/native column types round-trip through their codecs (#157, #162)', () => {
 	// No native query builder exists yet (#158), so the statements are written
 	// here: each value is encoded with its column's mapToDriverValue, bound with
@@ -3526,18 +2730,14 @@ describe('drizzle-cubrid/native relational queries (#158)', () => {
 describe('CHAR columns compared with several bound values (#237)', () => {
 	// CUBRID 11.4 types the host variables of `IN (?, ?)` as VARCHAR and then
 	// compares a CHAR column with them unpadded, so `IN` matched no row and
-	// `NOT IN` every row. Both dialects send `cast(? as CHAR(n))` for a CHAR
+	// `NOT IN` every row. The dialect sends `cast(? as CHAR(n))` for a CHAR
 	// column's values, widened to the value's length so nothing is truncated.
 	const table = name('char_in');
-	const legacy = cubridTable(table, {
-		id: int('id').primaryKey(),
-		code: char('code', { length: 10 }),
-	});
 	const nat = native.cubridTable(table, {
 		id: native.integer().primaryKey(),
 		code: native.char({ length: 10 }),
 	});
-	type Where = (c: typeof legacy.code | typeof nat.code) => ReturnType<typeof inArray>;
+	type Where = (c: typeof nat.code) => ReturnType<typeof inArray>;
 	const cases: [string, Where, number[]][] = [
 		['inArray', (c) => inArray(c, ['ab', 'cd']), [1, 2]],
 		['inArray, three values', (c) => inArray(c, ['ab', 'cd', 'zz']), [1, 2]],
@@ -3558,32 +2758,6 @@ describe('CHAR columns compared with several bound values (#237)', () => {
 	}, DDL_TIMEOUT);
 
 	for (const binding of ['prepared', 'literal'] as const) {
-		it(`0.x: inArray, notInArray and comparisons match padded CHAR values (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-			for (const [label, where, expected] of cases) {
-				const rows = await db
-					.select({ id: legacy.id })
-					.from(legacy)
-					.where(where(legacy.code) as never)
-					.orderBy(legacy.id);
-				expect([label, rows.map((r) => r.id)]).toEqual([label, expected]);
-			}
-			const nested = await db
-				.select({ id: legacy.id })
-				.from(legacy)
-				.where(
-					inArray(
-						legacy.id,
-						db
-							.select({ id: legacy.id })
-							.from(legacy)
-							.where(inArray(legacy.code, ['ab', 'cd'])),
-					),
-				)
-				.orderBy(legacy.id);
-			expect(nested.map((r) => r.id)).toEqual([1, 2]);
-		});
-
 		it(`native: inArray, notInArray and comparisons match padded CHAR values (${binding})`, async () => {
 			const db = native.drizzle(client, { binding });
 			for (const [label, where, expected] of cases) {
@@ -3611,20 +2785,18 @@ describe('CHAR columns compared with several bound values (#237)', () => {
 		});
 
 		it(`writes CHAR values as before: padded, trailing spaces trimmed, too long refused (${binding})`, async () => {
-			const legacyDb = drizzle(client, { binding });
 			const nativeDb = native.drizzle(client, { binding });
 			try {
-				await legacyDb.insert(legacy).values({ id: 10, code: 'xy' });
+				await nativeDb.insert(nat).values({ id: 10, code: 'xy' });
 				await nativeDb.insert(nat).values({ id: 11, code: 'abcdefghij  ' });
-				await legacyDb
-					.update(legacy)
+				await nativeDb
+					.update(nat)
 					.set({ code: 'zz' })
-					.where(inArray(legacy.id, [10, 12]));
+					.where(inArray(nat.id, [10, 12]));
 				await nativeDb
 					.update(nat)
 					.set({ code: 'zy' })
 					.where(and(gte(nat.id, 10), inArray(nat.code, ['abcdefghij', 'zz'])));
-				await expect(legacyDb.insert(legacy).values({ id: 12, code: 'abcdefghijk' })).rejects.toThrow();
 				await expect(nativeDb.insert(nat).values({ id: 12, code: 'abcdefghijk' })).rejects.toThrow();
 				expect(await client.query(`SELECT id, code FROM ${table} WHERE id >= 10 ORDER BY id`)).toEqual([
 					{ id: 10, code: 'zy        ' },
@@ -3645,17 +2817,13 @@ describe('CHAR columns compared with sql.placeholder() values (#239)', () => {
 	// padded. Literal binding never had the problem and is sent unchanged: with
 	// literals CUBRID takes `code = NULL` inside OR as false, not unknown.
 	const table = name('char_ph');
-	const legacy = cubridTable(table, {
-		id: int('id').primaryKey(),
-		code: char('code', { length: 10 }),
-	});
 	const nat = native.cubridTable(table, {
 		id: native.integer().primaryKey(),
 		code: native.char({ length: 10 }),
 	});
 	const a = sql.placeholder('a');
 	const b = sql.placeholder('b');
-	type Where = (c: typeof legacy.code | typeof nat.code) => ReturnType<typeof inArray>;
+	type Where = (c: typeof nat.code) => ReturnType<typeof inArray>;
 	const cases: [string, Where, Record<string, unknown>, number[]][] = [
 		['inArray', (c) => inArray(c, [a, b]), { a: 'ab', b: 'cd' }, [1, 2]],
 		['inArray, padded values', (c) => inArray(c, [a, b]), { a: 'ab        ', b: 'cd   ' }, [1, 2]],
@@ -3684,54 +2852,6 @@ describe('CHAR columns compared with sql.placeholder() values (#239)', () => {
 	}, DDL_TIMEOUT);
 
 	for (const binding of ['prepared', 'literal'] as const) {
-		it(`0.x: prepared inArray and notInArray of placeholders match padded CHAR values (${binding})`, async () => {
-			const db = drizzle(client, { binding });
-			for (const [label, where, values, expected] of cases) {
-				const prepared = db
-					.select({ id: legacy.id })
-					.from(legacy)
-					.where(where(legacy.code) as never)
-					.orderBy(legacy.id)
-					.prepare();
-				const rows = await prepared.execute(values);
-				expect([label, rows.map((r) => r.id)]).toEqual([label, expected]);
-			}
-			const nested = db
-				.select({ id: legacy.id })
-				.from(legacy)
-				.where(
-					inArray(
-						legacy.id,
-						db
-							.select({ id: legacy.id })
-							.from(legacy)
-							.where(inArray(legacy.code, [a, b])),
-					),
-				)
-				.orderBy(legacy.id)
-				.prepare();
-			expect((await nested.execute({ a: 'ab', b: 'cd' })).map((r) => r.id)).toEqual([1, 2]);
-			const relational = drizzle(client, { binding, schema: { legacy }, mode: 'default' })
-				.query.legacy.findMany({ columns: { id: true }, where: inArray(legacy.code, [a, b]), orderBy: legacy.id })
-				.prepare();
-			expect(await relational.execute({ a: 'ab', b: 'cd' })).toEqual([{ id: 1 }, { id: 2 }]);
-			const update = db
-				.update(legacy)
-				.set({ code: sql.placeholder('to') })
-				.where(inArray(legacy.code, [a, b]))
-				.prepare();
-			try {
-				await update.execute({ a: 'ab', b: 'cd', to: 'xy' });
-				expect(await ids(table)).toEqual([1, 2, 3, 4]);
-				expect(await client.query(`SELECT id FROM ${table} WHERE code = 'xy' ORDER BY id`)).toEqual([
-					{ id: 1 },
-					{ id: 2 },
-				]);
-			} finally {
-				await client.query(`UPDATE ${table} SET code = CASE id WHEN 1 THEN 'ab' ELSE 'cd' END WHERE id IN (1, 2)`);
-			}
-		});
-
 		it(`native: prepared inArray and notInArray of placeholders match padded CHAR values (${binding})`, async () => {
 			const db = native.drizzle(client, { binding });
 			for (const [label, where, values, expected] of cases) {
@@ -3776,7 +2896,6 @@ describe('CHAR columns compared with sql.placeholder() values (#239)', () => {
 		});
 
 		it(`a selected inArray() or notInArray() of placeholders is true, false or NULL as IN is (${binding})`, async () => {
-			const legacyDb = drizzle(client, { binding });
 			const nativeDb = native.drizzle(client, { binding });
 			for (const [values, list] of [
 				[{ a: 'ab', b: 'cd' }, "'ab', 'cd'"],
@@ -3786,19 +2905,12 @@ describe('CHAR columns compared with sql.placeholder() values (#239)', () => {
 				const truth = await client.query<{ m: number | null; n: number | null }>(
 					`SELECT (code IN (${list})) m, (code NOT IN (${list})) n FROM ${table} ORDER BY id`,
 				);
-				const legacyRows = await legacyDb
-					.select({ m: inArray(legacy.code, [a, b]), n: notInArray(legacy.code, [a, b]) })
-					.from(legacy)
-					.orderBy(legacy.id)
-					.prepare()
-					.execute(values);
 				const nativeRows = await nativeDb
 					.select({ m: inArray(nat.code, [a, b]), n: notInArray(nat.code, [a, b]) })
 					.from(nat)
 					.orderBy(nat.id)
 					.prepare()
 					.execute(values);
-				expect([list, legacyRows]).toEqual([list, truth]);
 				expect([list, nativeRows]).toEqual([list, truth]);
 			}
 		});

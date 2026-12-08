@@ -2,29 +2,23 @@
 
 Solutions for common issues when using `drizzle-cubrid`.
 
-> **0.3 moved the 0.x API.** Since 0.3 the root entry `drizzle-cubrid` is the
-> CUBRID-native dialect ([NATIVE_API.md](NATIVE_API.md)) and the MySQL-based
-> 0.x API is `drizzle-cubrid/legacy` (deprecated, removed in 1.0). Sections
-> below that use `int(...).autoincrement()`, `cubridSet()` or `mode` describe
-> the 0.x API and import from `drizzle-cubrid/legacy`. See
-> [MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md).
+All examples use the CUBRID-native API of the root entry, `drizzle-cubrid`
+([NATIVE_API.md](NATIVE_API.md)).
 
-## Since 0.3: the root entry changed
+## Since 1.0: the 0.x API is removed
 
-### `[DRIZZLE_CUBRID_LEGACY] DeprecationWarning: drizzle-cubrid/legacy is the 0.x API …`
+### `ERR_PACKAGE_PATH_NOT_EXPORTED` or `TS2307: Cannot find module 'drizzle-cubrid/legacy'`
 
-The process loaded `drizzle-cubrid/legacy`. It still works until 1.0; move the
-code to the native API ([MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md)). Until
-then `node --trace-deprecation` shows which import loads it, and
-`--no-deprecation` (or `--disable-warning=DRIZZLE_CUBRID_LEGACY` on Node
-20.11+/21.3+) silences it. It is printed once per process.
+The code imports `drizzle-cubrid/legacy`, the deprecated 0.x API of 0.3.x and
+0.4.x, which 1.0 removes. Move that code to the native API, or stay on 0.4.x
+until you have ([MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md)).
 
-### `drizzle-cubrid: cubridSet() is a 0.x export that moved to 'drizzle-cubrid/legacy' in 0.3`
+### `Module '"drizzle-cubrid"' has no exported member 'cubridSet'` (or `serial`, `text`, `CubridRemovedExportError`, …)
 
-Thrown as `CubridRemovedExportError` (or reported by TypeScript as
-`Type 'RemovedFromRoot<…>' has no call signatures`) when 0.x code imports a
-0.x-only name from the root entry. Use the native replacement the message
-names, or import the 0.x API from `drizzle-cubrid/legacy`.
+0.3.x and 0.4.x exported placeholders for 0.x names from the root, which threw
+`CubridRemovedExportError` with the native replacement. 1.0 removes the
+placeholders and the error class. The replacement of each name is listed in
+[MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md#imports).
 
 ## Installation Issues
 
@@ -90,9 +84,11 @@ const client = createClient({
 });
 ```
 
-### `drizzle()` throws "Invalid drizzle() call"
+### `drizzle()` does not take connection settings
 
-You must pass a `cubrid-client` instance, not a config object:
+Pass a `cubrid-client` client or pool. `drizzle({ connection })` is refused at
+once; an object of connection settings without `query()` is taken as the
+client and fails once a query runs:
 
 ```ts
 // ❌ Wrong — passing config directly
@@ -118,25 +114,22 @@ const db2 = drizzle({ client });
 
 ### `cubridTable is not a function`
 
-Make sure you import from `drizzle-cubrid` (native) or `drizzle-cubrid/legacy` (0.x), not from `drizzle-orm/mysql-core`:
+Import `cubridTable` and the column builders from `drizzle-cubrid`, not from
+`drizzle-orm/mysql-core` or another dialect; tables of another dialect are
+not native tables and are refused:
 
 ```ts
-// ✅ Correct
-import { cubridTable, int, varchar } from "drizzle-cubrid/legacy";
-
-// ⚠️ Also works (cubridTable is an alias for mysqlTable)
-import { mysqlTable } from "drizzle-orm/mysql-core";
+import { cubridTable, integer, varchar } from "drizzle-cubrid";
 ```
 
 ### CUBRID-specific types not available
 
-Import the 0.x collection types from `drizzle-cubrid/legacy` (the native ones are `set`, `multiset` and `sequence` from `drizzle-cubrid`):
+The CUBRID collection and money types come from `drizzle-cubrid`
+([Collections](NATIVE_API.md#collections)):
 
 ```ts
-import { set, multiset, sequence, monetary } from "drizzle-cubrid/legacy";
+import { monetary, multiset, sequence, set } from "drizzle-cubrid";
 ```
-
-These are custom types — they won't be available from `drizzle-orm`.
 
 ### Collection type format errors
 
@@ -145,42 +138,22 @@ collection literals with one parameter per element (such as `SET{?, ?}`); a
 string is refused:
 
 ```ts
-// ✅ Correct — pass array, drizzle handles serialization
+// ✅ Correct — pass an array; the column's element codec encodes each value
 await db.insert(table).values({ tags: ["a", "b", "c"] });
-
-// ❌ Wrong — don't pass raw string format
-await db.insert(table).values({ tags: "{a,b,c}" as any });
 ```
 
 ## Query Issues
 
-### INSERT/UPDATE/DELETE returns an empty array
+### What INSERT/UPDATE/DELETE return
 
-This is expected. `insert`, `update` and `delete` return an empty array that
-carries `affectedRows` and, for an INSERT that generated an AUTO_INCREMENT
-value, `lastInsertId`
-([details](QUERIES.md#affected-rows-and-generated-keys)):
+`insert`, `update` and `delete` resolve to `CubridDmlResult`,
+`{ affectedRows, lastInsertId? }`, where `lastInsertId` is set only for an
+INSERT that generated an AUTO_INCREMENT value
+([Results](NATIVE_API.md#results)):
 
 ```ts
 const result = await db.insert(users).values({ name: "Alice", email: "a@example.com" });
-result.length; // 0
 result.affectedRows; // 1
-```
-
-### `Streaming is not supported by the CUBRID driver`
-
-The 0.x API (`drizzle-cubrid/legacy`) does not implement streaming
-([#165](https://github.com/cubrid-lab/drizzle-cubrid/issues/165)); the native
-API streams selects ([Streaming](NATIVE_API.md#streaming)). With the 0.x API, use
-`LIMIT`/`OFFSET` for pagination:
-
-```ts
-// ❌ Won't work
-const iterator = await prepared.iterator();
-
-// ✅ Use pagination instead
-const page1 = await db.select().from(users).limit(10).offset(0);
-const page2 = await db.select().from(users).limit(10).offset(10);
 ```
 
 ### `drizzle-cubrid reads DATETIME, TIMESTAMP, DATE and TIME columns as a UTC wall clock, but this client decodes them in the process's local time zone`
@@ -195,7 +168,7 @@ const client = createClient({ host, port, database, user, timezone: "utc" });
 ```
 
 or run the process with `TZ=UTC`. See
-[Date and time columns](SCHEMA.md#date-and-time-columns).
+[Date and time](NATIVE_API.md#date-and-time).
 
 ### A `timestamp()` or `time()` value lost its milliseconds
 
@@ -213,7 +186,10 @@ const rows = await db.select({ Name: users.name }).from(users);
 
 ### `RETURNING` not supported
 
-CUBRID doesn't support `INSERT ... RETURNING`. If you need the inserted row, query it separately:
+CUBRID doesn't support `INSERT ... RETURNING`, so there is no `.returning()`.
+`$returningId()` reports the generated keys
+([`$returningId()`](NATIVE_API.md#returningid)); for the whole row, query it
+separately:
 
 ```ts
 await db.insert(users).values({ name: "Alice", email: "a@example.com" });
@@ -245,25 +221,33 @@ await db.transaction(async (tx) => {
 
 ### Savepoint names
 
-Nested transactions use savepoints named `sp1`, `sp2`, etc. These are managed automatically — you don't need to name them:
+Nested transactions use savepoints named `"spN"`, where N is the depth. They
+are managed automatically, and CUBRID has no `RELEASE SAVEPOINT`, so each
+stays until the transaction ends ([Transactions](NATIVE_API.md#transactions)):
 
 ```ts
 await db.transaction(async (tx) => {
   // Outer transaction
   await tx.transaction(async (tx2) => {
-    // Creates SAVEPOINT sp1
-    await tx2.transaction(async (tx3) => {
-      // Creates SAVEPOINT sp2
-    });
+    // savepoint "sp1"
   });
 });
 ```
+
+### `db.transaction() needs a client or pool with transaction()`
+
+`db.transaction()` runs on the client's own `transaction()`, so the callback
+gets a connection of its own. A wrapper that forwards only the statement
+methods, the `tx` of `client.transaction()`, a `beginTransactionScope()`
+handle and a `pool.connection()` connection have none and are refused. There
+is no `BEGIN`/`COMMIT` fallback; see
+[Transactions on a client without `transaction()`](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction).
 
 ## Relations Issues
 
 ### `Cannot read properties of undefined (reading 'findMany')`
 
-You must pass `schema` and `mode` to `drizzle()` to use relational queries:
+Pass `schema` to `drizzle()` to use relational queries:
 
 ```ts
 import * as schema from "./schema";
@@ -271,31 +255,23 @@ import * as schema from "./schema";
 // ❌ Wrong — no schema, relational queries won't work
 const db = drizzle(client);
 
-// ✅ Correct — pass schema and mode
-const db = drizzle(client, { schema, mode: "default" });
+// ✅ Correct — pass the schema
+const db = drizzle(client, { schema });
 
-// Now relational queries work
-const firstUsers = await db.query.users.findMany({ limit: 10 });
+const firstUsers = await db.query.users.findMany({ limit: 10, with: { posts: true } });
 ```
 
-### `Relational queries with 'with' (...) are not supported on CUBRID`
+Relational queries with `with` load each level with its own statement; see
+[Relational queries](NATIVE_API.md#relational-queries) for what they need from
+the client and what they refuse.
 
-Loading relations with `with` is not supported on CUBRID yet and throws:
-Drizzle's MySQL SQL for it uses `LEFT JOIN LATERAL` (`mode: "default"`), which
-CUBRID lacks, or JSON aggregation (`mode: "planetscale"`), which CUBRID rejects
-for DATE/DATETIME values and which garbles non-ASCII text in an ISO-8859-1
-database; Drizzle also reads that JSON with `JSON.parse`, which rounds BIGINT
-values beyond 2^53
-([#200](https://github.com/cubrid-lab/drizzle-cubrid/issues/200)). Query the
-related table separately or use a join; native support is tracked in
-[#158](https://github.com/cubrid-lab/drizzle-cubrid/issues/158).
+### A query is refused before it is sent
 
-### `... is not supported on CUBRID; ... See .../issues/189`
-
-The query used a builder feature whose SQL CUBRID always rejects, such as
-`ilike()`, `.offset()` without `.limit()`, a lateral join, `.for('share')`,
-`insert().ignore()` or `delete().orderBy()`. The error names what to use
-instead; [QUERIES.md](QUERIES.md#sql-that-cubrid-rejects) lists them all.
+Some builder features have SQL that CUBRID always rejects, such as
+`.offset()` without `.limit()` or `.for('share')`; FULL and lateral joins have
+no method at all. The native dialect refuses them before anything is sent; the
+error says why, and [Errors and refusals](NATIVE_API.md#errors-and-refusals)
+lists them all.
 
 ### Relations not showing up in `db.query`
 
@@ -313,7 +289,7 @@ export const usersRelations = relations(users, ({ many }) => ({
 
 export const postsRelations = relations(posts, ({ one }) => ({
   author: one(users, {
-    fields: [posts.author_id],
+    fields: [posts.authorId],
     references: [users.id],
   }),
 }));
@@ -326,23 +302,24 @@ export const postsRelations = relations(posts, ({ one }) => ({
 The `bigint` column requires a `mode` option:
 
 ```ts
-// Returns JavaScript number
-bigint("col", { mode: "number" })
+// JavaScript number; throws beyond ±(2^53 − 1) instead of rounding
+bigint({ mode: "number" })
 
-// Returns JavaScript bigint
-bigint("col", { mode: "bigint" })
+// JavaScript bigint, exact over the whole 64-bit range
+bigint({ mode: "bigint" })
 ```
 
-### Custom type inference
+### Collection and money types
 
-For CUBRID-specific types, the inferred TypeScript types are:
+The TypeScript element type of a collection comes from its element builder
+([Collections](NATIVE_API.md#collections)):
 
 | Column | TypeScript Type |
 |--------|----------------|
-| `set<T>(...)` | `(T \| null)[]`, `T` = `string` by default ([details](SCHEMA.md#collection-type-configuration)) |
-| `multiset<T>(...)` | `(T \| null)[]` |
-| `sequence<T>(...)` | `(T \| null)[]` |
-| `monetary(...)` | `string` |
+| `set({ element: integer() })` | `(number \| null)[]` |
+| `multiset({ element: varchar({ length: 10 }) })` | `(string \| null)[]` |
+| `sequence({ element: … })` | `(E \| null)[]` for the element's type `E` |
+| `monetary()` | `string` |
 
 ## Performance Tips
 
@@ -353,12 +330,13 @@ Create `drizzle()` once and reuse:
 ```ts
 // db.ts
 import { createClient } from "cubrid-client";
-import { drizzle } from "drizzle-cubrid/legacy";
+import { drizzle } from "drizzle-cubrid";
 
 const client = createClient({
   host: "localhost",
   database: "myapp",
   user: "dba",
+  timezone: "utc",
 });
 
 export const db = drizzle(client);
@@ -368,10 +346,11 @@ export const db = drizzle(client);
 
 `.prepare()` builds the SQL once on the Drizzle side. With the default typed
 binding, each `execute()` still prepares and releases its own statement on the
-server, so this saves the query building, not a server round trip.
+server, so this saves the query building, not a server round trip
+([Prepared queries](NATIVE_API.md#prepared-queries)).
 
 ```ts
-import { placeholder } from "drizzle-cubrid/legacy";
+import { eq, placeholder } from "drizzle-cubrid";
 
 const getUserById = db
   .select()
@@ -396,7 +375,6 @@ const names = await db.select({ name: users.name }).from(users);
 ## Getting Help
 
 - [GitHub Issues](https://github.com/cubrid-lab/drizzle-cubrid/issues) — Bug reports and feature requests
-- [Schema Guide](./SCHEMA.md) — Column types and table definitions
-- [Queries Guide](./QUERIES.md) — Full query examples
+- [Native API](./NATIVE_API.md) — Tables, column types, queries, transactions and relational queries
 - [Drizzle ORM Docs](https://orm.drizzle.team/) — General Drizzle ORM documentation
 - [CUBRID Manual](https://www.cubrid.org/manual/) — CUBRID SQL reference

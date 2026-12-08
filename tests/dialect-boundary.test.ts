@@ -342,9 +342,9 @@ describe('native-dynamic rule (native code only)', () => {
 				`baseline entry for native code is not allowed: ${file} import drizzle-orm/mysql-core`,
 			);
 		}
-		// The deprecated 0.x entry keeps its ratchet.
-		const legacy = scanText('dist/legacy.d.ts', "import { MySqlDialect } from 'drizzle-orm/mysql-core';", 'package');
-		expect(compare(legacy, summarize(legacy, 'package'), 'package')).toEqual([]);
+		// Only a non-native file could be baselined; the checked-in baseline is empty.
+		const other = scanText('dist/other.d.ts', "import { MySqlDialect } from 'drizzle-orm/mysql-core';", 'package');
+		expect(compare(other, summarize(other, 'package'), 'package')).toEqual([]);
 	});
 
 	it('fails the command and refuses --update-baseline for a packed native entry', () => {
@@ -418,9 +418,11 @@ describe('repository and command line', () => {
 		expect(compare(findings, baseline.entries, 'src')).toEqual([]);
 	});
 
-	it('pins packed 0.x findings only under the deprecated legacy entry (ADR 0010)', () => {
-		const files = new Set(baseline.entries.filter((e) => e.scope === 'package').map((e) => e.file));
-		expect([...files].sort()).toEqual(['dist/legacy.cjs', 'dist/legacy.d.cts', 'dist/legacy.d.ts', 'dist/legacy.js']);
+	// 1.0 removed the 0.x API (ADR 0010 decision 8, #192), so nothing in src or
+	// in the package may be pinned: every finding fails the check. A PR that
+	// regenerates a non-empty baseline fails here.
+	it('has an empty checked-in baseline for src and the package', () => {
+		expect(baseline.entries).toEqual([]);
 	});
 
 	it('exits 0 for a clean tree, 1 for a planted violation and 2 for bad arguments', () => {
@@ -474,7 +476,9 @@ describe('repository and command line', () => {
 		expect(run.status).toBe(1);
 		expect(run.stderr).toContain('::error::dist/legacy.js:1 new import "drizzle-orm/mysql-core" (x1)');
 		expect(run.stderr).toContain('::error::dist/legacy.js:1 new identifier "MySqlDialect" (x1)');
-		expect(readFileSync(summary, 'utf8')).toMatch(/Foreign-dialect boundary \(package\): 2 known 0\.x findings/);
+		expect(readFileSync(summary, 'utf8')).toMatch(
+			/Foreign-dialect boundary \(package\): 2 findings in 1 files, 2 problems/,
+		);
 		expect(spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' }).status).toBe(2);
 	});
 });

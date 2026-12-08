@@ -2,30 +2,66 @@
 
 Since **0.3** the root entry, `drizzle-cubrid`, is the CUBRID-native
 dialect. The first published 0.3 release is **0.3.1**: `v0.3.0` was tagged
-but never published to npm. The 0.x API, built on Drizzle's MySQL classes, moved to
-`drizzle-cubrid/legacy`. It is **deprecated** and will be **removed in 1.0**
-([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)).
+but never published to npm. The 0.x API, built on Drizzle's MySQL classes,
+moved to `drizzle-cubrid/legacy` in 0.3 and was deprecated there.
+**1.0 removes it** ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md),
+[#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
 
 | Release | `drizzle-cubrid` (root) | `drizzle-cubrid/native` | `drizzle-cubrid/legacy` |
 | --- | --- | --- | --- |
 | 0.2.x | 0.x API (MySQL-based) | — (not in any published 0.2.x) | — |
-| **0.3.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
-| **0.4.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
-| 1.x | Native API | Alias of the root, kept through 1.x | **Removed** |
+| **0.3.x** | **Native API**, with placeholders for 0.x names | Alias of the root (same module) | 0.x API, deprecated, warns once |
+| **0.4.x** | **Native API**, with placeholders for 0.x names | Alias of the root (same module) | 0.x API, deprecated, warns once |
+| **1.x** | **Native API** | Alias of the root, kept through 1.x | **Removed** |
 
-The first published 0.4 release is **0.4.0**.
+## What 1.0 removes
 
-There are two steps. Step 1 keeps your application running on 0.3 or 0.4 without
-touching your code beyond imports. Step 2 moves it to the native API before
-1.0.
+- **`drizzle-cubrid/legacy`.** The `./legacy` entry of `exports`, its
+  `typesVersions` mapping and the `dist/legacy.*` files are gone, with the
+  0.x source behind them. `require('drizzle-cubrid/legacy')` and
+  `import 'drizzle-cubrid/legacy'` fail with Node's
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`, and TypeScript reports `TS2307: Cannot
+  find module 'drizzle-cubrid/legacy'` (checked with `moduleResolution`
+  `nodenext` and `node10`). The
+  `DRIZZLE_CUBRID_LEGACY` deprecation warning no longer exists.
+- **The root's placeholders for 0.x names.** In 0.3 and 0.4 the root exported
+  `cubridSet`, `cubridMultiset`, `cubridSequence`, `customType`, `tinyint`,
+  `mediumint`, `serial`, `year`, `real`, `text`, `tinytext`, `mediumtext`,
+  `longtext` and `CubridPreparedQuery` as placeholders that TypeScript refused
+  to call and that threw `CubridRemovedExportError` at run time. In 1.0 these
+  names are not exported at all, like `mysqlEnum` before: TypeScript reports
+  `has no exported member`, ESM fails to link, and CommonJS reads `undefined`.
+  [Step 2](#step-2-move-to-the-native-api) lists the replacement of each.
+- **`CubridRemovedExportError` and the `RemovedFromRoot` type**, which existed
+  only for those placeholders. Code that names either one, for example
+  `error instanceof CubridRemovedExportError`, no longer compiles; delete it.
 
-No published release has both the 0.x root and `drizzle-cubrid/native`, so
-from 0.2.x either upgrade to 0.3.x (0.3.1 or later) or 0.4.x and do step 1 then step 2,
-or do step 2 directly. 1.x has no 0.x API: an upgrade from 0.2.x to 1.x needs
-step 2 first.
+Unchanged in 1.0: the root entry and its alias `drizzle-cubrid/native`, the
+migrator at `drizzle-cubrid/migrator` and its alias
+`drizzle-cubrid/native/migrator` (both aliases stay through 1.x), Drizzle's
+operators re-exported from the root (`and`, `asc`, `avg`, `count`, `desc`,
+`eq`, `gt`, `gte`, `lt`, `lte`, `max`, `min`, `ne`, `not`, `or`,
+`placeholder`, `sql`, `sum`), and Node.js 18 support
+([ADR 0006](adr/0006-node-18-support-through-1x.md)).
+
+## Choose a path
+
+- **Your code uses only the native API** (it imports nothing from
+  `drizzle-cubrid/legacy` and names no placeholder or
+  `CubridRemovedExportError`): upgrade to 1.x.
+- **Your code still uses the 0.x API**: stay on **0.4.x** (or 0.3.x), where
+  [step 1](#step-1-keep-the-0x-api-on-03-or-04-one-import-change) keeps it
+  working at `drizzle-cubrid/legacy`, and pin the dependency below 1.0
+  (`"drizzle-cubrid": "~0.4.0"` or `">=0.4.0 <1.0.0"`; a caret range `^0.4.0`
+  already excludes 1.0). Move to the native API
+  ([step 2](#step-2-move-to-the-native-api)) before you upgrade to 1.x.
+- **From 0.2.x:** no published release has both the 0.x root and
+  `drizzle-cubrid/native`. Either upgrade to 0.4.x and do step 1 then step 2,
+  or do step 2 directly and upgrade to 1.x. 1.x has no 0.x API.
 
 ## Step 1: keep the 0.x API on 0.3 or 0.4 (one import change)
 
+This step applies to 0.3.x and 0.4.x only; 1.x has no `drizzle-cubrid/legacy`.
 Replace every `'drizzle-cubrid'` import of the 0.x API with
 `'drizzle-cubrid/legacy'`. Names, objects and behaviour are unchanged.
 
@@ -34,7 +70,8 @@ Replace every `'drizzle-cubrid'` import of the 0.x API with
 +import { cubridTable, drizzle, eq, int, varchar, cubridSet } from 'drizzle-cubrid/legacy';
 ```
 
-Loading `drizzle-cubrid/legacy` prints one warning per process:
+On 0.3.x and 0.4.x, loading `drizzle-cubrid/legacy` prints one warning per
+process:
 
 ```text
 (node:1234) [DRIZZLE_CUBRID_LEGACY] DeprecationWarning: drizzle-cubrid/legacy is the 0.x API built on Drizzle's MySQL classes. It is deprecated and will be removed in drizzle-cubrid 1.0. …
@@ -55,21 +92,22 @@ The root entry and `drizzle-cubrid/native` never print it. Editors show every
 replacement in the hover text. (`mysqlEnum` is the one export whose note is not
 in the published types; see ADR 0010.)
 
-If you skip step 1, 0.x code that imports from the root fails loudly instead
-of misbehaving:
+On 0.3.x and 0.4.x, 0.x code that imports from the root without step 1 fails
+loudly instead of misbehaving:
 
 - A name that the native API has too (`drizzle`, `cubridTable`, `int`,
   `varchar`, `timestamp`, `set`, …) now means the native one. Some 0.x usages
   fail to compile (`Property 'defaultNow' does not exist`), but **some
   compile unchanged and run with native semantics**; see
   [Behaviour differences](#behaviour-differences). Do step 1 rather than rely
-  on the compiler to find them.
+  on the compiler to find them. This holds in 1.x too.
 - A 0.x name the native API does not have (`cubridSet`, `cubridMultiset`,
   `cubridSequence`, `customType`, `tinyint`, `mediumint`, `serial`, `year`,
   `real`, `text`, `tinytext`, `mediumtext`, `longtext`,
-  `CubridPreparedQuery`) is a placeholder: TypeScript refuses to call it and
-  prints what to use (`Type 'RemovedFromRoot<"drizzle-cubrid: cubridSet() is a 0.x export that moved to 'drizzle-cubrid/legacy' in 0.3 (removed in 1.0). Use set({ element }) from 'drizzle-cubrid'.">' has no call signatures`);
-  at run time it throws `CubridRemovedExportError` with the same message.
+  `CubridPreparedQuery`) is a placeholder on 0.3.x and 0.4.x: TypeScript
+  refuses to call it and prints what to use (`Type 'RemovedFromRoot<"drizzle-cubrid: cubridSet() is a 0.x export that moved to 'drizzle-cubrid/legacy' in 0.3 (removed in 1.0). Use set({ element }) from 'drizzle-cubrid'.">' has no call signatures`);
+  at run time it throws `CubridRemovedExportError` with the same message. In
+  1.x these names are not exported ([What 1.0 removes](#what-10-removes)).
 - `mysqlEnum` and the 0.x types `CubridQueryable`, `CubridExecuteResult`,
   `CubridRawQueryResult`, `CubridCollectionElement` and
   `Cubrid{Set,Multiset,Sequence}ColumnBuilder` are not exported by the root:
@@ -86,7 +124,7 @@ one.
 
 ### Imports
 
-| 0.x (`drizzle-cubrid` ≤ 0.2, `drizzle-cubrid/legacy` in 0.3 and 0.4) | Native (`drizzle-cubrid` ≥ 0.3) |
+| 0.x (`drizzle-cubrid` ≤ 0.2, `drizzle-cubrid/legacy` in 0.3 and 0.4) | Native (`drizzle-cubrid` ≥ 0.3, and 1.x) |
 | --- | --- |
 | `drizzle(client, { schema, mode, binding, logger })` | `drizzle(client, { schema, binding, logger, relationalReads })` or, from 0.4.0, `drizzle({ client, schema, … })`; there is no `mode`, and no `connection` |
 | `CubridDatabase`, `CubridSession`, `CubridTransaction` | Same names, native classes |
@@ -183,11 +221,16 @@ one.
 
 ### Transactions on a client without `transaction()`
 
-`drizzle-cubrid/legacy` runs `db.transaction(callback)` on the client's
-`transaction()` when it has one. Otherwise it falls back to the client's own
-`beginTransaction()`, `commit()` and `rollback()`, or, when the client has no
-`beginTransaction()`, to SQL `BEGIN` and `COMMIT`. The native entry has no
-such fallback and none is planned (#185).
+The 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4) runs
+`db.transaction(callback)` on the client's `transaction()` when it has one.
+Otherwise it falls back to the client's own `beginTransaction()`, `commit()`
+and `rollback()`, or, when the client has no `beginTransaction()`, to SQL
+`BEGIN` and `COMMIT`. The native entry has no such fallback and none is
+planned (#185), so 1.0, which removes the 0.x API, removes the fallback
+with it. Code that relies on it must move to one of the native replacements
+below before upgrading to 1.x; there is no 1.x setting that restores it
+([cubrid-client#304](https://github.com/cubrid-lab/cubrid-client/issues/304)
+tracked this consumer of the driver's manual transaction methods).
 
 Every cubrid-client `CubridClient` and `CubridPool` in the supported peer
 range (1.4.0 or later) has `transaction()`, so only these clients reach the
@@ -200,13 +243,15 @@ fallback:
   `beginTransactionScope()` handle, or the connection of `pool.connection()`.
 
 Checked on CUBRID 11.4.7.1995 with cubrid-client 1.4.0 and 1.6.0 and
-drizzle-orm 0.45.4 (the live tests `a client without transaction() under the
-legacy and native entries` in `tests/integration.test.ts`):
+drizzle-orm 0.45.4, with drizzle-cubrid 0.4.0 for the `drizzle-cubrid/legacy`
+column. Since 1.0 the live tests `a client without transaction() under the
+native entry` in `tests/integration.test.ts` keep checking the native column
+on CUBRID 11.4 and 11.2; the 0.x tests were removed with the 0.x API:
 
 | Client passed to `drizzle()` | `drizzle-cubrid/legacy` `db.transaction()` | Native `db.transaction()` |
 | --- | --- | --- |
 | Wrapper with `beginTransaction()`, `commit()` and `rollback()` of a `CubridClient` | Commits and rolls back, on the client's shared connection: a statement sent through the same client while the callback runs joins the transaction and is committed or rolled back with it | Throws `db.transaction() needs a client or pool with transaction() …` before calling the client |
-| Wrapper or cubrid-client object without `beginTransaction()` | Sends `begin`, which CUBRID rejects as a syntax error: `SqlSyntaxError` from a wrapper of a `CubridClient` and from a `pool.connection()` connection, `TransactionError` from the `tx` of `client.transaction()` and from a `beginTransactionScope()` handle. The callback never runs and nothing is written | The same refusal |
+| Wrapper or cubrid-client object without `beginTransaction()` | Sends `begin`, which CUBRID rejects as a syntax error: `SqlSyntaxError` from a wrapper of a `CubridClient` and from a `pool.connection()` connection, `TransactionError` from the `tx` of `client.transaction()` and from a `beginTransactionScope()` handle. The callback never runs and nothing is written | The same refusal as above, before the callback runs; nothing is written |
 
 With an `isolationLevel`, the legacy fallback first sends
 `set transaction isolation level …` on that connection, in both rows. Without
@@ -240,8 +285,9 @@ the native entry does not use them.
 
 ### Checklist
 
-1. Install 0.3.x (0.3.1 or later) or 0.4.x and change `'drizzle-cubrid'` imports to
-   `'drizzle-cubrid/legacy'` (step 1). Run your tests.
+1. On 0.2.x or with 0.x code: install 0.4.x (or 0.3.1 or later), keep the
+   dependency below 1.0, and change `'drizzle-cubrid'` imports of the 0.x API
+   to `'drizzle-cubrid/legacy'` (step 1). Run your tests.
 2. Rewrite one schema module at a time with the native builders and import
    them from `'drizzle-cubrid'`. Queries over those tables must use the native
    `drizzle()`.
@@ -250,8 +296,11 @@ the native entry does not use them.
 4. When nothing imports `drizzle-cubrid/legacy` any more, run with
    `--throw-deprecation` in CI (the run then fails with an uncaught
    `DeprecationWarning` if anything loads it), or fail a test from a
-   `process.on('warning')` listener, to keep it that way.
-5. Upgrade to 1.0 when it is released; `drizzle-cubrid/legacy` is gone there.
+   `process.on('warning')` listener, to keep it that way. Remove any use of
+   `CubridRemovedExportError` or `RemovedFromRoot`.
+5. Upgrade to 1.x. `drizzle-cubrid/legacy`, the root's placeholders and
+   `CubridRemovedExportError` are gone there, so anything you missed fails to
+   compile or to load instead of running.
 
 See [NATIVE_API.md](NATIVE_API.md) for the full native reference and
 [COMPATIBILITY.md](COMPATIBILITY.md) for what is verified.

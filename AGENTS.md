@@ -28,8 +28,8 @@ MySQL or other foreign-database implementation
 ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). The
 `cubrid-client` TypeScript package is the standard driver; `drizzle()` accepts
 any client that structurally satisfies `CubridNativeClient`. The earlier API built
-on Drizzle's `mysql-core` classes is deprecated and kept only at
-`drizzle-cubrid/legacy` until 1.0
+on Drizzle's `mysql-core` classes was kept, deprecated, at
+`drizzle-cubrid/legacy` in 0.3.x and 0.4.x and is removed for 1.0
 ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
 
 - **Language**: TypeScript (ES2022+, strict mode)
@@ -69,19 +69,15 @@ flowchart TD
     N --> N4[select.ts, dml.ts, relational.ts, dialect.ts - query building and SQL]
     N --> N5[table.ts, columns/, foreign-keys.ts, ddl.ts - schema and codecs]
     N --> N6[internal.ts - the only access to Drizzle internals, ADR 0007]
-    N --> N7[removed.ts - root placeholders for 0.x names]
-    B --> L[legacy.ts - deprecated 0.x entry drizzle-cubrid/legacy]
-    L --> L1[driver.ts, session.ts, dialect.ts, table.ts, columns.ts, columns/, types.ts, timezone.ts - 0.x modules on mysql-core]
     A --> C[tests/ - unit tests; tests/native/ for the native API]
     A --> S[scripts/ - boundary, provenance, live-result and packed-package checks]
     A --> D[docs/ - API guides, ADRs, compatibility, release policy]
 ```
 
-`tsup.config.ts` builds three entries: `index` from `src/native/index.ts`,
-`legacy` from `src/legacy.ts` and `native-migrator` from
-`src/native/migrator.ts`. `package.json` `exports` maps `.` and `./native` to
-`dist/index.*`, `./migrator` and `./native/migrator` to `dist/native-migrator.*`,
-and `./legacy` to `dist/legacy.*`.
+`tsup.config.ts` builds two entries: `index` from `src/native/index.ts` and
+`native-migrator` from `src/native/migrator.ts`. `package.json` `exports` maps
+`.` and `./native` to `dist/index.*`, and `./migrator` and `./native/migrator`
+to `dist/native-migrator.*`.
 
 ### Native modules (current implementation)
 
@@ -95,24 +91,14 @@ and `./legacy` to `dist/legacy.*`.
 | `native/table.ts`, `native/columns/`, `native/foreign-keys.ts` | `cubridTable()`, column builders and codecs, constraints and indexes |
 | `native/ddl.ts`, `native/migrator.ts`, `native/migration-sql.ts` | `generateInitialMigration()` and the SQL-file migrator ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) |
 | `native/internal.ts` | Typed accessors for the Drizzle internals ADR 0007 allows; no other native file touches them |
-| `native/removed.ts` | Placeholders that throw `CubridRemovedExportError` for 0.x names at the root |
 
-### Legacy 0.x modules (maintenance only)
+### Removed 0.x modules
 
-These modules back the deprecated `drizzle-cubrid/legacy` entry. They extend
-Drizzle's `mysql-core` classes, which the native dialect must never do; change
-them only to fix a defect in the deprecated API, and do not copy their pattern
-into `src/native`. Their findings are pinned in
-`scripts/dialect-boundary-baseline.json` until #192 removes them for 1.0.
-
-| Module | Role |
-|---|---|
-| `legacy.ts` | Re-exports the modules below and emits the `DRIZZLE_CUBRID_LEGACY` warning once (`deprecation.ts`) |
-| `driver.ts` | `drizzle()` for the 0.x API; `CubridDatabase` extends `MySqlDatabase` |
-| `session.ts` | `CubridSession`, `CubridPreparedQuery` and `CubridTransaction` extend the MySQL session, prepared-query and transaction classes |
-| `columns.ts`, `columns/` | Re-exports of `mysql-core` column builders plus CUBRID collection and temporal columns |
-| `table.ts` | `cubridTable()` wrapping `mysqlTable` |
-| `types.ts` | `CubridSet`, `CubridMultiset`, `CubridSequence`, `CubridMonetary` custom types |
+The deprecated 0.x API of 0.3.x and 0.4.x (`drizzle-cubrid/legacy`, built on
+Drizzle's `mysql-core` classes) and the root's placeholders for its names are
+removed for 1.0 (#192). Do not reintroduce `mysql-core` subclasses or a
+compatibility entry; `scripts/dialect-boundary-baseline.json` is empty and
+must stay empty.
 
 ### Native Drizzle extension pattern
 
@@ -217,8 +203,7 @@ server other tests are using.
 
 - Drizzle entity classes have `static readonly [entityKind]: string = 'ClassName'` (native classes use names such as `'CubridNativeDatabase'`)
 - **Native code (`src/native/**`):** follow [docs/NATIVE_API.md](docs/NATIVE_API.md) and the accepted ADRs (0003, 0007, 0008, 0009, 0010). Use Drizzle internals only through `src/native/internal.ts`; do the row mapping in drizzle-cubrid's own code. Refuse unsupported behavior with an explicit error rather than falling back to another database's SQL.
-- **Legacy code only (`drizzle-cubrid/legacy`):** `src/session.ts` and `src/driver.ts` subclass Drizzle's MySQL session, prepared-query, transaction and database classes, with the `CubridQueryResultHKT` / `CubridPreparedQueryHKT` types and `mapResultRow()`. This is deprecated history kept for 0.x users until #192, not a pattern for new code.
-- `fillPlaceholders()` from `drizzle-orm/sql/sql` fills `sql.placeholder()` values in both implementations.
+- `fillPlaceholders()` from `drizzle-orm/sql/sql` fills `sql.placeholder()` values.
 
 ### Anti-Patterns (Never Do)
 
@@ -267,8 +252,7 @@ There are no mandatory AI-specific pre/post review calls. Trivial docs edits do 
 ```mermaid
 flowchart TD
     A[tests/] --> N[native/ - native API unit tests, *.test.ts, and type-level tests, *.test-d.ts]
-    A --> L[session, driver, columns, types, query, table, ... .test.ts - legacy 0.x unit tests]
-    A --> M[migrator.test.ts, dialect-boundary.test.ts, package-exports.test.ts, legacy-entry.test.ts - entries and guards]
+    A --> M[migrator.test.ts, dialect-boundary.test.ts, package-exports.test.ts - entries and guards]
     A --> I[integration.test.ts - live CUBRID tests, npm run integration]
     A --> F[faults.test.ts - fault injection, npm run integration:faults]
 ```
@@ -276,7 +260,7 @@ flowchart TD
 ### Testing Approach
 
 - **Unit tests** (`npm test`) use fake clients in place of `cubrid-client` and check the generated SQL (`toSQL()`), bound values and row decoding. `tests/native/*.test-d.ts` are type-level tests that Vitest checks with `tests/native/tsconfig.json`. Unit tests are not database evidence.
-- **Integration tests** — `tests/integration.test.ts`, run by `npm run integration` against a real CUBRID server and in the **Live CUBRID 11.4** CI job; it fails rather than skips without a database. It covers both the native API and, until #192, the legacy entry.
+- **Integration tests** — `tests/integration.test.ts`, run by `npm run integration` against a real CUBRID server and in the **Live CUBRID 11.4** CI job; it fails rather than skips without a database. It covers the native API.
 - **Fault-injection tests** — `tests/faults.test.ts`, see [Real CUBRID integration tests](#real-cubrid-integration-tests).
 
 ### Coverage

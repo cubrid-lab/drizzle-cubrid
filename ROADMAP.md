@@ -60,10 +60,14 @@ The native API is released but not frozen. These remain open:
   [cubrid-cookbook-typescript#1](https://github.com/cubrid-lab/cubrid-cookbook-typescript/issues/1)
   provides one.
 - **Legacy removal ([#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)):**
-  remove `drizzle-cubrid/legacy` and every MySQL-derived module, so the
-  foreign-dialect baseline is empty, on the reviewed 1.0 candidate, as
-  [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides. Not
-  done in a 0.3 patch.
+  done on `main` for the 1.0 candidate, as
+  [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides:
+  `drizzle-cubrid/legacy`, every MySQL-derived module, the root's
+  placeholders for 0.x names, `CubridRemovedExportError` and `RemovedFromRoot`
+  are removed, and the foreign-dialect baseline is empty. `drizzle-cubrid/native`
+  and `drizzle-cubrid/native/migrator` stay. Users of the 0.x API stay on
+  0.4.x or migrate ([migration guide](docs/MIGRATING_FROM_0X.md)). Not
+  released: the 1.0.0 version and its release notes come with the release.
 - **Release checks:** the existing source, packed-package, Node 18,
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
@@ -81,10 +85,10 @@ Maintainer decisions; each item says when it is made.
   1.x; and the `drizzle({ client, ...config })` form. No connection or URL
   forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), released in 0.4.0.
 - **In 1.0:** remove `CubridRemovedExportError` and the `RemovedFromRoot`
-  type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)),
-  and raise the `cubrid-client` peer floor to `>=1.5.0`
-  ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)). Neither is
-  done before 1.0. The floor raise unblocks typed-bind streaming
+  type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes);
+  done on `main` with the legacy removal, #192), and raise the `cubrid-client`
+  peer floor to `>=1.5.0`
+  ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md); not done). The floor raise unblocks typed-bind streaming
   ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)); this
   decision does not schedule it.
 - **Design sign-off:** the design-first, setup, Node 18 and TDD-contract items

@@ -27,7 +27,7 @@ remaining MySQL dependency is [#192](https://github.com/cubrid-lab/drizzle-cubri
     export list in `index.ts` (59 same-shape tokens) and common loops.
 
   No method body or algorithm follows drizzle-orm; no notice is needed.
-- **0.x API** (`drizzle-cubrid/legacy`): subclasses of drizzle-orm's MySQL classes. Parts of two files follow
+- **0.x API** (`drizzle-cubrid/legacy` up to 0.4.x, removed for 1.0 by #192): subclasses of drizzle-orm's MySQL classes. Parts of two files followed
   drizzle-orm's MySQL drivers (0.38.x to 0.45.x) closely: in `src/session.ts` the `CubridPreparedQuery` constructor
   and the start of `execute()`, the `CubridSession` constructor and `prepareQuery()` (73 identical tokens with
   mysql-proxy's `MySqlRemoteSession.prepareQuery()` in 0.44.1), `all()`, the BEGIN/COMMIT fallback of
@@ -116,7 +116,9 @@ Categories: *original*, *imports* (uses drizzle-orm's exports), *subclass* (exte
 | `columns/common.ts` | 158 | original, subclass | 40 | 50 | `unique()` and `autoincrement()` (with its deprecated alias `autoIncrement()`) are the same assignments as mysql-core's (`config.isUnique`, `config.uniqueName`, `config.autoIncrement`, `config.hasDefault`), dictated by `ColumnBuilder`'s config and types |
 | `columns/*.ts` (others) | 1625 | original, subclass | ≤ 25 | ≤ 50 | Builders with CUBRID types and codecs; shared runs are builder declarations (`constructor(name) { super(name, …) }`, `static [entityKind]`), `getSQLType()` and `mapFromDriverValue()` openings |
 
-### 0.x API (`src/*.ts`, `src/columns/*.ts`, in `dist/legacy.*`)
+### 0.x API (`src/*.ts`, `src/columns/*.ts`, in `dist/legacy.*` up to 0.4.x; removed for 1.0)
+
+Kept as the record of what 0.3.x and 0.4.x shipped; none of these files exists on `main` since #192.
 
 | File | Lines | Category | Identical | Shape | Notes |
 | --- | ---: | --- | ---: | ---: | --- |
@@ -136,7 +138,7 @@ file and its source files carry no copyright headers.
 | Section 4 condition | How it is met |
 | --- | --- |
 | (a) give recipients a copy of the License | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), shipped in the package, contains the full text |
-| (b) modified files carry prominent notices of the change | `/*! … */` header in `src/session.ts` and `src/driver.ts`; esbuild keeps such comments, so they are in `dist/legacy.{js,cjs}` and `dist/legacy.d.{ts,cts}` (checked by `check-provenance.mjs pack`) |
+| (b) modified files carry prominent notices of the change | Up to 0.4.x: `/*! … */` header in `src/session.ts` and `src/driver.ts`; esbuild kept such comments in `dist/legacy.{js,cjs}` and `dist/legacy.d.{ts,cts}`, and `check-provenance.mjs pack` checked them. 1.0 ships neither file, so the pack check no longer looks for them |
 | (c) retain copyright, patent, trademark and attribution notices | none in the upstream source; the headers and THIRD_PARTY_NOTICES.md name the Drizzle Team and the repository |
 | (d) reproduce the NOTICE file | upstream has none |
 
@@ -182,8 +184,8 @@ invalidate an entry; editing the matched code does, and the hit is reviewed agai
 gone. `--upstream=<dir>` compares with a local checkout, `--min-raw`/`--min-normalized` change the thresholds and
 `--reviewed=none` shows every hit.
 
-The pack check fails when a file is missing or unexpected, LICENSE is not MIT, THIRD_PARTY_NOTICES.md or the
-`dist/legacy.*` attribution is missing, a peer is a dependency, drizzle-orm classes appear in `dist`, or a source
+The pack check fails when a file is missing or unexpected, LICENSE is not MIT, THIRD_PARTY_NOTICES.md is missing
+(up to 0.4.x, also when the `dist/legacy.*` attribution was missing), a peer is a dependency, drizzle-orm classes appear in `dist`, or a source
 map lists anything outside `src/`. CI runs it in the packed-package job, including for a change to
 THIRD_PARTY_NOTICES.md alone.
 
@@ -194,8 +196,10 @@ THIRD_PARTY_NOTICES.md alone.
   `package.json` still names an individual author. CONTRIBUTING.md states no inbound license terms, CLA or
   copyright assignment, so contributors keep the copyright in their contributions, presumably licensed under the
   project's MIT license.
-- **Precautionary attribution.** The notices on `src/session.ts` and `src/driver.ts` can be kept until the 0.x API
-  is removed in 1.0 (ADR 0010), when both files and the drizzle-orm part of THIRD_PARTY_NOTICES.md go away.
+- **Precautionary attribution.** The notices on `src/session.ts` and `src/driver.ts` were kept until the 0.x API
+  was removed for 1.0 (ADR 0010, #192), which deletes both files. THIRD_PARTY_NOTICES.md and its Apache-2.0 text are
+  still shipped, and `check-provenance.mjs pack` still requires them; whether 1.0 drops the drizzle-orm part is left
+  to the maintainer. The similarity scan's reviewed entries for the two files were removed with them.
 - **npm provenance.** From 0.3.1 on, `publish.yml` publishes with npm trusted publishing (OIDC), with no stored npm
   token, and npm attaches a provenance attestation to each version it publishes this way. 0.3.1 was published from
   the `npm-publish` environment; from 0.3.2 on, the job runs in the `production` environment

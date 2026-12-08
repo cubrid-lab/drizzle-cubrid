@@ -46,23 +46,10 @@
         "types": "./dist/native-migrator.d.cts",
         "default": "./dist/native-migrator.cjs"
       }
-    },
-    "./legacy": {
-      "import": {
-        "types": "./dist/legacy.d.ts",
-        "default": "./dist/legacy.js"
-      },
-      "require": {
-        "types": "./dist/legacy.d.cts",
-        "default": "./dist/legacy.cjs"
-      }
     }
   },
   "typesVersions": {
     "*": {
-      "legacy": [
-        "./dist/legacy.d.ts"
-      ],
       "migrator": [
         "./dist/native-migrator.d.ts"
       ],

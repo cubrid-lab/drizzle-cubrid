@@ -30,7 +30,7 @@ rewrite SQL written for another database either; it refuses it.
 | Down migrations / undoing an applied migration | ❌ Not supported: add a new migration that reverses it |
 | drizzle-kit `generate`, `migrate`, `push`, `pull`, `studio` | ❌ Unsupported in every dialect |
 | Stored procedures and functions in migration files | ❌ Refused: create them outside `migrate()` |
-| Migrations for the deprecated 0.x API (`drizzle-cubrid/legacy`) | ❌ Not provided |
+| Migrations for the 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0) | ❌ Not provided |
 | CUBRID versions other than 11.4 and 11.2 (11.2 is tested on the packed tarball) | ❌ Not tested |
 
 ## Quick start
@@ -72,7 +72,7 @@ constraints and foreign keys (as table constraints, with their `ON DELETE` /
 given, except that a referenced table is moved before the first table that
 references it (recursively; a self-reference stays in its own `CREATE TABLE`),
 so the output depends only on the schema. It throws for a table that is not a native `drizzle-cubrid`
-table (a 0.x `drizzle-cubrid/legacy` table, for example), for `.default(sql\`…\`)`, for two primary keys on one table, for a
+table (another Drizzle dialect's table, for example), for `.default(sql\`…\`)`, for two primary keys on one table, for a
 foreign key to a table that is not in the schema, and for a cycle of foreign
 keys between tables (`a -> b -> a`), with the cycle in the message. A cycle
 is refused rather than split into `ALTER TABLE … ADD CONSTRAINT`: declare one

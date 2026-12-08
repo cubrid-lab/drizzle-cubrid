@@ -151,11 +151,10 @@ npm run lint
 Since 0.3 the root entry `drizzle-cubrid` is the CUBRID-native dialect in
 `src/native/` ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md),
 [ADR 0007](docs/adr/0007-drizzle-extension-boundary.md),
-[ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md)). Code built on
-Drizzle's MySQL classes remains only behind the deprecated
-`drizzle-cubrid/legacy` entry, which [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)
-removes for 1.0. New work goes into the native dialect; change the 0.x modules
-only to fix the deprecated API. CI runs
+[ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md)). The 0.x API
+built on Drizzle's MySQL classes, kept at `drizzle-cubrid/legacy` in 0.3.x and
+0.4.x, was removed for 1.0 ([#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)),
+so `src/` holds only the native dialect. CI runs
 `scripts/check-dialect-boundary.mjs` on `src` and on the packed npm tarball. It
 parses each file with the TypeScript compiler, so comments never count, and
 reports:
@@ -174,8 +173,8 @@ reports:
   `cubrid-client` and `node:` built-ins other than `node:module`. `require`
   used other than as a direct call (`const r = require`) and any
   `createRequire` are flagged too, since the allowlist cannot follow them. Every other path (`../session.js`,
-  `~/session.js`, `src/session.js`, `drizzle-cubrid`) can reach the 0.x modules
-  built on Drizzle's MySQL classes. Adding a dependency to native code means
+  `~/session.js`, `src/session.js`, `drizzle-cubrid`) can reach code outside
+  the native boundary. Adding a dependency to native code means
   adding it to the allowlist in the script, in a reviewed PR
 - in native code (`src/native/**`) and the packed native entries
   (`dist/index.*`, the root entry since 0.3, and `dist/native*.*`, as
@@ -192,24 +191,19 @@ reports:
   (`process.getBuiltinModule('node:vm')` loads a built-in without an import).
   Dynamic `import('…')` and `require('…')` with a literal argument go through
   the `import` and `native-import` rules like static imports. Strings, comments,
-  types and properties such as `.function` do not match. The 0.x code
-  (`dist/legacy.*`, `drizzle-cubrid/legacy`) is not scanned for it
+  types and properties such as `.function` do not match
 
 Native code may have no findings at all: neither `src/native/**` nor a packed
 native entry (`dist/index.*`, `dist/native*.*`, declarations included) can be
-baselined ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md)). The
-0.x code's existing findings (`src/` 0.x modules and `dist/legacy.*`) are
-pinned by file, rule and count in `scripts/dialect-boundary-baseline.json`: a
-new or increased finding fails, and so does an entry that no longer occurs, so
-the baseline only shrinks as the native replacements land. Run
-`npm run check:boundary` locally. When a change removes 0.x findings, refresh
-the baseline with
-`node scripts/check-dialect-boundary.mjs src --update-baseline` and
-`node scripts/check-dialect-boundary.mjs package --pack --update-baseline`
-(after `npm run build`), and explain any entry that grows in the PR.
+baselined ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md)).
+Until 1.0 the findings of the 0.x code were pinned by file, rule and count in
+`scripts/dialect-boundary-baseline.json`. With the 0.x API removed, that
+baseline is empty, and `tests/dialect-boundary.test.ts` keeps it empty, so any
+finding in `src` or in the packed ESM, CommonJS and declaration files fails
+the check. Run `npm run check:boundary` locally; do not regenerate the
+baseline with `--update-baseline` to make a finding pass.
 
-Two limits are deliberate:
-- **Counts are per file.** The baseline counts findings per file, not per line, so replacing one 0.x use with another in the same file passes. Findings still cannot move between files or grow.
+One limit is deliberate:
 - **Static strings only.** Module names and member names built or aliased at run time (`'drizzle-orm/' + name`, `const S = Symbol; S.for(…)`) are not recognised; reviewers watch for them. In native code, run-time
   loaders (`eval`, `Function`, non-literal `import()`/`require()`) are refused
   outright rather than followed.

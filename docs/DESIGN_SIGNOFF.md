@@ -108,11 +108,11 @@ review below, not sign-off: no box in this file is checked by them.
 
 Still open:
 
-- [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192): the guard
-  runs in CI and the root/native entry is held to zero findings, but the
-  baseline still holds 316 0.x entries under `dist/legacy.*` and the `src/`
-  0.x modules. They go only when 1.0 removes the legacy entry (ADR 0010,
-  decision 8).
+- [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192): the
+  removal of the legacy entry (ADR 0010, decision 8) is on `main` for the 1.0
+  candidate, and the guard's baseline is empty. The issue's remaining
+  criteria are checks of the exact 1.0 candidate (Release PR CI, including
+  the Cookbook recipes) and its release notes.
 - [#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155): this epic,
   open until the remaining sign-off and the 1.0 removal.
 
@@ -127,8 +127,8 @@ checked the evidenced items of 2 to 5 and decided that item 1 is signed on the
 
 1. **CUBRID-only final acceptance** (6 boxes). The box on foreign-dialect
    paths in the native source, examples or public exports cannot be true while
-   `drizzle-cubrid/legacy` ships. Decided 2026-12-08: these are signed on the
-   1.0 candidate.
+   `drizzle-cubrid/legacy` ships; it no longer ships on `main` (#192).
+   Decided 2026-12-08: these are signed on the 1.0 candidate.
 2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
    lint and test results recorded rather than commands.
 3. **Node.js 18 through 1.x** (5 boxes). CI job `node18-consumer` is evidence
@@ -157,13 +157,12 @@ for the maintainer's review; no box above is checked by them.
 - **CUBRID-only acceptance:** the root entry `drizzle-cubrid` is built from
   `src/native/index.ts` only; the #192 guard treats the packed root
   (`dist/index.*`, its `.d.ts` included) as native code that can never be
-  baselined, and the remaining 0.x findings are pinned under `dist/legacy.*`
-  and `src/` 0.x files only, until 1.0 removes them
+  baselined. Since #192 the 0.x code is removed and the baseline is empty, so
+  every finding in `src` or the packed files fails
   (`scripts/check-dialect-boundary.mjs`, `tests/dialect-boundary.test.ts`).
-- **Legacy 0.x imports as blockers:** they are deprecated, not grandfathered:
-  `drizzle-cubrid/legacy` warns at load (`DRIZZLE_CUBRID_LEGACY`) and is
-  scheduled for removal in 1.0, with a migration guide
+- **Legacy 0.x imports as blockers:** they were deprecated in 0.3 and 0.4,
+  not grandfathered, and #192 removes them for 1.0 with a migration guide
   ([MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md)).
 - **Packed consumer on Node 18:** `scripts/packed-exports-smoke.cjs` (root
-  and `/native` are one module, `/legacy` warns once, Node's deprecation flags
-  apply) and `scripts/packed-types-check.mjs` (packed `.d.ts`).
+  and `/native` are one module, `/legacy` is not exported) and
+  `scripts/packed-types-check.mjs` (packed `.d.ts`).
