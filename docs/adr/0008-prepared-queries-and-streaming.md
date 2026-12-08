@@ -48,11 +48,14 @@ Until 1.0 the floor stays at 1.4.0.
 
 - **Floor:** 1.0 declares `cubrid-client` `>=1.7.1 <2.0.0`, not `>=1.5.0`.
   The floor is confirmed only after a CI run with cubrid-client 1.7.1 as the
-  lockfile version passes on CUBRID 11.4 and 11.2. That run is
-  [run 48022858689](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48022858689)
-  on [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315), which
-  bumps only the devDependency and lockfile and is not merged yet; the
-  confirmation is the maintainer's.
+  lockfile version passes on CUBRID 11.4 and 11.2.
+  [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315) bumped only
+  the devDependency and lockfile to 1.7.1 and is merged; the `main` push run
+  on its merge commit `95f56e8`, [CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146),
+  passed every selected job, among them the live suite on 11.4 (210/210),
+  fault injection on 11.4 and 11.2 (22/22 each) and the packed live suite on
+  11.4 and 11.2 with the lockfile peers (210/210 each). The confirmation is
+  the maintainer's and is not recorded yet.
 - **#298 is in 1.0.** Under `binding: 'prepared'`, `iterator()` will pass
   `binding: 'prepared'` to `stream()` and stream with typed binds, as decision
   4a's revisit describes, and the refusal goes away. Part of that contract: a

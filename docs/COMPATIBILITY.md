@@ -85,7 +85,8 @@ on CUBRID 11.2.
 See [CUBRID server versions](#cubrid-server-versions). The first CI run with
 1.7.1 as the lockfile version,
 [run 48022858689](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48022858689)
-(#315, 2026-12-08), passed every selected job: 930 unit tests on Node 20 and
+(#315, 2026-12-08), and the `main` push run on its merge commit `95f56e8`,
+[CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146), each passed every selected job: 930 unit tests on Node 20 and
 22, the live suite on 11.4 (210/210), the packed live suite on 11.4 and 11.2
 with the lockfile peers (210/210 each) and the floor peers (204/204 each),
 fault injection on 11.4 and 11.2 (22/22 each), and the Node 18 packed

@@ -87,9 +87,11 @@ yet. A decision recorded here is not an implementation.
   None is done before 1.0.
 - **`cubrid-client` floor for 1.0:** `>=1.7.1 <2.0.0` (this replaces the
   earlier `>=1.5.0`), confirmed only once a CI run with 1.7.1 as the
-  lockfile version passes on CUBRID 11.4 and 11.2. That run passed on
-  [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315), which is not
-  merged; the peer range stays `>=1.4.0 <2.0.0` until 1.0
+  lockfile version passes on CUBRID 11.4 and 11.2. [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)
+  made 1.7.1 the lockfile version, and the `main` push run on its merge commit
+  `95f56e8`, [CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146), passed every selected
+  job on 11.4 and 11.2. Confirming the floor is the maintainer's step; the
+  peer range stays `>=1.4.0 <2.0.0` until 1.0
   ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)).
 - **Typed-bind streaming ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)) is in 1.0**,
   with the contract that a custom client's `stream()` honors the `binding`
