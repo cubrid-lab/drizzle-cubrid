@@ -44,6 +44,27 @@ because every supported cubrid-client then honors `stream()`'s `binding`
 option. This decision does not schedule #298 itself or change decision 4a.
 Until 1.0 the floor stays at 1.4.0.
 
+### Maintainer decision 2026-12-08, later the same day (supersedes the floor and scheduling above)
+
+- **Floor:** 1.0 declares `cubrid-client` `>=1.7.1 <2.0.0`, not `>=1.5.0`.
+  The floor is confirmed only after a CI run with cubrid-client 1.7.1 as the
+  lockfile version passes on CUBRID 11.4 and 11.2. That run is
+  [run 48022858689](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48022858689)
+  on [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315), which
+  bumps only the devDependency and lockfile and is not merged yet; the
+  confirmation is the maintainer's.
+- **#298 is in 1.0.** Under `binding: 'prepared'`, `iterator()` will pass
+  `binding: 'prepared'` to `stream()` and stream with typed binds, as decision
+  4a's revisit describes, and the refusal goes away. Part of that contract: a
+  custom client passed to `drizzle()` must honor the `binding` option its
+  `stream()` is given. drizzle-cubrid will not probe a client for it, so a
+  client that ignores the option would stream literals under a typed-bind
+  claim.
+- **Not implemented.** The peer range is still `>=1.4.0 <2.0.0`, decision 4a
+  is still in force, and the custom-client contract is not yet in
+  [NATIVE_API.md](../NATIVE_API.md#streaming). All three change with the 1.0
+  candidate.
+
 ## Alternatives considered
 
 - **Server-side reusable statements.** Not available in cubrid-client 1.4; emulating one would mean driving the CAS protocol directly, outside the driver boundary of ADR 0003.

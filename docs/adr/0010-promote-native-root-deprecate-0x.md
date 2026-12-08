@@ -292,6 +292,15 @@ Facts recorded after acceptance; the decisions above are unchanged.
   placeholder values. They stay until then; nothing is removed in 0.3.x. The
   1.0 migration notes should say that code naming either one no longer
   compiles.
+- **2026-12-08, another 1.0 removal (maintainer decision):** 1.0 removes the
+  deprecated inference that a client whose `transaction()` declares two or
+  more parameters applies an isolation level (deprecated in 0.3.3, warning
+  `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`;
+  [NATIVE_API.md](../NATIVE_API.md#transactions)). From 1.0 such a client
+  without a `supportsTransactionIsolation` declaration is treated like any
+  other undeclared one, so an isolation level is refused before anything is
+  sent; cubrid-client's own `CubridClient` and `CubridPool` are unaffected.
+  Not done before 1.0, and not part of decision 8.
 - **2026-12-08, decision 4 (spelling of auto-increment):** the sentence
   "`.autoincrement()` is `.autoIncrement()`" in decision 4 describes the 0.3
   native API and is outdated. Since #306, the native builders spell it

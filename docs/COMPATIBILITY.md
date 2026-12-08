@@ -90,12 +90,14 @@ live suite runs against a real server with both the lockfile version and the
 floor (1.4.0, read from `peerDependencies`); see
 [What is verified](#what-is-verified-and-what-is-not).
 
-**Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 raises the floor
-to `>=1.5.0`. That unblocks typed-bind streaming
+**Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 declares
+`cubrid-client` `>=1.7.1 <2.0.0`, confirmed only once a CI run with 1.7.1
+as the lockfile version passes on CUBRID 11.4 and 11.2 (it replaces an
+earlier decision for `>=1.5.0`). Typed-bind streaming
 ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
-[ADR 0008](adr/0008-prepared-queries-and-streaming.md)), which is not
-scheduled by this decision. Until then the declared floor stays 1.4.0, as the
-table above measures it.
+[ADR 0008](adr/0008-prepared-queries-and-streaming.md#maintainer-decision-2026-12-08-later-the-same-day-supersedes-the-floor-and-scheduling-above))
+is in 1.0. The `drizzle-orm` range stays `>=0.44.1 <0.46.0` for 1.0. Until
+1.0 the declared floor stays 1.4.0, as the table above measures it.
 
 ## CUBRID server versions
 

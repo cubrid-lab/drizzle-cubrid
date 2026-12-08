@@ -46,3 +46,22 @@ Maintainers must explicitly review the supported matrix and any runtime/API remo
 [release policy](../RELEASE_POLICY.md), [compatibility issue #151](https://github.com/cubrid-lab/drizzle-cubrid/issues/151), [architecture design #155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155)
 
 **This ADR does not update version numbers, create a release, authorize publishing, or claim any database test has passed.** Accepting it adopts the release contract; the remaining acceptance criteria above are obligations for each release, not claims that they have been met.
+
+## Status notes
+
+Facts recorded after acceptance; the decision above is unchanged.
+
+- **2026-12-08, maintainer decision on exported classes:** the constructors
+  of the classes drizzle-cubrid exports are not part of the API that SemVer
+  covers: a constructor's parameters may change in a 1.x minor or patch
+  release, so code that calls one directly (`new …(…)`) is not protected by
+  SemVer. The decision is
+  about constructors only; the rest of the 1.0 API review is still open
+  (#155). Not yet stated in [NATIVE_API.md](../NATIVE_API.md).
+- **2026-12-08, maintainer decision on the release gate's Cookbook check:**
+  for an adapter release, the Cookbook's minimum-peer leg installs the
+  `cubrid-client` floor that the candidate tarball declares in its
+  `peerDependencies`, not a version fixed in the Cookbook. Proposed in
+  [cubrid-cookbook-typescript#6](https://github.com/cubrid-lab/cubrid-cookbook-typescript/pull/6),
+  not merged; `ci.yml` and `publish.yml` still pin an earlier Cookbook commit
+  and move to the merged one in a separate change.
