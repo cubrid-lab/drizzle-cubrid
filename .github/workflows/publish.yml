@@ -248,9 +248,9 @@ jobs:
   cookbook-consumer:
     name: Cookbook recipes on live CUBRID
     needs: package
-    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@b9fb9508c6d6ad403bd8251085168ea6348530ed
+    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@364f9dad2492432344cf55ed70d2f437dd89c5f3
     with:
-      cookbook_ref: b9fb9508c6d6ad403bd8251085168ea6348530ed
+      cookbook_ref: 364f9dad2492432344cf55ed70d2f437dd89c5f3
       library: drizzle-cubrid
       artifact_name: release-candidate
       integrity: ${{ needs.package.outputs.integrity }}
