@@ -19,17 +19,6 @@
 - Both are additive: peer ranges, exports and migration files are unchanged
   from 0.3.3. See the [release notes](docs/releases/v0.4.0.md)
 
-## Released — 0.3.x — Native dialect at the root
-
-- `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
-  stays as an alias through 1.x, and `drizzle-cubrid/migrator` joins
-  `drizzle-cubrid/native/migrator` ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md))
-- The MySQL-based 0.x API moves to `drizzle-cubrid/legacy`, deprecated with a
-  one-time `DRIZZLE_CUBRID_LEGACY` warning ([migration guide](docs/MIGRATING_FROM_0X.md))
-- Released in the 0.3.x line. `v0.3.0` was tagged but never published to npm;
-  0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
-  [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
-
 As of 0.4.0, the released native API also provides tables, column codecs, indexes and foreign
 keys, SELECT/JOIN/DML, transactions with savepoints, relational queries with
 `with` ([#158](https://github.com/cubrid-lab/drizzle-cubrid/issues/158)),
@@ -40,6 +29,17 @@ SQL-file migrator with an initial-schema generator
 [MIGRATIONS.md](docs/MIGRATIONS.md)). Streaming inside `db.transaction()` and
 of relational queries is refused ([NATIVE_API.md](docs/NATIVE_API.md#streaming)).
 All of it is live-tested on CUBRID 11.4 only.
+
+## Released — 0.3.x — Native dialect at the root
+
+- `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
+  stays as an alias through 1.x, and `drizzle-cubrid/migrator` joins
+  `drizzle-cubrid/native/migrator` ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md))
+- The MySQL-based 0.x API moves to `drizzle-cubrid/legacy`, deprecated with a
+  one-time `DRIZZLE_CUBRID_LEGACY` warning ([migration guide](docs/MIGRATING_FROM_0X.md))
+- Released in the 0.3.x line. `v0.3.0` was tagged but never published to npm;
+  0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
+  [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
 
 ## Outstanding before v1.0.0
 

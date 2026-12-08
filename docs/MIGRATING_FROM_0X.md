@@ -99,7 +99,7 @@ one.
 | `smallint`, `bigint('x', { mode })`, `decimal`, `float`, `double`, `char`, `varchar`, `boolean` | Same names; options below |
 | `tinyint` | `smallint()` (CUBRID has no 8-bit integer) |
 | `mediumint` | `integer()` |
-| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()`. The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
+| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()` (`.autoIncrement()` on 0.3.x). The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
 | `year` | `smallint()` |
 | `real` | `double()` |
 | `text`, `tinytext`, `mediumtext`, `longtext` | `string()` (`STRING`) or `varchar({ length })` |
