@@ -291,10 +291,12 @@ an adapter feature until the API, tests and docs say so, and an adapter
 refusal does not mean the server lacks the feature.
 
 **Version scope.** This repository's own measurements are on CUBRID 11.4 only
-(the pinned `cubrid/cubrid:11.4` image; CI tests no other server version). No
-other version is claimed as tested: [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304)
-records a relational-query failure on CUBRID 10.2, and whether 10.2 or other
-versions are supported for 1.0 is undecided. Facts below that come from
+(the pinned `cubrid/cubrid:11.4` image; CI tests no other server version). The
+1.0 supported versions are 11.2 and 11.4 (maintainer decision, 2026-12-08);
+11.2 is a target not yet in CI, so do not call it tested. 10.2 and 11.0 are
+not supported targets; [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304)
+records a relational-query failure on 10.2
+([COMPATIBILITY.md](docs/COMPATIBILITY.md#cubrid-server-versions)). Facts below that come from
 outside this repository are labeled as comparison evidence, not as this
 repository's test results or policy.
 
