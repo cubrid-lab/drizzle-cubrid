@@ -84,7 +84,7 @@ yet. A decision recorded here is not an implementation.
   type, and the deprecated inference of isolation support from a
   `transaction()` that declares two or more parameters
   ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)).
-  Neither is done before 1.0.
+  None is done before 1.0.
 - **`cubrid-client` floor for 1.0:** `>=1.7.1 <2.0.0` (this replaces the
   earlier `>=1.5.0`), confirmed only once a CI run with 1.7.1 as the
   lockfile version passes on CUBRID 11.4 and 11.2. That run passed on

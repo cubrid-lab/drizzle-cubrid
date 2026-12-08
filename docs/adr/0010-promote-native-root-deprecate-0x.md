@@ -299,7 +299,11 @@ Facts recorded after acceptance; the decisions above are unchanged.
   [NATIVE_API.md](../NATIVE_API.md#transactions)). From 1.0 such a client
   without a `supportsTransactionIsolation` declaration is treated like any
   other undeclared one, so an isolation level is refused before anything is
-  sent; cubrid-client's own `CubridClient` and `CubridPool` are unaffected.
+  sent. cubrid-client's own `CubridClient` and `CubridPool` with their standard
+  `transaction()` are unaffected; one whose `transaction()` instrumentation or
+  a bundler replaced is accepted today only through this inference
+  ([NATIVE_API.md](../NATIVE_API.md#transactions)), so from 1.0 it has to
+  declare `supportsTransactionIsolation`.
   Not done before 1.0, and not part of decision 8.
 - **2026-12-08, decision 4 (spelling of auto-increment):** the sentence
   "`.autoincrement()` is `.autoIncrement()`" in decision 4 describes the 0.3
