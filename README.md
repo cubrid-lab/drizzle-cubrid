@@ -280,6 +280,7 @@ try {
 | [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) | From the MySQL-based 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0) to the native one |
 | [Compatibility](docs/COMPATIBILITY.md) | Peer ranges and what is verified |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, TypeScript issues, performance tips |
+| 0.x guides at v0.4.0: [Schema](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/SCHEMA.md), [Queries](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/QUERIES.md), [Troubleshooting](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/TROUBLESHOOTING.md) | The removed MySQL-based 0.x API (`drizzle-cubrid/legacy`), for code that stays on 0.4.x |
 
 ## Development
 

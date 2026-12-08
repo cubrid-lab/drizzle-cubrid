@@ -55,6 +55,9 @@ operators re-exported from the root (`and`, `asc`, `avg`, `count`, `desc`,
   (`"drizzle-cubrid": "~0.4.0"` or `">=0.4.0 <1.0.0"`; a caret range `^0.4.0`
   already excludes 1.0). Move to the native API
   ([step 2](#step-2-move-to-the-native-api)) before you upgrade to 1.x.
+  1.x no longer ships the 0.x guides; read them as of v0.4.0:
+  [SCHEMA.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/SCHEMA.md), [QUERIES.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/QUERIES.md) and
+  [TROUBLESHOOTING.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/TROUBLESHOOTING.md).
 - **From 0.2.x:** no published release has both the 0.x root and
   `drizzle-cubrid/native`. Either upgrade to 0.4.x and do step 1 then step 2,
   or do step 2 directly and upgrade to 1.x. 1.x has no 0.x API.

@@ -15,7 +15,10 @@ A version inside them is **verified** only where the tables below say so.
 Measured on 2026-11-13 (Node 24, tsup 9): install the version with
 `npm install --no-save drizzle-orm@<version>`, then run `npx tsc --noEmit` and
 `npx vitest run`. The first sweep (0.38.0 to 0.45.4) ran on the code before
-#185; the rows marked † were rerun on the current code.
+#185; the rows marked † were rerun on the code of 0.4.x, before 1.0 removed the
+0.x API. The failures below are in that API (`MySqlPreparedQuery`, the cache
+module): the native-only code of 1.0 has not been re-measured on 0.44.0 and
+older, so the floor stays at 0.44.1 until it is.
 
 | Version | Type check | Unit tests | Status |
 | --- | --- | --- | --- |
@@ -46,9 +49,19 @@ CI checks both ends of the range on every code change:
 The native root entry, `drizzle-cubrid` (and its alias
 `drizzle-cubrid/native`, [NATIVE_API.md](NATIVE_API.md)), imports only
 Drizzle's database-neutral modules (`column`, `column-builder`, `entity`,
-`table`, `utils`) and reaches two internals through `src/native/internal.ts`:
-the `Symbol.for('drizzle:Columns')` and `Symbol.for('drizzle:ExtraConfigColumns')`
-table keys and `ColumnBuilder#setName`, both checked on 0.44.1 and 0.45.4 (ADR 0007).
+`table`, `utils`) and reaches these internals, all through
+`src/native/internal.ts` and each checked on 0.44.1 and 0.45.4 (ADR 0007):
+
+- the `Symbol.for('drizzle:Columns')` and `Symbol.for('drizzle:ExtraConfigColumns')`
+  table keys;
+- the `Symbol.for('drizzle:IsAlias')` and `Symbol.for('drizzle:OriginalName')`
+  table keys of `aliasedTable()`;
+- `ColumnBuilder#setName`;
+- `SQL#decoder`, which `mapWith()` sets;
+- the order in which `SQL#buildQueryFromSourceParams()` calls `prepareTyping()`
+  and `escapeParam()`, and the chunks `inArray()` and `notInArray()` build,
+  which the dialect overrides to expand `IN` lists (#239).
+
 These are not part of Drizzle's documented public API and can change in any
 minor release, which is one reason the ceiling is the next minor version.
 

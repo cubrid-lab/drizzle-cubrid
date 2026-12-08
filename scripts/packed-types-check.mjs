@@ -83,6 +83,10 @@ root.cubridSet('tags');
 export { mysqlEnum } from 'drizzle-cubrid';
 // @ts-expect-error CubridRemovedExportError was removed in 1.0 with the root's 0.x placeholders
 export { CubridRemovedExportError } from 'drizzle-cubrid';
+// @ts-expect-error cubridSet was removed in 1.0 and must not be exported as a declaration
+export type { cubridSet } from 'drizzle-cubrid';
+// @ts-expect-error RemovedFromRoot was removed in 1.0 and must not be exported
+export type { RemovedFromRoot } from 'drizzle-cubrid';
 `;
 
 // `iterator()`'s signal, with the signal each environment has (#252).
