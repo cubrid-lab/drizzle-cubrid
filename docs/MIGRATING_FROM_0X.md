@@ -13,7 +13,7 @@ but never published to npm. The 0.x API, built on Drizzle's MySQL classes, moved
 | **0.4.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
 | 1.x | Native API | Alias of the root, kept through 1.x | **Removed** |
 
-0.4.0 is pending publication: until it is on npm, install 0.3.x.
+The first published 0.4 release is **0.4.0**.
 
 There are two steps. Step 1 keeps your application running on 0.3 or 0.4 without
 touching your code beyond imports. Step 2 moves it to the native API before
