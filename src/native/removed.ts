@@ -75,10 +75,10 @@ export const mediumint = /* @__PURE__ */ removed(
 	'mediumint',
 	"drizzle-cubrid: mediumint() is a 0.x (MySQL) builder that moved to 'drizzle-cubrid/legacy' in 0.3 (removed in 1.0). Use integer() from 'drizzle-cubrid'.",
 );
-/** @deprecated Not in the root entry since 0.3: use `bigint({ mode: 'bigint' }).primaryKey().autoIncrement()`. */
+/** @deprecated Not in the root entry since 0.3: use `bigint({ mode: 'bigint' }).primaryKey().autoincrement()`. */
 export const serial = /* @__PURE__ */ removed(
 	'serial',
-	"drizzle-cubrid: serial() is a 0.x (MySQL) builder that moved to 'drizzle-cubrid/legacy' in 0.3 (removed in 1.0). Use bigint({ mode: 'bigint' }).primaryKey().autoIncrement() from 'drizzle-cubrid'.",
+	"drizzle-cubrid: serial() is a 0.x (MySQL) builder that moved to 'drizzle-cubrid/legacy' in 0.3 (removed in 1.0). Use bigint({ mode: 'bigint' }).primaryKey().autoincrement() from 'drizzle-cubrid'.",
 );
 /** @deprecated Not in the root entry since 0.3: use `smallint()`. */
 export const year = /* @__PURE__ */ removed(

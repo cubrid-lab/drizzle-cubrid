@@ -57,7 +57,7 @@ of misbehaving:
 
 - A name that the native API has too (`drizzle`, `cubridTable`, `int`,
   `varchar`, `timestamp`, `set`, …) now means the native one. Some 0.x usages
-  fail to compile (`Property 'autoincrement' does not exist`), but **some
+  fail to compile (`Property 'defaultNow' does not exist`), but **some
   compile unchanged and run with native semantics**; see
   [Behaviour differences](#behaviour-differences). Do step 1 rather than rely
   on the compiler to find them.
@@ -85,7 +85,7 @@ one.
 
 | 0.x (`drizzle-cubrid` ≤ 0.2, `drizzle-cubrid/legacy` in 0.3) | Native (`drizzle-cubrid` ≥ 0.3) |
 | --- | --- |
-| `drizzle(client, { schema, mode, binding, logger })` | `drizzle(client, { schema, binding, logger, relationalReads })`; there is no `mode` |
+| `drizzle(client, { schema, mode, binding, logger })` | `drizzle(client, { schema, binding, logger, relationalReads })` or `drizzle({ client, schema, … })`; there is no `mode`, and no `connection` |
 | `CubridDatabase`, `CubridSession`, `CubridTransaction` | Same names, native classes |
 | `CubridPreparedQuery` | `prepare()` returns `CubridPreparedSelect`, `CubridPreparedWrite` or `CubridPreparedRelationalQuery` |
 | `CubridQueryable` (client type) | `CubridNativeClient` |
@@ -98,7 +98,7 @@ one.
 | `smallint`, `bigint('x', { mode })`, `decimal`, `float`, `double`, `char`, `varchar`, `boolean` | Same names; options below |
 | `tinyint` | `smallint()` (CUBRID has no 8-bit integer) |
 | `mediumint` | `integer()` |
-| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoIncrement()`. The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
+| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()`. The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
 | `year` | `smallint()` |
 | `real` | `double()` |
 | `text`, `tinytext`, `mediumtext`, `longtext` | `string()` (`STRING`) or `varchar({ length })` |
@@ -123,7 +123,7 @@ one.
 -  name: varchar('name', { length: 100 }).notNull(),
 -  tags: cubridSet('tags', { element: varchar('tag', { length: 20 }) }),
 -  createdAt: timestamp('created_at').defaultNow(),
-+  id: integer().primaryKey().autoIncrement(),
++  id: integer().primaryKey().autoincrement(),
 +  name: varchar({ length: 100 }).notNull(),
 +  tags: set({ element: varchar({ length: 20 }) }),
 +  createdAt: timestamp('created_at'), // no defaultNow(): DEFAULT comes from the DDL; see below
@@ -133,8 +133,10 @@ one.
 - **Column names.** A native builder called without a name uses its key in
   the table (`id: integer()` is column `id`). Pass the name first when it
   differs (`createdAt: timestamp('created_at')`).
-- **`.autoincrement()` → `.autoIncrement()`**, on `smallint`, `integer`/`int`
-  and `bigint`.
+- **`.autoincrement()` stays `.autoincrement()`**, on `smallint`,
+  `integer`/`int` and `bigint`, as in drizzle-orm. The 0.3 native API spelled
+  it `.autoIncrement()`; that spelling still works as a deprecated alias
+  through 1.x.
 - **`bigint` needs a mode:** `bigint({ mode: 'bigint' })` is exact over the
   whole 64-bit range; `mode: 'number'` throws beyond ±(2^53 − 1) instead of
   rounding.

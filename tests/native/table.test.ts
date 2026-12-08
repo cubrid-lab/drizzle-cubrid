@@ -63,6 +63,27 @@ describe('cubridTable', () => {
 		expect([t.v.isUnique, t.v.uniqueName]).toEqual([true, undefined]);
 	});
 
+	it('.autoincrement() (drizzle-orm naming) and the deprecated .autoIncrement() declare the same AUTO_INCREMENT column', () => {
+		const current = cubridTable('ai', {
+			a: smallint().primaryKey().autoincrement(),
+			b: integer().autoincrement(),
+			c: bigint({ mode: 'bigint' }).autoincrement(),
+			d: bigint({ mode: 'number' }).autoincrement(),
+		});
+		const deprecated = cubridTable('ai', {
+			a: smallint().primaryKey().autoIncrement(),
+			b: integer().autoIncrement(),
+			c: bigint({ mode: 'bigint' }).autoIncrement(),
+			d: bigint({ mode: 'number' }).autoIncrement(),
+		});
+		for (const key of ['a', 'b', 'c', 'd'] as const) {
+			expect([current[key].autoIncrement, current[key].hasDefault]).toEqual([true, true]);
+			expect([deprecated[key].autoIncrement, deprecated[key].hasDefault]).toEqual([true, true]);
+		}
+		expect(createTableSql(current)).toContain('"b" INTEGER AUTO_INCREMENT,');
+		expect(createTableSql(current)).toBe(createTableSql(deprecated));
+	});
+
 	it('returns no constraints without extraConfig', () => {
 		const t = cubridTable('plain', { a: integer() });
 		expect(getTableConfig(t)).toEqual({

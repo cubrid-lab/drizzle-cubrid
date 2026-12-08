@@ -22,7 +22,7 @@ import { CubridQueryBuilder, CubridSelect } from './select.js';
 import type { CubridDmlResult, CubridSession, CubridWriteOptions } from './session.js';
 import type { CubridTable } from './table.js';
 
-/** `null` for an `.autoIncrement()` column, which makes the server generate the value. */
+/** `null` for an `.autoincrement()` column, which makes the server generate the value. */
 type AutoIncrementNull<TColumns, K> = K extends keyof TColumns
 	? TColumns[K] extends { _: { isAutoincrement: true } }
 		? null
@@ -31,7 +31,7 @@ type AutoIncrementNull<TColumns, K> = K extends keyof TColumns
 
 /**
  * One row for `insert().values()`: the table's insert type, where any value
- * may also be `sql` or a placeholder, and an `.autoIncrement()` column may be
+ * may also be `sql` or a placeholder, and an `.autoincrement()` column may be
  * `null` (the server generates the value, as for a missing one).
  */
 export type CubridInsertValue<TTable extends CubridTable> = {
@@ -57,7 +57,7 @@ type ReturnedKeyColumns<TColumns extends Record<string, Column>> = {
 		: never]: TColumns[K]['_']['data'];
 };
 
-/** A row of `$returningId()`: the `.primaryKey()` columns with `.autoIncrement()` or `$defaultFn()`. */
+/** A row of `$returningId()`: the `.primaryKey()` columns with `.autoincrement()` or `$defaultFn()`. */
 export type CubridReturningId<TTable extends CubridTable> = ReturnedKeyColumns<TTable['_']['columns']> & {};
 
 /** What `insert().select()` takes: a native select (`CubridSelect`). */
@@ -174,7 +174,7 @@ export class CubridInsert<TTable extends CubridTable> extends QueryPromise<Cubri
 
 	/**
 	 * The keys of the inserted rows: the `.primaryKey()` columns with
-	 * `.autoIncrement()` or `$defaultFn()`. An AUTO_INCREMENT key comes from
+	 * `.autoincrement()` or `$defaultFn()`. An AUTO_INCREMENT key comes from
 	 * the driver's `lastInsertId` and is reported only for an INSERT of one
 	 * row; see docs/NATIVE_API.md.
 	 */

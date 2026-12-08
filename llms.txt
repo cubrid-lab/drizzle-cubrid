@@ -6,7 +6,7 @@ drizzle-cubrid brings Drizzle ORM's type-safe query builder to CUBRID, built on 
 
 Key facts:
 - Install: `npm install drizzle-cubrid drizzle-orm cubrid-client`
-- Define schema: `cubridTable('users', { id: integer().primaryKey().autoIncrement(), name: varchar({ length: 100 }).notNull() })` (a builder without a name uses its key as the column name)
+- Define schema: `cubridTable('users', { id: integer().primaryKey().autoincrement(), name: varchar({ length: 100 }).notNull() })` (a builder without a name uses its key as the column name)
 - Connect: `const db = drizzle(createClient({ host: "localhost", port: 33000, database: "demodb", user: "dba", timezone: "utc" }))` (`timezone: "utc"` is required to read date and time columns)
 - Query: `await db.select().from(users).where(eq(users.name, 'Alice'))`; `await db.insert(users).values({ name: 'Ann' }).$returningId()`
 - Imports: `drizzle`, `cubridTable`, column builders and `eq`/`and`/`or`/`asc`/`desc`/`sql` come from `drizzle-cubrid`; `relations`, `like`, `inArray` and other helpers from `drizzle-orm`; `migrate` from `drizzle-cubrid/migrator`; `createClient`/`createPool` from `cubrid-client`. `drizzle-cubrid/native` is an alias of the root

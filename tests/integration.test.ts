@@ -5579,3 +5579,63 @@ describe('drizzle-cubrid native queries as a SELECT-only CUBRID user (#265)', ()
 		DDL_TIMEOUT,
 	);
 });
+
+describe('.autoincrement() and drizzle({ client, ...config }) on CUBRID', () => {
+	const current = native.cubridTable(name('nautoinc'), {
+		id: native.integer().primaryKey().autoincrement(),
+		note: native.varchar({ length: 30 }),
+	});
+	// The deprecated spelling, kept through 1.x: it must create the same kind of column.
+	const deprecated = native.cubridTable(name('nautoinc_old'), {
+		id: native.bigint({ mode: 'bigint' }).primaryKey().autoIncrement(),
+		note: native.varchar({ length: 30 }),
+	});
+	const quoted = (table: native.CubridTable) => `"${native.getTableConfig(table).name}"`;
+
+	beforeAll(async () => {
+		for (const table of [current, deprecated]) {
+			await client.query(createTableSql(table));
+			created.push(quoted(table));
+		}
+	}, DDL_TIMEOUT);
+
+	it('creates AUTO_INCREMENT columns that the server fills, for both spellings', async () => {
+		for (const table of [current, deprecated]) {
+			const columns = await client.query<{ Field: string; Extra: string }>(`SHOW COLUMNS FROM ${quoted(table)}`);
+			expect(columns.map((column) => [column.Field, column.Extra])).toEqual([
+				['id', 'auto_increment'],
+				['note', ''],
+			]);
+		}
+		const db = native.drizzle({ client });
+		expect(await db.insert(current).values({ note: 'a' }).$returningId()).toEqual([{ id: 1 }]);
+		expect(await db.insert(current).values({ id: null, note: 'b' })).toEqual({ affectedRows: 1, lastInsertId: 2 });
+		expect(await db.insert(deprecated).values({ note: 'c' }).$returningId()).toEqual([{ id: 1n }]);
+		expect(await db.select().from(current).orderBy(current.id)).toEqual([
+			{ id: 1, note: 'a' },
+			{ id: 2, note: 'b' },
+		]);
+	});
+
+	it('runs a pool with literal binding, relational queries and a transaction through { client, ...config }', async () => {
+		const logQuery = vi.fn();
+		const db = native.drizzle({ client: pool, binding: 'literal', schema: { current }, logger: { logQuery } });
+		expect(db.$client).toBe(pool);
+		await db.transaction(async (tx) => {
+			await tx.insert(current).values({ note: 'in tx' });
+		});
+		expect(await db.query.current.findFirst({ where: eq(current.note, 'in tx') })).toEqual({
+			id: expect.any(Number),
+			note: 'in tx',
+		});
+		await expect(
+			db.transaction(async (tx) => {
+				await tx.insert(current).values({ note: 'rolled back' });
+				tx.rollback();
+			}),
+		).rejects.toThrow(TransactionRollbackError);
+		expect(await db.select({ n: count() }).from(current).where(eq(current.note, 'rolled back'))).toEqual([{ n: 0 }]);
+		// The logger of the config object reached the session.
+		expect(logQuery).toHaveBeenCalledWith(expect.stringMatching(/^insert into /), expect.arrayContaining(['in tx']));
+	});
+});

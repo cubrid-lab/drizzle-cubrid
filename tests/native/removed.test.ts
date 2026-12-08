@@ -11,7 +11,7 @@ const REMOVED = {
 	customType: /no custom-type facility/,
 	tinyint: /smallint\(\)/,
 	mediumint: /integer\(\)/,
-	serial: /bigint\(\{ mode: 'bigint' \}\)\.primaryKey\(\)\.autoIncrement\(\)/,
+	serial: /bigint\(\{ mode: 'bigint' \}\)\.primaryKey\(\)\.autoincrement\(\)/,
 	year: /smallint\(\)/,
 	real: /double\(\)/,
 	text: /string\(\) or varchar/,

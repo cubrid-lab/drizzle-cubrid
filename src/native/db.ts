@@ -198,14 +198,66 @@ function relationalSchema<TSchema extends TablesRelationalConfig>(
 }
 
 /**
- * A native database over a cubrid-client client or pool (experimental).
+ * A native database over a cubrid-client client or pool (experimental), as
+ * `drizzle(client, config?)` or, like drizzle-orm's drivers,
+ * `drizzle({ client, ...config })`. drizzle-cubrid takes no connection URL
+ * or options: create the client with cubrid-client.
  * With the default `binding: 'prepared'` the client needs `queryPrepared()`.
  * `config.schema` (tables and `relations()`) enables `db.query`.
+ *
+ * An argument with a `query()` function is a client, so a config object must
+ * not have one. `{ client, connection }` is refused: pass only the client.
  */
 export function drizzle<
 	TClient extends CubridNativeClient,
 	TSchema extends Record<string, unknown> = Record<string, never>,
->(client: TClient, config: CubridDrizzleConfig<TSchema> = {}): CubridDatabase<TSchema> & { $client: TClient } {
+>(config: CubridDrizzleConfig<TSchema> & { client: TClient }): CubridDatabase<TSchema> & { $client: TClient };
+// Last, so `Parameters<typeof drizzle>` stays the positional form for wrappers.
+export function drizzle<
+	TClient extends CubridNativeClient,
+	TSchema extends Record<string, unknown> = Record<string, never>,
+>(client: TClient, config?: CubridDrizzleConfig<TSchema>): CubridDatabase<TSchema> & { $client: TClient };
+export function drizzle<
+	TClient extends CubridNativeClient,
+	TSchema extends Record<string, unknown> = Record<string, never>,
+>(
+	clientOrConfig: TClient | (CubridDrizzleConfig<TSchema> & { client: TClient }),
+	secondConfig?: CubridDrizzleConfig<TSchema>,
+): CubridDatabase<TSchema> & { $client: TClient } {
+	// A client has query(); any other object is drizzle-orm's `{ client, ...config }` form, or a refused one.
+	const settings =
+		typeof clientOrConfig === 'object' &&
+		clientOrConfig !== null &&
+		typeof (clientOrConfig as { query?: unknown }).query !== 'function'
+			? (clientOrConfig as Record<string, unknown>)
+			: undefined;
+	if (settings && 'connection' in settings) {
+		throw new TypeError(
+			'drizzle-cubrid takes a cubrid-client client or pool, not connection settings: pass drizzle({ client: createClient(...) })',
+		);
+	}
+	let client: TClient;
+	let config: CubridDrizzleConfig<TSchema>;
+	if (settings && 'client' in settings) {
+		if (secondConfig !== undefined) {
+			throw new TypeError('drizzle({ client, ...config }) takes no second argument; put the config in the first');
+		}
+		// Read each option by name, so options a config object inherits (getters on a class) count too.
+		const {
+			client: given,
+			logger,
+			binding,
+			schema,
+			relationalReads,
+		} = clientOrConfig as CubridDrizzleConfig<TSchema> & {
+			client: TClient;
+		};
+		client = given;
+		config = { logger, binding, schema, relationalReads };
+	} else {
+		client = clientOrConfig as TClient;
+		config = secondConfig ?? {};
+	}
 	const logger = config.logger === true ? new DefaultLogger() : config.logger || undefined;
 	const schema = config.schema ? relationalSchema<ExtractTablesWithRelations<TSchema>>(config.schema) : undefined;
 	const db = new CubridDatabase<TSchema>(

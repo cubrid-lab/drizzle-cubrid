@@ -287,3 +287,9 @@ Facts recorded after acceptance; the decisions above are unchanged.
   Open maintainer question, not covered by decision 8: whether 1.0 also removes
   `CubridRemovedExportError` and the `RemovedFromRoot` type
   (`src/native/removed.ts`), or only the placeholder values.
+- **2026-12-08, decision 4 (spelling of auto-increment):** the sentence
+  "`.autoincrement()` is `.autoIncrement()`" in decision 4 describes the 0.3
+  native API and is outdated. Since #306, the native builders spell it
+  `.autoincrement()`, as drizzle-orm and the 0.x API do, so that 0.x usage
+  compiles unchanged; `.autoIncrement()` stays as a deprecated alias through
+  1.x. The rest of decision 4 is unchanged.

@@ -3,9 +3,9 @@ import type { CubridClient, CubridPool } from 'cubrid-client';
 import { count, eq, exists, inArray, max, sql, sum } from 'drizzle-orm';
 import type { DrizzleTypeError } from 'drizzle-orm/utils';
 import { describe, expectTypeOf, it } from 'vitest';
-
 import {
 	bigint,
+	type CubridDrizzleConfig,
 	cubridTable,
 	datetime,
 	drizzle,
@@ -18,6 +18,7 @@ import {
 	unionAll,
 	varchar,
 } from '../../src/native/index';
+import type { CubridNativeClient } from '../../src/native/session';
 
 const users = cubridTable('users', {
 	id: bigint({ mode: 'bigint' }).primaryKey(),
@@ -54,6 +55,44 @@ describe('drizzle()', () => {
 		drizzle(client, { binding: 'literal', logger: true });
 		// @ts-expect-error unknown binding
 		drizzle(client, { binding: 'inline' });
+	});
+
+	it('accepts { client, ...config }, typed like drizzle(client, config)', () => {
+		expectTypeOf(drizzle({ client: pool }).$client).toEqualTypeOf<CubridPool>();
+		expectTypeOf(drizzle({ client, binding: 'literal', logger: true })).toEqualTypeOf(
+			drizzle(client, { binding: 'literal', logger: true }),
+		);
+		const withSchema = drizzle({ client, schema: { users, posts } });
+		expectTypeOf(withSchema).toEqualTypeOf(drizzle(client, { schema: { users, posts } }));
+		expectTypeOf(withSchema.query.users.findFirst()).toEqualTypeOf(
+			drizzle(client, { schema: { users, posts } }).query.users.findFirst(),
+		);
+		// @ts-expect-error unknown binding
+		drizzle({ client, binding: 'inline' });
+		// @ts-expect-error the config is already in the first argument
+		drizzle({ client }, { binding: 'literal' });
+		// @ts-expect-error no connection URL or options, only a client
+		drizzle({ connection: 'cubrid://dba@localhost:33000/testdb' });
+		// @ts-expect-error a client is required
+		drizzle({ binding: 'literal' });
+		// Wrappers typed from the parameters keep accepting the client form.
+		const forwarded: Parameters<typeof drizzle<CubridClient>> = [client];
+		drizzle(...forwarded);
+	});
+
+	it('keeps Parameters<typeof drizzle> the positional (client, config?) form, as before { client }', () => {
+		// The positional overload is last, so wrappers typed from it see the 0.x-era signature.
+		expectTypeOf<Parameters<typeof drizzle>>().toEqualTypeOf<
+			[client: CubridNativeClient, config?: CubridDrizzleConfig<Record<string, unknown>>]
+		>();
+		expectTypeOf<Parameters<typeof drizzle<CubridPool>>>().toEqualTypeOf<
+			[client: CubridPool, config?: CubridDrizzleConfig<Record<string, never>>]
+		>();
+		const wrap = (...args: Parameters<typeof drizzle>) => drizzle(...args);
+		expectTypeOf(wrap(client).$client).toEqualTypeOf<CubridNativeClient>();
+		wrap(pool, { binding: 'literal' });
+		// @ts-expect-error the wrapper keeps the positional form only
+		wrap({ client });
 	});
 
 	it('types raw execute rows', async () => {

@@ -177,6 +177,29 @@ describe('column names and modifiers', () => {
 		expectTypeOf(everything.whole._.isAutoincrement).toEqualTypeOf<false>();
 	});
 
+	it('offers autoincrement() only on integer types, typed like the deprecated autoIncrement()', () => {
+		const t = cubridTable('ai', {
+			a: smallint().primaryKey().autoincrement(),
+			b: integer().autoincrement(),
+			c: bigint({ mode: 'bigint' }).autoincrement(),
+			d: bigint({ mode: 'number' }).autoincrement(),
+		});
+		expectTypeOf(t.a._.isAutoincrement).toEqualTypeOf<true>();
+		expectTypeOf(t.c._.isAutoincrement).toEqualTypeOf<true>();
+		expectTypeOf(t.d._.hasDefault).toEqualTypeOf<true>();
+		expectTypeOf(t.$inferInsert).toEqualTypeOf<{
+			a?: number;
+			b?: number | null;
+			c?: bigint | null;
+			d?: number | null;
+		}>();
+		expectTypeOf(integer().autoincrement()).toEqualTypeOf(integer().autoIncrement());
+		// @ts-expect-error not an integer type
+		varchar({ length: 1 }).autoincrement();
+		// @ts-expect-error not an integer type
+		double().autoincrement();
+	});
+
 	it('offers autoIncrement only on integer types', () => {
 		smallint().autoIncrement();
 		bigint({ mode: 'bigint' }).autoIncrement();
