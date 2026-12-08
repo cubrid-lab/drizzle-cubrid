@@ -328,7 +328,10 @@ jobs:
         env:
           TARBALL: ${{ needs.package.outputs.tarball }}
 
+      # Titled like every release before 0.4.0; the action would otherwise use
+      # the bare tag, which scripts/reconcile_historical_release_bodies.py refuses.
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          name: drizzle-cubrid ${{ github.ref_name }}
           generate_release_notes: true
