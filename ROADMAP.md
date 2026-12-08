@@ -75,10 +75,11 @@ Maintainer decisions; each item says when it is made.
   forms. Tracked in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306).
 - **In 1.0:** remove `CubridRemovedExportError` and the `RemovedFromRoot`
   type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)),
-  and raise the `cubrid-client` peer floor to `>=1.5.0`, implementing typed-bind
-  streaming ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
-  [ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)). Neither is
-  done before 1.0.
+  and raise the `cubrid-client` peer floor to `>=1.5.0`
+  ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)). Neither is
+  done before 1.0. The floor raise unblocks typed-bind streaming
+  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)); this
+  decision does not schedule it.
 - **Design sign-off:** the design-first, setup, Node 18 and TDD-contract items
   that have evidence are signed; the CUBRID-only items are signed on the 1.0
   candidate ([DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)).

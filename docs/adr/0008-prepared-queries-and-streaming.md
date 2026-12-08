@@ -38,10 +38,11 @@ cubrid-client 1.5.0 added `stream()` to transaction clients (cubrid-client #315)
 
 ### Maintainer decision 2026-12-08 (#298)
 
-1.0 raises the `cubrid-client` peer floor to `>=1.5.0` and implements #298 in
-that release: `iterator()` under `binding: 'prepared'` then streams with typed
-binds, as decision 4a's revisit describes. Neither change is made before 1.0;
-until then the floor stays at 1.4.0 and decision 4a applies unchanged.
+1.0 raises the `cubrid-client` peer floor to `>=1.5.0`. The raise unblocks
+#298, typed-bind streaming under `binding: 'prepared'` (decision 4a's revisit),
+because every supported cubrid-client then honors `stream()`'s `binding`
+option. This decision does not schedule #298 itself or change decision 4a.
+Until 1.0 the floor stays at 1.4.0.
 
 ## Alternatives considered
 

@@ -74,3 +74,9 @@ describes the proposal.
   "keep #100 open" instruction above no longer applies.
 - **2026-12-07:** The unchecked acceptance criteria above are not re-evaluated
   here. [DESIGN_SIGNOFF.md](../DESIGN_SIGNOFF.md) is still not signed off.
+- **2026-12-08:** The maintainer signed part of
+  [DESIGN_SIGNOFF.md](../DESIGN_SIGNOFF.md): its project setup section has 5
+  of 7 boxes checked, each naming its evidence. The developer-guidance
+  consistency box and the approval of the `drizzle-orm` range and the 1.0
+  TypeScript API stay open, so setup is not fully signed off. The unchecked
+  acceptance criteria of this ADR are still not re-evaluated here.

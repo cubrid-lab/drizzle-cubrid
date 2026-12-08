@@ -85,10 +85,11 @@ floor (1.4.0, read from `peerDependencies`); see
 [What is verified](#what-is-verified-and-what-is-not).
 
 **Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 raises the floor
-to `>=1.5.0`, together with typed-bind streaming
+to `>=1.5.0`. That unblocks typed-bind streaming
 ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
-[ADR 0008](adr/0008-prepared-queries-and-streaming.md)). Until then the
-declared floor stays 1.4.0, as the table above measures it.
+[ADR 0008](adr/0008-prepared-queries-and-streaming.md)), which is not
+scheduled by this decision. Until then the declared floor stays 1.4.0, as the
+table above measures it.
 
 ## CUBRID server versions
 

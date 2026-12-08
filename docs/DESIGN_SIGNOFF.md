@@ -2,7 +2,7 @@
 
 > **Status: partly signed off (maintainer decision, 2026-12-08).** The maintainer signed the design-first, project setup, Node 18 and TDD-contract items that have evidence; each checked box below names its evidence. Unchecked boxes in those sections have no evidence yet and stay open, by the same decision. The CUBRID-only final acceptance items are signed on the 1.0 candidate, not now. ADR 0001 (release governance) and the native architecture ADR 0003 were accepted on 2026-11-13 (#225), and ADR 0002, 0004, 0005, 0006, 0008, 0009 and 0010 on 2026-11-20 ([#260](https://github.com/cubrid-lab/drizzle-cubrid/pull/260)). Accepting an ADR approves its direction, not this checklist.
 >
-> **Evidence used.** [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676) on `main` at `5875e1e` (2026-12-07): every job passed (lint and format, boundary, Node 20 and 22 type check, build and coverage, lowest `drizzle-orm`, live CUBRID 11.4, CUBRID 11.4 fault injection, packed package, Node 18 packed consumer, packed live suite with locked and floor peers, CI gate). [publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930) for the `v0.3.3` tag (2026-12-07): every release gate passed before `Publish the tested tarball`, including the Node 18 consumer, the release candidate on live CUBRID 11.4 with locked and floor peers, and the Cookbook recipes. A local run on 2026-12-08 at the same commit, from `npm ci` in a fresh worktree on Node 24.14.0 and npm 11.9.0: `npm run lint`, `npm run typecheck` and `npm run build` passed, and `vitest run --coverage` passed 924 tests in 36 files with no type errors (statements 99.14%, branches 96.65%, functions 99.69%, lines 99.6%).
+> **Evidence used.** [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676) on `main` at `5875e1e` (2026-12-07): every selected job passed (lint and format, boundary, Node 20 and 22 type check, build and coverage, lowest `drizzle-orm`, live CUBRID 11.4, CUBRID 11.4 fault injection, packed package, Node 18 packed consumer, packed live suite with locked and floor peers, CI gate). [publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930) for the `v0.3.3` tag (2026-12-07): every release gate passed before `Publish the tested tarball`, including the Node 18 consumer, the release candidate on live CUBRID 11.4 with locked and floor peers, and the Cookbook recipes. A local run on 2026-12-08 at the same commit, from `npm ci` in a fresh worktree on Node 24.14.0 and npm 11.9.0: `npm run lint`, `npm run typecheck` and `npm run build` passed, and `vitest run --coverage` passed 924 tests in 36 files with no type errors (statements 99.14%, branches 96.65%, functions 99.69%, lines 99.6%).
 
 ## CUBRID-only final acceptance (mandatory, not yet passed)
 
@@ -43,8 +43,10 @@ These are **not completed** merely because the files are written. If setup is bl
 
 - [x] All planned `drizzle-cubrid@1.x` releases retain `engines.node >=18`; the Node 22 development toolchain is not a reason to raise that floor.
   *Evidence:* accepted [ADR 0006](adr/0006-node-18-support-through-1x.md) (#260); `engines.node` is `>=18.0.0` in `package.json`.
-- [x] Verify **packed adapter ESM/CJS runtime on Node 18**, together with the actually supported `cubrid-client@1.x` and `drizzle-orm` peer versions; TypeScript/Vitest running on Node 22 is a separate test tier.
-  *Evidence:* `Node 18 packed-package consumer` ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)) and `Node 18 consumer of the release candidate` ([publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930)), with the lockfile peers only. The peer floors on Node 18, and Node 18 against a live server, are not tested ([COMPATIBILITY.md](COMPATIBILITY.md#what-is-verified-and-what-is-not)).
+- [x] Verify **packed adapter ESM/CJS runtime on Node 18** with the lockfile `cubrid-client@1.x` and `drizzle-orm` peer versions; TypeScript/Vitest running on Node 22 is a separate test tier.
+  *Evidence:* `Node 18 packed-package consumer` ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)) and `Node 18 consumer of the release candidate` ([publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930)), both with the lockfile peers.
+- [ ] Verify **packed adapter ESM/CJS runtime on Node 18** with the floors of the supported `cubrid-client@1.x` and `drizzle-orm` peer ranges.
+  *Open:* the peer floors on Node 18, and Node 18 against a live server, are not tested ([COMPATIBILITY.md](COMPATIBILITY.md#what-is-verified-and-what-is-not)).
 - [x] The CI design prevents a Node 18 failure from hiding modern-Node results, and release gates fail closed if Node 18 consumer evidence is missing.
   *Evidence:* `node18-consumer` is a job of its own in `ci.yml`, separate from the Node 20 and 22 jobs; `CI gate` fails when a selected job is missing, skipped, cancelled or failed; the publish job in `publish.yml` needs `node18-consumer`.
 - [x] Node 18 removal is **a future 2.0 MAJOR consideration only**, requiring reviewed migration notes and an independent compatibility decision. See [ADR 0006](adr/0006-node-18-support-through-1x.md).
@@ -129,9 +131,10 @@ checked the evidenced items of 2 to 5 and decided that item 1 is signed on the
    1.0 candidate.
 2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
    lint and test results recorded rather than commands.
-3. **Node.js 18 through 1.x** (4 boxes). CI job `node18-consumer` is evidence
-   for the packed ESM/CJS runtime box only, and only with the peer versions it
-   installs. It does not by itself show the other three.
+3. **Node.js 18 through 1.x** (5 boxes). CI job `node18-consumer` is evidence
+   for the packed ESM/CJS runtime box with the lockfile peers only, the peer
+   versions it installs; the peer-floor box stays open. It does not by itself
+   show the other three.
 4. **Design-first gate** (10 boxes), including **Review approval**.
 5. **TDD acceptance cases**: the five proposed test contracts in the table,
    as the test contract.
