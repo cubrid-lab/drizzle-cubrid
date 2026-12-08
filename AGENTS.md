@@ -31,7 +31,8 @@ modules ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)), with no
 MySQL or other foreign-database implementation
 ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). The
 `cubrid-client` TypeScript package is the standard driver; `drizzle()` accepts
-any client that structurally satisfies `CubridNativeClient`. The earlier API built
+any client that structurally satisfies `CubridNativeClient`, but a client without
+`queryPrepared()` needs `drizzle(client, { binding: 'literal' })`. The earlier API built
 on Drizzle's `mysql-core` classes is deprecated and kept only at
 `drizzle-cubrid/legacy` until 1.0
 ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
@@ -327,7 +328,8 @@ Further measured behavior is listed under
 ### Connecting
 
 drizzle-cubrid takes a client object, normally a `cubrid-client` client or pool
-(any `CubridNativeClient` is accepted); it has no connection URL of its own:
+(any `CubridNativeClient` is accepted, but a client without `queryPrepared()`
+needs `drizzle(client, { binding: 'literal' })`); it has no connection URL of its own:
 
 ```ts
 import { createClient } from 'cubrid-client';
