@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 # Release gate (#164, docs/RELEASE_POLICY.md): the tarball is built and packed
-# once, tested by live CUBRID 11.4 consumers and on Node 18, and that same file
+# once, tested by live CUBRID 11.4 and 11.2 consumers and on Node 18, and that same file
 # is published. Nothing is published unless every required job passed.
 jobs:
   test:
@@ -124,7 +124,7 @@ jobs:
           retention-days: 30
 
   live-cubrid:
-    name: Release candidate on live CUBRID 11.4 (${{ matrix.peers }} peers)
+    name: Release candidate on live CUBRID ${{ matrix.cubrid }} (${{ matrix.peers }} peers)
     needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -132,12 +132,19 @@ jobs:
       fail-fast: false
       # locked: the package-lock.json versions of drizzle-orm and cubrid-client;
       # floor: the lowest versions the peer ranges in package.json admit.
+      # cubrid: the 1.0 server versions (docs/COMPATIBILITY.md). Keep each
+      # digest the same as the packed-live-cubrid job in ci.yml.
       matrix:
         peers: [locked, floor]
+        cubrid: ['11.4', '11.2']
+        include:
+          - cubrid: '11.4'
+            image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+          - cubrid: '11.2'
+            image: cubrid/cubrid:11.2@sha256:bbf8622a60496060cfb96095f01df27e9b2236de6d254998ecbcf05fdbe8345d
     services:
       cubrid:
-        # Keep this digest the same as the Live CUBRID 11.4 job in ci.yml.
-        image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+        image: ${{ matrix.image }}
         env:
           CUBRID_DB: testdb
         ports:
@@ -146,7 +153,7 @@ jobs:
       CUBRID_TEST_HOST: 127.0.0.1
       CUBRID_TEST_PORT: 33000
       CUBRID_TEST_DATABASE: testdb
-      CUBRID_TEST_EXPECT_VERSION: '11.4'
+      CUBRID_TEST_EXPECT_VERSION: ${{ matrix.cubrid }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,7 +200,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: release-live-evidence-${{ matrix.peers }}
+          name: release-live-evidence-${{ matrix.cubrid }}-${{ matrix.peers }}
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: error
           retention-days: 90

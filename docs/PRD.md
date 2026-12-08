@@ -33,7 +33,8 @@ CUBRID types and codecs; `select()` with joins, subqueries and set operations;
 `insert()`/`update()`/`delete()` with `$returningId()`; transactions with
 savepoints; relational queries with `with`; `prepare()`; `iterator()`
 streaming; and an applier of CUBRID SQL migrations with an initial-schema
-generator. Each is covered by the live CUBRID 11.4 suite. Moving from the 0.x
+generator. Each is covered by the live suite, which runs on CUBRID 11.4 and, on
+the packed tarball, 11.2. Moving from the 0.x
 API: [MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md).
 
 ```typescript
@@ -110,7 +111,8 @@ The published 0.2.1 predates the fixes listed under *Unreleased* in the
 - Offline unit tests with a 95% coverage gate (`npm test`). They mock parts of
   `drizzle-orm` and `cubrid-client` and are not database evidence.
 - A live suite, `tests/integration.test.ts` (`npm run integration`), runs in CI
-  against CUBRID 11.4 only. It covers transactions, joins, write metadata,
+  against CUBRID 11.4 on the source tree, and against CUBRID 11.4 and 11.2 on
+  the packed tarball. It covers transactions, joins, write metadata,
   relational queries without `with`, collections, both binding modes, date and
   time columns, and the replacements for refused SQL. Other server versions
   are unverified ([#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164)).
@@ -174,7 +176,8 @@ const products = cubridTable('products', {
 The CUBRID-native dialect replaces the MySQL-derived classes
 ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155); ADR 0003,
 ADR 0007, ADR 0008, ADR 0009, ADR 0010). Implemented means merged with unit
-and live CUBRID 11.4 tests; it does not mean signed off for 1.0
+and live CUBRID tests (see [Verification](#verification) for which server
+versions run them); it does not mean signed off for 1.0
 ([DESIGN_SIGNOFF.md](DESIGN_SIGNOFF.md)).
 
 | Item | Status | Issue |
@@ -189,12 +192,11 @@ and live CUBRID 11.4 tests; it does not mean signed off for 1.0
 | CUBRID-native schema migrations (no Drizzle Kit MySQL mode) | Applier and initial `CREATE TABLE` generation implemented, experimental ([ADR 0009](adr/0009-cubrid-native-migrations.md)); schema diffing and `ALTER` generation open | [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163) |
 | Prepared-query reuse and streaming | Implemented (ADR 0008); streaming inside transactions and of relational queries refused | [#165](https://github.com/cubrid-lab/drizzle-cubrid/issues/165) |
 | Native dialect as the root entry; 0.x API deprecated | From 0.3 (ADR 0010); 0.x removed in 1.0 | [#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155) |
-| Real-server verification beyond CUBRID 11.4 | Open | [#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164) |
+| Real-server verification on CUBRID 11.2 as well as 11.4 | In CI: packed-tarball live suite and fault injection; the source-tree live suite runs on 11.4 only | [#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164) |
 | CUBRID-only dialect boundary enforcement | Guard in CI; the 0.x baseline goes to zero when `drizzle-cubrid/legacy` is removed in 1.0 | [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192) |
 
 Remaining goals: CUBRID-specific DML such as `MERGE INTO` where verified,
-schema diffing and `ALTER` generation, live tests for every supported server
-version, and removal of the 0.x API in 1.0.
+schema diffing and `ALTER` generation, and removal of the 0.x API in 1.0.
 
 ## Non-Goals
 
@@ -210,7 +212,9 @@ version, and removal of the 0.x API in 1.0.
 - Biome lint with no warnings
 - ESM + CJS dual output via tsup
 - CI: lint, type check, unit tests, lowest supported `drizzle-orm`, Node 18
-  packed-package consumer, live CUBRID 11.4 suite ([CI_VALIDATION.md](CI_VALIDATION.md))
+  packed-package consumer, live suite (source tree on CUBRID 11.4, packed
+  tarball on 11.4 and 11.2), fault injection on 11.4 and 11.2
+  ([CI_VALIDATION.md](CI_VALIDATION.md))
 
 ---
 

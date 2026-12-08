@@ -104,8 +104,8 @@ CUBRID_TEST_HOST=127.0.0.1 npm run integration
 `tests/integration.test.ts` reads `CUBRID_TEST_HOST` (required), `CUBRID_TEST_PORT`,
 `CUBRID_TEST_DATABASE`, `CUBRID_TEST_USER` and `CUBRID_TEST_PASSWORD`. Without a host
 it fails instead of skipping. It creates uniquely named tables and drops them at
-the end. CI runs it on every code change in the **Live CUBRID 11.4** job, which
-also fails if any test was skipped. Mock-only unit tests are not database
+the end. CI runs it on every code change in the **Live CUBRID 11.4** job, and on
+the packed tarball on CUBRID 11.4 and 11.2; each fails if any test was skipped. Mock-only unit tests are not database
 evidence; cover database behavior here.
 
 Fault-injection tests (`tests/faults.test.ts`, `npm run integration:faults`)
@@ -118,7 +118,8 @@ CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_CONTAINER=cubrid-test npm run integration
 
 They fail instead of skipping without `CUBRID_TEST_HOST`, `CUBRID_TEST_CONTAINER`
 or the Docker CLI, take about a minute, and run in CI in the **CUBRID 11.4
-fault injection** job on a container of their own. Do not point them at a
+fault injection** and **CUBRID 11.2 fault injection** jobs, each on a container
+of its own. Do not point them at a
 server other tests are using.
 
 Add a live test for any change to SQL generation, row mapping, transactions or

@@ -16,6 +16,9 @@
 // proxy that cuts or stalls connections at an exact request without touching
 // the server; Docker is used only where the server itself has to fail.
 import { execFile, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import {
 	type CubridPool,
@@ -216,6 +219,22 @@ const isStatement: RequestMatcher = (payload) =>
 	payload[0] === CAS_FUNCTION.EXECUTE || payload[0] === CAS_FUNCTION.PREPARE_AND_EXECUTE;
 
 let proxy: FaultProxy;
+/** The server's `version()`, read in beforeAll. */
+let serverVersion = '';
+
+// cubrid-client does not export ./package.json; read it next to the resolved
+// entry, as tests/integration.test.ts does.
+const [clientMajor = 0, clientMinor = 0, clientPatch = 0] = (
+	JSON.parse(
+		readFileSync(join(dirname(createRequire(import.meta.url).resolve('cubrid-client')), '..', 'package.json'), 'utf8'),
+	) as { version: string }
+).version
+	.split('.')
+	// parseInt drops a prerelease or build suffix ("1-rc" is 1).
+	.map((part) => Number.parseInt(part, 10));
+/** cubrid-client 1.7.1 and later classify -199 as 'connection-lost' (cubrid-lab/cubrid-client#362). */
+const clientClassifies199 =
+	clientMajor > 1 || (clientMajor === 1 && (clientMinor > 7 || (clientMinor === 7 && clientPatch >= 1)));
 const pools: CubridPool[] = [];
 
 /** A pool whose connections go through the fault proxy; closed after the test. */
@@ -249,6 +268,7 @@ async function expectRecovered(pool: CubridPool, proxied: boolean): Promise<void
 beforeAll(async () => {
 	const [row] = await fresh<{ v: string }>('SELECT version() AS v');
 	console.log(`CUBRID server version: ${row?.v}`);
+	serverVersion = row?.v ?? '';
 	const expected = process.env.CUBRID_TEST_EXPECT_VERSION;
 	if (expected && !row?.v.startsWith(expected)) {
 		throw new Error(`CUBRID server version ${row?.v} does not start with CUBRID_TEST_EXPECT_VERSION=${expected}`);
@@ -403,12 +423,22 @@ describe('a connection lost in the middle of a transaction', () => {
 			}),
 		);
 		log('server restart mid-transaction', { ...shape(outcome.error), ms: outcome.ms - restartMs, restartMs });
-		// The CAS reconnects to the new server, but not inside a transaction: the
-		// next statement fails with -224 "A database has not been restarted",
-		// which cubrid-client 1.4.0 leaves without a kind and 1.5.0 and later classify
-		// as 'connection-lost' (see docs/NATIVE_API.md).
-		expect(outcome.error).toMatchObject({ name: 'TransactionError', code: -224, outcomeUnknown: false });
-		expect([undefined, 'connection-lost']).toContain((outcome.error as { kind?: string }).kind);
+		// The CAS reconnects to the new server, but not inside a transaction, and
+		// the next statement fails with a code that depends on the server version
+		// (see docs/NATIVE_API.md). On 11.2 it is -199 "Server no longer responding"
+		// (ER_NET_SERVER_CRASHED), which cubrid-client classifies as
+		// 'connection-lost' from 1.7.1 and leaves without a kind before. On 11.4 it
+		// is -224 "A database has not been restarted", which cubrid-client 1.4.0
+		// leaves without a kind and 1.5.0 and later classify as 'connection-lost'.
+		if (serverVersion.startsWith('11.2.')) {
+			expect(outcome.error).toMatchObject({ name: 'TransactionError', code: -199, outcomeUnknown: false });
+			expect((outcome.error as { kind?: string }).kind).toBe(clientClassifies199 ? 'connection-lost' : undefined);
+		} else if (serverVersion.startsWith('11.4.')) {
+			expect(outcome.error).toMatchObject({ name: 'TransactionError', code: -224, outcomeUnknown: false });
+			expect([undefined, 'connection-lost']).toContain((outcome.error as { kind?: string }).kind);
+		} else {
+			expect.fail(`no expected restart outcome for CUBRID server version "${serverVersion}"`);
+		}
 		expect(await persisted()).toEqual([]);
 		await db.insert(items).values({ id: 3, label: 'after' });
 		expect(await persisted()).toEqual([{ id: 3, label: 'after' }]);

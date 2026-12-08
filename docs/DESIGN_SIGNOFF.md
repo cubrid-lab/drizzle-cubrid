@@ -29,7 +29,7 @@ This mandate applies even if a foreign-dialect compatibility path would make an 
 - [x] **Read-only setup checks executed:** record **actual** build/type/lint/unit results, not command examples; all known missing config/scripts have explicit blockers.
   *Evidence:* the results recorded under **Evidence used** at the top of this file.
 - [x] **Real DB harness decided:** identify a disposable real CUBRID service and concrete test selection, or mark missing harness as blocked. A Docker healthcheck, fake broker or zero/fully skipped suite is not evidence.
-  *Evidence:* `tests/integration.test.ts` against a disposable `cubrid/cubrid:11.4` container pinned by digest, failing without `CUBRID_TEST_HOST`; `scripts/check-live-results.mjs` fails the job on zero, failed or skipped tests (`Live CUBRID 11.4`, [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)). It covers CUBRID 11.4 only; 11.2 is not in CI yet ([COMPATIBILITY.md](COMPATIBILITY.md#cubrid-server-versions)).
+  *Evidence:* `tests/integration.test.ts` against a disposable `cubrid/cubrid:11.4` container pinned by digest, failing without `CUBRID_TEST_HOST`; `scripts/check-live-results.mjs` fails the job on zero, failed or skipped tests (`Live CUBRID 11.4`, [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)). The same gate applies to the CUBRID 11.2 lanes (packed live suite and fault injection, image pinned by digest) ([COMPATIBILITY.md](COMPATIBILITY.md#cubrid-server-versions)).
 - [x] **External package consumer planned:** packed ESM/CJS/TypeScript npm consumer checks, with release preflight separate from initial setup.
   *Evidence:* `scripts/packed-exports-smoke.cjs`, `scripts/packed-types-check.mjs` and `scripts/packed-live.mjs` run on the packed tarball in CI, and again in `publish.yml` on the tag's tarball before publishing ([publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930)).
 - [ ] **Repository developer guidance consistent:** README, CONTRIBUTING, AGENTS, tooling and CI refer to commands that actually exist and do not silently raise the supported runtime floor.
@@ -69,7 +69,7 @@ Before implementation changes are treated as approved, establish each of the fol
 - [ ] **Security and operations:** credentials/log redaction, timeout limits, resource bounds, cancellation behavior and diagnostics.
   *Open:* no document in this repository states the adapter's contract for redacting values in logged statements or its timeout limits.
 - [ ] **Verification design:** red/green cases (below), real CUBRID versions, non-vacuous failure gate, independent JDBC semantic comparison when appropriate.
-  *Open:* the failure gate and the 11.4 lanes exist, but CUBRID 11.2, a 1.0 target, has no live lane yet.
+  *Open:* the failure gate and the live lanes exist for both 1.0 server versions, 11.4 and 11.2 (the 11.2 lanes since the change that added them, after the evidence run above); the box waits for the maintainer's sign-off on a `main` CI run that includes the 11.2 lanes.
 - [ ] **Release readiness:** published package and supported consumer matrix, reviewed release notes, stable 1.0 exit conditions.
   *Open:* belongs to the 1.0 candidate.
 - [x] **Upstream feasibility:** independently verify third-party ORM public extension APIs and unsupported methods before committing to architecture.

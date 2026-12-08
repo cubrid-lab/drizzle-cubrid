@@ -28,7 +28,7 @@ SQL-file migrator with an initial-schema generator
 ([#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163),
 [MIGRATIONS.md](docs/MIGRATIONS.md)). Streaming inside `db.transaction()` and
 of relational queries is refused ([NATIVE_API.md](docs/NATIVE_API.md#streaming)).
-All of it is live-tested on CUBRID 11.4 only.
+All of it is live-tested on CUBRID 11.4 and, on the packed tarball, 11.2.
 
 ## Released — 0.3.x — Native dialect at the root
 
@@ -64,10 +64,6 @@ The native API is released but not frozen. These remain open:
   foreign-dialect baseline is empty, on the reviewed 1.0 candidate, as
   [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides. Not
   done in a 0.3 patch.
-- **CUBRID 11.2 evidence:** 11.2 is a 1.0 target that is not yet in CI.
-  The release policy's matrix rule applies to it as to every advertised
-  version ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#mandatory-live-cubrid-release-verification),
-  [COMPATIBILITY.md](docs/COMPATIBILITY.md#cubrid-server-versions)).
 - **Release checks:** the existing source, packed-package, Node 18,
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
@@ -111,4 +107,4 @@ These are plans, not shipped features; see the
 
 ## Compatibility
 
-Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. 1.0 targets CUBRID 11.2 and 11.4; only 11.4 is tested so far. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).
+Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. 1.0 targets CUBRID 11.2 and 11.4; both are tested in CI. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).
