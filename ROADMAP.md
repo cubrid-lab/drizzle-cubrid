@@ -8,16 +8,16 @@
 
 - 📋 [GitHub Milestones](https://github.com/cubrid-lab/drizzle-cubrid/milestones)
 
-## Released — 0.3.x — Native dialect at the root
+## Pending publication — 0.4.0 — drizzle-orm's spellings
 
-- `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
-  stays as an alias through 1.x, and `drizzle-cubrid/migrator` joins
-  `drizzle-cubrid/native/migrator` ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md))
-- The MySQL-based 0.x API moves to `drizzle-cubrid/legacy`, deprecated with a
-  one-time `DRIZZLE_CUBRID_LEGACY` warning ([migration guide](docs/MIGRATING_FROM_0X.md))
-- Released in the 0.3.x line. `v0.3.0` was tagged but never published to npm;
-  0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
-  [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
+- `.autoincrement()` on `smallint`, `integer`/`int` and `bigint`, the name
+  drizzle-orm's builders use; `.autoIncrement()` stays as a `@deprecated`
+  alias through 1.x
+- `drizzle({ client, ...config })`, the form drizzle-orm's drivers accept,
+  alongside `drizzle(client, config?)`; no connection or URL forms
+  ([#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306))
+- Both are additive: peer ranges, exports and migration files are unchanged
+  from 0.3.3. See the [release notes](docs/releases/v0.4.0.md)
 
 As of 0.3.3, the released native API also provides tables, column codecs, indexes and foreign
 keys, SELECT/JOIN/DML, transactions with savepoints, relational queries with
@@ -29,6 +29,17 @@ SQL-file migrator with an initial-schema generator
 [MIGRATIONS.md](docs/MIGRATIONS.md)). Streaming inside `db.transaction()` and
 of relational queries is refused ([NATIVE_API.md](docs/NATIVE_API.md#streaming)).
 All of it is live-tested on CUBRID 11.4 and, on the packed tarball, 11.2.
+
+## Released — 0.3.x — Native dialect at the root
+
+- `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
+  stays as an alias through 1.x, and `drizzle-cubrid/migrator` joins
+  `drizzle-cubrid/native/migrator` ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md))
+- The MySQL-based 0.x API moves to `drizzle-cubrid/legacy`, deprecated with a
+  one-time `DRIZZLE_CUBRID_LEGACY` warning ([migration guide](docs/MIGRATING_FROM_0X.md))
+- Released in the 0.3.x line. `v0.3.0` was tagged but never published to npm;
+  0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
+  [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
 
 ## Outstanding before v1.0.0
 
@@ -68,7 +79,7 @@ Maintainer decisions; each item says when it is made.
 - **Before 1.0, non-breaking:** `.autoincrement()`, the name drizzle-orm's
   builders use, with `.autoIncrement()` kept as a `@deprecated` alias through
   1.x; and the `drizzle({ client, ...config })` form. No connection or URL
-  forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), not yet released.
+  forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), pending publication in 0.4.0.
 - **In 1.0:** remove `CubridRemovedExportError` and the `RemovedFromRoot`
   type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)),
   and raise the `cubrid-client` peer floor to `>=1.5.0`

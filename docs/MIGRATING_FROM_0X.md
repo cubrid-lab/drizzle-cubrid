@@ -10,18 +10,21 @@ but never published to npm. The 0.x API, built on Drizzle's MySQL classes, moved
 | --- | --- | --- | --- |
 | 0.2.x | 0.x API (MySQL-based) | — (not in any published 0.2.x) | — |
 | **0.3.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
+| **0.4.x** | **Native API** | Alias of the root (same module) | 0.x API, deprecated, warns once |
 | 1.x | Native API | Alias of the root, kept through 1.x | **Removed** |
 
-There are two steps. Step 1 keeps your application running on 0.3 without
+0.4.0 is pending publication: until it is on npm, install 0.3.x.
+
+There are two steps. Step 1 keeps your application running on 0.3 or 0.4 without
 touching your code beyond imports. Step 2 moves it to the native API before
 1.0.
 
 No published release has both the 0.x root and `drizzle-cubrid/native`, so
-from 0.2.x either upgrade to 0.3.x (0.3.1 or later) and do step 1 then step 2,
+from 0.2.x either upgrade to 0.3.x (0.3.1 or later) or 0.4.x and do step 1 then step 2,
 or do step 2 directly. 1.x has no 0.x API: an upgrade from 0.2.x to 1.x needs
 step 2 first.
 
-## Step 1: keep the 0.x API on 0.3 (one import change)
+## Step 1: keep the 0.x API on 0.3 or 0.4 (one import change)
 
 Replace every `'drizzle-cubrid'` import of the 0.x API with
 `'drizzle-cubrid/legacy'`. Names, objects and behaviour are unchanged.
@@ -83,9 +86,9 @@ one.
 
 ### Imports
 
-| 0.x (`drizzle-cubrid` ≤ 0.2, `drizzle-cubrid/legacy` in 0.3) | Native (`drizzle-cubrid` ≥ 0.3) |
+| 0.x (`drizzle-cubrid` ≤ 0.2, `drizzle-cubrid/legacy` in 0.3 and 0.4) | Native (`drizzle-cubrid` ≥ 0.3) |
 | --- | --- |
-| `drizzle(client, { schema, mode, binding, logger })` | `drizzle(client, { schema, binding, logger, relationalReads })` or `drizzle({ client, schema, … })`; there is no `mode`, and no `connection` |
+| `drizzle(client, { schema, mode, binding, logger })` | `drizzle(client, { schema, binding, logger, relationalReads })` or, from 0.4.0, `drizzle({ client, schema, … })`; there is no `mode`, and no `connection` |
 | `CubridDatabase`, `CubridSession`, `CubridTransaction` | Same names, native classes |
 | `CubridPreparedQuery` | `prepare()` returns `CubridPreparedSelect`, `CubridPreparedWrite` or `CubridPreparedRelationalQuery` |
 | `CubridQueryable` (client type) | `CubridNativeClient` |
@@ -98,7 +101,7 @@ one.
 | `smallint`, `bigint('x', { mode })`, `decimal`, `float`, `double`, `char`, `varchar`, `boolean` | Same names; options below |
 | `tinyint` | `smallint()` (CUBRID has no 8-bit integer) |
 | `mediumint` | `integer()` |
-| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()`. The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
+| `serial` | `bigint({ mode: 'bigint' }).primaryKey().autoincrement()` (`.autoIncrement()` on 0.3.x). The TypeScript type changes from `number` to `bigint` (use `mode: 'number'` to keep `number`, exact only up to 2^53 − 1), and MySQL's `SERIAL` also meant `UNSIGNED` and `UNIQUE`: CUBRID has no unsigned integers, and a primary key is already unique |
 | `year` | `smallint()` |
 | `real` | `double()` |
 | `text`, `tinytext`, `mediumtext`, `longtext` | `string()` (`STRING`) or `varchar({ length })` |
@@ -133,7 +136,7 @@ one.
 - **Column names.** A native builder called without a name uses its key in
   the table (`id: integer()` is column `id`). Pass the name first when it
   differs (`createdAt: timestamp('created_at')`).
-- **`.autoincrement()` stays `.autoincrement()`**, on `smallint`,
+- **`.autoincrement()` stays `.autoincrement()`** from 0.4.0, on `smallint`,
   `integer`/`int` and `bigint`, as in drizzle-orm. The 0.3 native API spelled
   it `.autoIncrement()`; that spelling still works as a deprecated alias
   through 1.x.
@@ -237,7 +240,7 @@ the native entry does not use them.
 
 ### Checklist
 
-1. Install 0.3.x (0.3.1 or later) and change `'drizzle-cubrid'` imports to
+1. Install 0.3.x (0.3.1 or later) or 0.4.x and change `'drizzle-cubrid'` imports to
    `'drizzle-cubrid/legacy'` (step 1). Run your tests.
 2. Rewrite one schema module at a time with the native builders and import
    them from `'drizzle-cubrid'`. Queries over those tables must use the native
