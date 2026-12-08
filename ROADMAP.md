@@ -47,10 +47,9 @@ The native API is released but not frozen. These remain open:
 
 - **Maintainer decisions ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155)):**
   decided on 2026-12-08, see [Decided for 1.0](#decided-for-10-2026-12-08)
-  below. Still open: the rest of the 1.0 public API review, the
-  `drizzle-orm` peer range for the candidate, the stability contract of the
-  migrator and `generateInitialMigration()`, and the design sign-off items
-  that have no evidence yet ([DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)).
+  below. Still open: the rest of the 1.0 public API review, and the design
+  sign-off items that have no evidence yet
+  ([DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)).
   Closed implementation issues and accepted ADRs are not sign-off. #155 also
   tracks accepting the [0.x migration guide](docs/MIGRATING_FROM_0X.md)'s
   guidance for the legacy manual-transaction fallback (documented in #303),
@@ -70,7 +69,8 @@ The native API is released but not frozen. These remain open:
 
 ### Decided for 1.0 (2026-12-08)
 
-Maintainer decisions; each item says when it is made.
+Maintainer decisions; each item says when it is made, or that it is not made
+yet. A decision recorded here is not an implementation.
 
 - **Supported server versions:** CUBRID 11.2 and 11.4. 10.2 and 11.0 are not
   supported targets; 10.2 has a known composite-key limitation
@@ -81,22 +81,54 @@ Maintainer decisions; each item says when it is made.
   1.x; and the `drizzle({ client, ...config })` form. No connection or URL
   forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), released in 0.4.0.
 - **In 1.0:** remove `CubridRemovedExportError` and the `RemovedFromRoot`
-  type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)),
-  and raise the `cubrid-client` peer floor to `>=1.5.0`
-  ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)). Neither is
-  done before 1.0. The floor raise unblocks typed-bind streaming
-  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)); this
-  decision does not schedule it.
+  type, and the deprecated inference of isolation support from a
+  `transaction()` that declares two or more parameters
+  ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)).
+  None is done before 1.0.
+- **`cubrid-client` floor for 1.0:** `>=1.7.1 <2.0.0` (this replaces the
+  earlier `>=1.5.0`), confirmed only once a CI run with 1.7.1 as the
+  lockfile version passes on CUBRID 11.4 and 11.2. [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)
+  made 1.7.1 the lockfile version, and the `main` push run on its merge commit
+  `95f56e8`, [CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146), passed every selected
+  job on 11.4 and 11.2. Confirming the floor is the maintainer's step; the
+  peer range stays `>=1.4.0 <2.0.0` until 1.0
+  ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)).
+- **Typed-bind streaming ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)) is in 1.0**,
+  with the contract that a custom client's `stream()` honors the `binding`
+  option it is given. Not implemented.
+- **`drizzle-orm` range for 1.0:** kept at `>=0.44.1 <0.46.0`. drizzle-orm
+  1.x most likely means a drizzle-cubrid 2.0
+  ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).
+- **Public API:** the constructors of exported classes are not covered by
+  SemVer ([ADR 0001](docs/adr/0001-release-governance.md#status-notes)).
+  The rest of the 1.0 API review is open.
+- **Migrator stable at 1.0:** file-name and numbering rules, checksum, record
+  and lock tables, record matching, one transaction per migration, the set of
+  refusals (no new refusal in 1.x), and `migrate()`'s signature, result and
+  error codes are frozen for 1.x. `generateInitialMigration()` is stable in
+  meaning, not in bytes
+  ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md#status-notes)).
+  [MIGRATIONS.md](docs/MIGRATIONS.md) does not state this yet.
+- **Release gate:** the Cookbook's minimum-peer leg for an adapter release
+  reads the `cubrid-client` floor from the candidate tarball's
+  `peerDependencies`. Open in
+  [cubrid-cookbook-typescript#6](https://github.com/cubrid-lab/cubrid-cookbook-typescript/pull/6);
+  this repository's workflows still pin the earlier Cookbook commit.
 - **Design sign-off:** the design-first, setup, Node 18 and TDD-contract items
   that have evidence are signed; the CUBRID-only items are signed on the 1.0
-  candidate ([DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)).
+  candidate ([DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)). Later on
+  2026-12-08, **Verification design** was signed on `main` CI run
+  [48010092747](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48010092747),
+  which includes the CUBRID 11.2 lanes, and the CUBRID-only box on Drizzle
+  primitives was reworded to state that the dialect relies on drizzle-orm
+  internals (it stays unchecked).
 
 ## Deferred
 
 Not part of the outstanding 1.0 work; each needs its own scope and evidence:
 
 - CUBRID server versions other than 11.2 and 11.4
-- Drizzle ORM 1.x
+- Drizzle ORM 1.x (most likely a drizzle-cubrid 2.0)
 - Schema diffing, `ALTER` generation, catalog reflection, and Drizzle Kit or
   Drizzle Studio (Drizzle Kit's MySQL mode is not a supported path)
 - Column builders for JSON, BLOB, CLOB, ENUM and zone-aware date types

@@ -4,8 +4,12 @@
 
 | Version | Status |
 |---------|--------|
-| 0.2.x   | ✅ Supported |
-| < 0.2   | ❌ Not Supported |
+| 1.x     | Supported once 1.0.0 is released (not released yet) |
+| 0.4.x   | ✅ Supported |
+| < 0.4   | ❌ Not supported |
+
+Decided by the maintainer on 2026-12-08. Whether 0.4.x stays supported after
+1.0.0 is released has not been decided.
 
 ## Reporting a Vulnerability
 

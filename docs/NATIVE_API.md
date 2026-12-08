@@ -952,8 +952,10 @@ So:
 - Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
   1.5.0) is not used while the peer range admits 1.4.0, which would run such
   a stream with literals without saying so
-  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). It is
-  revisited when the peer floor reaches 1.5.0.
+  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). The
+  maintainer decided on 2026-12-08 that 1.0 raises the floor to 1.7.1 and
+  streams with typed binds under `binding: 'prepared'`; not implemented yet
+  ([ADR 0008](adr/0008-prepared-queries-and-streaming.md)).
 
 | Behavior | Details |
 | --- | --- |

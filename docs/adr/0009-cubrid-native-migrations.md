@@ -94,3 +94,26 @@ Other statement kinds (`TRUNCATE`, `GRANT`, `CREATE USER`, stored routines, part
   an alias of the same files, kept through 1.x; `generateInitialMigration` is
   exported by the root, `drizzle-cubrid`. "The 0.x `drizzle-cubrid` entry" in
   decision 9 is now `drizzle-cubrid/legacy`. The decisions above are unchanged.
+- **2026-12-08, maintainer decision on the 1.0 stability contract:** the
+  migrator is **stable at 1.0**. Frozen for 1.x, so changing any of them
+  needs a 2.0:
+  - the file-name and numbering rules (decision 2);
+  - the checksum (decision 3: SHA-256 hex of the file without a leading BOM,
+    CRLF read as LF);
+  - the record table and the lock table, and how records are matched to
+    files (decisions 3, 4 and 7);
+  - one transaction per migration (decision 5);
+  - the set of refusals (decision 6): **no new refusal is added in 1.x**,
+    which bounds the consequence "Adding a rule can make an existing pending
+    file fail validation" to 2.0;
+  - the `migrate()` signature, its result and its error codes.
+
+  `generateInitialMigration()` (decision 8) is stable in **meaning, not in
+  bytes**: within 1.x, what the SQL it writes for a schema creates keeps its
+  meaning, but the exact text may change in a minor or patch release, so its
+  output is not to be compared byte for byte across versions.
+
+  This replaces the sentence "Like the rest of `drizzle-cubrid/native`, it can
+  change before 1.0" under Consequences for 1.x. Not yet implemented in the
+  docs: [MIGRATIONS.md](../MIGRATIONS.md) does not state the contract yet, and
+  no test pins the list above as frozen.
