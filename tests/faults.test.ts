@@ -230,7 +230,8 @@ const [clientMajor = 0, clientMinor = 0, clientPatch = 0] = (
 	) as { version: string }
 ).version
 	.split('.')
-	.map(Number);
+	// parseInt drops a prerelease or build suffix ("1-rc" is 1).
+	.map((part) => Number.parseInt(part, 10));
 /** cubrid-client 1.7.1 and later classify -199 as 'connection-lost' (cubrid-lab/cubrid-client#362). */
 const clientClassifies199 =
 	clientMajor > 1 || (clientMajor === 1 && (clientMinor > 7 || (clientMinor === 7 && clientPatch >= 1)));
@@ -424,7 +425,7 @@ describe('a connection lost in the middle of a transaction', () => {
 		log('server restart mid-transaction', { ...shape(outcome.error), ms: outcome.ms - restartMs, restartMs });
 		// The CAS reconnects to the new server, but not inside a transaction, and
 		// the next statement fails with a code that depends on the server version
-		// (see docs/NATIVE_API.md). On 11.2 it is -199 "server crashed"
+		// (see docs/NATIVE_API.md). On 11.2 it is -199 "Server no longer responding"
 		// (ER_NET_SERVER_CRASHED), which cubrid-client classifies as
 		// 'connection-lost' from 1.7.1 and leaves without a kind before. On 11.4 it
 		// is -224 "A database has not been restarted", which cubrid-client 1.4.0
@@ -432,9 +433,11 @@ describe('a connection lost in the middle of a transaction', () => {
 		if (serverVersion.startsWith('11.2.')) {
 			expect(outcome.error).toMatchObject({ name: 'TransactionError', code: -199, outcomeUnknown: false });
 			expect((outcome.error as { kind?: string }).kind).toBe(clientClassifies199 ? 'connection-lost' : undefined);
-		} else {
+		} else if (serverVersion.startsWith('11.4.')) {
 			expect(outcome.error).toMatchObject({ name: 'TransactionError', code: -224, outcomeUnknown: false });
 			expect([undefined, 'connection-lost']).toContain((outcome.error as { kind?: string }).kind);
+		} else {
+			expect.fail(`no expected restart outcome for CUBRID server version "${serverVersion}"`);
 		}
 		expect(await persisted()).toEqual([]);
 		await db.insert(items).values({ id: 3, label: 'after' });

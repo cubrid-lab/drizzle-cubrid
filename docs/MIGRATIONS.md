@@ -6,7 +6,7 @@
 > with the native API of `drizzle-cubrid`. The API can change in any release
 > before 1.0. Design and measured CUBRID behavior:
 > [ADR 0009](adr/0009-cubrid-native-migrations.md). Verified on CUBRID 11.4
-> only.
+> and 11.2 only (11.2 on the packed tarball).
 
 drizzle-cubrid applies migrations that are **CUBRID SQL files you keep in your
 repository**. It does not use drizzle-kit, in any dialect: drizzle-kit has no
@@ -17,7 +17,7 @@ rewrite SQL written for another database either; it refuses it.
 
 | | Status |
 | --- | --- |
-| Apply ordered `.sql` migrations: `migrate()` from `drizzle-cubrid/migrator` | ✅ Implemented, live-tested on CUBRID 11.4 |
+| Apply ordered `.sql` migrations: `migrate()` from `drizzle-cubrid/migrator` | ✅ Implemented, live-tested on CUBRID 11.4 and 11.2 (11.2 on the packed tarball) |
 | Record applied migrations with checksums; refuse edited, renamed or missing applied files | ✅ Implemented |
 | One transaction per migration; a successful rollback undoes the migration | ✅ Implemented (DDL rollback measured on 11.4) |
 | Concurrent `migrate()` calls apply each migration once | ✅ Implemented (lock row) |
@@ -31,7 +31,7 @@ rewrite SQL written for another database either; it refuses it.
 | drizzle-kit `generate`, `migrate`, `push`, `pull`, `studio` | ❌ Unsupported in every dialect |
 | Stored procedures and functions in migration files | ❌ Refused: create them outside `migrate()` |
 | Migrations for the deprecated 0.x API (`drizzle-cubrid/legacy`) | ❌ Not provided |
-| CUBRID versions other than 11.4 | ❌ Not tested |
+| CUBRID versions other than 11.4 and 11.2 (11.2 is tested on the packed tarball) | ❌ Not tested |
 
 ## Quick start
 

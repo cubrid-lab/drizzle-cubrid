@@ -269,7 +269,7 @@ try {
 | JSON, BLOB, CLOB, ENUM, zone-aware date types | ❌ No builder | See [Not supported](docs/NATIVE_API.md#not-supported-in-the-native-dialect) |
 | Native BOOLEAN | ❌ Not in CUBRID | `boolean()` is `SMALLINT` 1/0 |
 | FULL JOIN, LATERAL, `for('share')` | ❌ Not in CUBRID | Refused before sending ([Errors and refusals](docs/NATIVE_API.md#errors-and-refusals)) |
-| CUBRID versions other than 11.4 | ⚠️ Unverified | Only 11.4 runs in CI ([#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164)) |
+| CUBRID versions other than 11.4 and 11.2 | ⚠️ Unverified | Only 11.4 and 11.2 run in CI (11.2: packed live suite and fault injection) |
 
 ## Documentation
 

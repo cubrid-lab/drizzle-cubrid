@@ -79,9 +79,9 @@ Measured the same way with `npm install --no-save cubrid-client@<version>`
 | 1.4.0 | pass | 94 passed | transaction isolation checks from #185 | verified |
 | 1.6.0 | pass | 869 passed | live suite, packed live suite and fault injection in CI (the lockfile version) | verified |
 
-The 1.4.0 and 1.6.0 rows also hold on CUBRID 11.2: CI runs the packed live
-suite on 11.2 with both, and fault injection with 1.6.0
-([CUBRID server versions](#cubrid-server-versions)). cubrid-client 1.7.1 is
+The packed live suite (1.4.0 and 1.6.0) and fault injection (1.6.0) also run
+on CUBRID 11.2.
+See [CUBRID server versions](#cubrid-server-versions). cubrid-client 1.7.1 is
 not in CI; a local run on CUBRID 11.2 (2026-12-08) passed the live suite and
 the fault-injection suite with it (below).
 
