@@ -1,6 +1,6 @@
 # Product Requirements Document — drizzle-cubrid
 
-> **Implementation note (2026-11-19):** the CUBRID-native dialect (ADR 0003, ADR 0007) is implemented and, from 0.3, is the root entry `drizzle-cubrid` ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md), still pre-1.0). The MySQL-derived 0.x API moves to the deprecated `drizzle-cubrid/legacy` entry and is removed in 1.0. Other database dialects, migration tools, compatibility modes and SQL rewriting remain prohibited for the native code ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)). Version 0.2.1 (the latest published) still has the 0.x API at its root.
+> **Implementation note (2026-11-19):** the CUBRID-native dialect (ADR 0003, ADR 0007) is implemented and, from 0.3, is the root entry `drizzle-cubrid` ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md), still pre-1.0). The MySQL-derived 0.x API moves to the deprecated `drizzle-cubrid/legacy` entry and is removed in 1.0. Other database dialects, migration tools, compatibility modes and SQL rewriting remain prohibited for the native code ([#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)). Version 0.2.1, the last release before 0.3, still has the 0.x API at its root.
 
 
 ## Overview
@@ -12,7 +12,7 @@ adapter for the CUBRID relational database. It is not an official
 - **Package**: `drizzle-cubrid`
 - **Language**: TypeScript (strict mode)
 - **License**: MIT
-- **Version**: 0.2.1 (latest published)
+- **Version**: 0.4.0 (latest published)
 - **Organization**: cubrid-lab
 
 ## Problem Statement
@@ -58,7 +58,7 @@ Until 0.2.x this was the root entry. From 0.3 it is imported from
 `drizzle-cubrid/legacy`, prints a one-time `DRIZZLE_CUBRID_LEGACY`
 deprecation warning, receives security and data-correctness fixes only, and is
 removed in 1.0 ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)).
-The published 0.2.1 predates the fixes listed under *Unreleased* in the
+The published 0.2.1 predates the fixes listed under *0.3.0* in the
 [CHANGELOG](../CHANGELOG.md); for example, its `db.transaction()` still ran
 `BEGIN`/`COMMIT` on the shared client (#185).
 
