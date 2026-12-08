@@ -110,7 +110,8 @@ The published 0.2.1 predates the fixes listed under *Unreleased* in the
 - Offline unit tests with a 95% coverage gate (`npm test`). They mock parts of
   `drizzle-orm` and `cubrid-client` and are not database evidence.
 - A live suite, `tests/integration.test.ts` (`npm run integration`), runs in CI
-  against CUBRID 11.4 only. It covers transactions, joins, write metadata,
+  against CUBRID 11.4 on the source tree, and against CUBRID 11.4 and 11.2 on
+  the packed tarball. It covers transactions, joins, write metadata,
   relational queries without `with`, collections, both binding modes, date and
   time columns, and the replacements for refused SQL. Other server versions
   are unverified ([#164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164)).

@@ -30,7 +30,7 @@ CUBRID는 한국 공공기관 및 기업 환경에서 널리 사용되는 고성
 ([ADR 0003](adr/0003-native-architecture-boundaries.md), [ADR 0007](adr/0007-drizzle-extension-boundary.md)):
 
 - **완전한 타입 안전성**을 갖춘 TypeScript 우선 Drizzle ORM 다이얼렉트
-- 커버리지 95% 기준의 오프라인 단위 테스트와, CI에서 코드 변경마다 실행되는 CUBRID 11.4 실서버 테스트 및 패키징된 tarball 실서버 테스트
+- 커버리지 95% 기준의 오프라인 단위 테스트와, CI에서 코드 변경마다 실행되는 CUBRID 11.4 실서버 테스트 및 CUBRID 11.4·11.2에서의 패키징된 tarball 실서버 테스트
 - [`cubrid-client`](https://github.com/cubrid-lab/cubrid-client) 기반 — 모던 TypeScript CUBRID 드라이버
 - 코덱을 갖춘 CUBRID 타입: `SET`, `MULTISET`, `SEQUENCE`, `MONETARY`, 정확한 문자열 `NUMERIC`, `bigint` `BIGINT`, `Buffer` `BIT`
 - 세이브포인트를 활용한 트랜잭션, `with`를 지원하는 관계형 쿼리, `prepare()`, 스트리밍(`iterator()`)
@@ -40,7 +40,7 @@ CUBRID는 한국 공공기관 및 기업 환경에서 널리 사용되는 고성
 ## 요구 사항
 
 - Node.js 18+
-- CUBRID 11.4 (CI에서 테스트하는 버전이며, 다른 서버 버전은 검증되지 않았습니다)
+- CUBRID 11.4 또는 11.2 (CI에서 테스트하는 버전이며, 다른 서버 버전은 검증되지 않았습니다)
 - `drizzle-orm` `>=0.44.1 <0.46.0`
 - [cubrid-client](https://github.com/cubrid-lab/cubrid-client) `>=1.4.0 <2.0.0`
 - 검증 범위는 [peer dependency compatibility](COMPATIBILITY.md)를 참고하세요.

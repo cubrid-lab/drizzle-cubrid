@@ -590,7 +590,7 @@ Refused before a connection is taken:
 ## Failures
 
 What a caller sees when the server or the network fails. Every row below is
-verified on CUBRID 11.4 with cubrid-client 1.6.0, the lockfile version, by `tests/faults.test.ts`
+verified on CUBRID 11.4 and 11.2 with cubrid-client 1.6.0, the lockfile version, by `tests/faults.test.ts`
 (`npm run integration:faults`), which checks the outcome the caller gets and
 then reads what the database actually holds through a new connection. The
 adapter adds no retry or reconnect of its own: it passes cubrid-client's
@@ -601,7 +601,7 @@ sends a statement or a COMMIT a second time.
 | --- | --- | --- |
 | Connection lost between two statements of `db.transaction()` (socket reset, CAS process killed) | The next statement, so the transaction, rejects at once with `TransactionError`, `kind: 'connection-lost'`. `outcomeUnknown` depends on when the driver noticed: `true` when it wrote the statement to a socket that turned out to be reset (observed for a reset between statements), `false` when it saw the socket close before sending (observed for a killed CAS process). Either way the transaction is lost | Nothing of the transaction: the server rolls it back when the connection closes |
 | Connection lost while a statement of the transaction was on the wire (the server ran it, the reply never came) | Same, with `outcomeUnknown: true` | Nothing: the statement was part of the transaction, which the server rolled back |
-| Database server restart (`cubrid server restart`) during a transaction | The next statement rejects with `TransactionError`, `code: -224` ("A database has not been restarted"), `kind: 'connection-lost'` in cubrid-client 1.5.0 and later (no `kind` in 1.4.0), `outcomeUnknown: false` | Nothing of the transaction |
+| Database server restart (`cubrid server restart`) during a transaction | The next statement rejects with `TransactionError`, `outcomeUnknown: false`. The code depends on the server: on 11.4, `code: -224` ("A database has not been restarted"), `kind: 'connection-lost'` in cubrid-client 1.5.0 and later (no `kind` in 1.4.0); on 11.2, `code: -199` ("Server no longer responding"), `kind: 'connection-lost'` from cubrid-client 1.7.1 (seen in a local run on 2026-12-08, not in CI) and no `kind` before it (CI checks this with 1.6.0) | Nothing of the transaction |
 | Server or broker restart between queries on a pool or client | The next query succeeds: the CAS reconnects to a restarted server by itself, and cubrid-client checks an idle connection's CAS (`CHECK_CAS`) before each statement outside a transaction and opens a new connection when it is gone, before the statement is sent | The statement ran once |
 | Server unreachable (connections reset and new ones refused) | Queries reject at once with `kind: 'connection-lost'`, `outcomeUnknown: false` (a `QueryError` when an idle connection could not be replaced, a `ConnectionError` when a pool could not open one) | Nothing was sent; the next query after the server is back succeeds |
 | Connection lost during COMMIT of `db.transaction()` | Rejects with cubrid-client's error unchanged: `TransactionError`, `kind: 'connection-lost'`, `outcomeUnknown: true` | **Unknown to the caller.** Verified both ways: when the COMMIT never reached the server nothing is committed; when only its reply was lost the transaction **is committed**. The error is the same in both cases |
@@ -638,9 +638,10 @@ Recommendations:
   not only on the error itself: when the victim was a nested transaction whose
   error was caught, the outer transaction rejects with the `… can only roll
   back` error, and the deadlock is its `cause`.
-- A `code: -224` statement error after a server restart has
-  `kind: 'connection-lost'` in cubrid-client 1.5.0 and later and no `kind` in
-  1.4.0; either way, treat it as a lost transaction.
+- A `code: -224` (CUBRID 11.4) or `code: -199` (CUBRID 11.2) statement error
+  after a server restart has `kind: 'connection-lost'` from cubrid-client 1.5.0
+  (-224) or 1.7.1 (-199; a local run on 2026-12-08, not CI), and no `kind` in
+  earlier versions; either way, treat it as a lost transaction.
 
 ## Relational queries
 

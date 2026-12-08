@@ -40,8 +40,8 @@ CUBRID_TEST_HOST=127.0.0.1 npm run integration
 `tests/integration.test.ts` reads `CUBRID_TEST_HOST` (required), `CUBRID_TEST_PORT`,
 `CUBRID_TEST_DATABASE`, `CUBRID_TEST_USER` and `CUBRID_TEST_PASSWORD`. Without a host
 it fails instead of skipping. It creates uniquely named tables and drops them at
-the end. CI runs it on every code change in the **Live CUBRID 11.4** job, which
-also fails if any test was skipped. Mock-only unit tests are not database
+the end. CI runs it on every code change in the **Live CUBRID 11.4** job, and on
+the packed tarball on CUBRID 11.4 and 11.2; each fails if any test was skipped. Mock-only unit tests are not database
 evidence; cover database behavior here.
 
 Fault-injection tests (`tests/faults.test.ts`, `npm run integration:faults`)
@@ -54,7 +54,8 @@ CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_CONTAINER=cubrid-test npm run integration
 
 They fail instead of skipping without `CUBRID_TEST_HOST`, `CUBRID_TEST_CONTAINER`
 or the Docker CLI, take about a minute, and run in CI in the **CUBRID 11.4
-fault injection** job on a container of their own. Do not point them at a
+fault injection** and **CUBRID 11.2 fault injection** jobs, each on a container
+of its own. Do not point them at a
 server other tests are using.
 
 The harness must use a disposable real CUBRID instance, the **actual** `cubrid-client` API, tagged supported database versions, and nonzero assertions of SQL/type/transaction/DDL behavior. Verify driver and Drizzle versions separately; neither passing SQL snapshots nor `cubrid-client`'s own integration CI certifies this adapter.
@@ -66,12 +67,12 @@ npm run build
 npm pack --dry-run
 ```
 
-Review emitted ESM/CJS and `.d.ts` with an external TypeScript consumer (required for release; **not yet established as an automated check**). `peerDependencies` are `drizzle-orm >=0.44.1 <0.46.0` and `cubrid-client >=1.4.0 <2.0.0`, bounded by the measurements in [peer dependency compatibility](COMPATIBILITY.md); CI checks the lockfile version and the `drizzle-orm` floor offline, and runs the live CUBRID 11.4 suite on the packed tarball with the lockfile versions and with both peer floors (`scripts/packed-live.mjs`; [what is verified](COMPATIBILITY.md#what-is-verified-and-what-is-not)). MySQL-based `examples/migration/drizzle.config.ts` is not a validated CUBRID migrator.
+Review emitted ESM/CJS and `.d.ts` with an external TypeScript consumer (required for release; **not yet established as an automated check**). `peerDependencies` are `drizzle-orm >=0.44.1 <0.46.0` and `cubrid-client >=1.4.0 <2.0.0`, bounded by the measurements in [peer dependency compatibility](COMPATIBILITY.md); CI checks the lockfile version and the `drizzle-orm` floor offline, and runs the live suite on the packed tarball on CUBRID 11.4 and 11.2 with the lockfile versions and with both peer floors (`scripts/packed-live.mjs`; [what is verified](COMPATIBILITY.md#what-is-verified-and-what-is-not)). MySQL-based `examples/migration/drizzle.config.ts` is not a validated CUBRID migrator.
 
 ## Setup exit criteria
 
 - [ ] Node 22 dev checks are reproduced from `npm ci` on a clean checkout, with observed CI/local outcomes.
 - [ ] Node 18 consumer support is **retained for all 1.x releases**, with external packed ESM/CJS smoke tests. A runtime-floor increase may be proposed no earlier than a separately reviewed **2.0 MAJOR**.
 - [x] Lint and formatting are enforced by the pinned Biome in CI (`npm run lint`), and CI checks that a misformatted file fails it.
-- [x] Real CUBRID integration suite exists and runs in CI on CUBRID 11.4 (other server versions are not covered).
+- [x] Real CUBRID integration suite exists and runs in CI on CUBRID 11.4 and, on the packed tarball, 11.2 (other server versions are not covered).
 - [ ] `docs/DESIGN_SIGNOFF.md` in [architecture draft PR #166](https://github.com/cubrid-lab/drizzle-cubrid/pull/166) covers the native-dialect feasibility and TDD plan; release policy PR must be approved first.

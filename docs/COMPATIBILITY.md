@@ -36,10 +36,10 @@ CI checks both ends of the range on every code change:
   version (newest supported).
 - `Lowest supported drizzle-orm` installs the floor taken from
   `peerDependencies` and runs the type check, build and tests.
-- `Packed package on live CUBRID 11.4` runs the live suite on the packed
-  tarball with the lockfile versions and with both peer floors taken from
-  `peerDependencies`; the release gate in `publish.yml` runs it again on the
-  tag's tarball.
+- `Packed package on live CUBRID 11.4` and `Packed package on live CUBRID
+  11.2` run the live suite on the packed tarball with the lockfile versions and
+  with both peer floors taken from `peerDependencies`; the release gate in
+  `publish.yml` runs them again on the tag's tarball.
 
 ### drizzle-orm internals this package depends on
 
@@ -79,6 +79,12 @@ Measured the same way with `npm install --no-save cubrid-client@<version>`
 | 1.4.0 | pass | 94 passed | transaction isolation checks from #185 | verified |
 | 1.6.0 | pass | 869 passed | live suite, packed live suite and fault injection in CI (the lockfile version) | verified |
 
+The packed live suite (1.4.0 and 1.6.0) and fault injection (1.6.0) also run
+on CUBRID 11.2.
+See [CUBRID server versions](#cubrid-server-versions). cubrid-client 1.7.1 is
+not in CI; a local run on CUBRID 11.2 (2026-12-08) passed the live suite and
+the fault-injection suite with it (below).
+
 Passing unit tests and a clean install are not database compatibility. The
 live suite runs against a real server with both the lockfile version and the
 floor (1.4.0, read from `peerDependencies`); see
@@ -99,12 +105,21 @@ The supported server versions for 1.0 were decided by the maintainer on
 | Server version | 1.0 status | Tested by this repository |
 | --- | --- | --- |
 | 11.4 | supported target | yes: the live CI jobs of every code change, and every release gate (a docs-only pull request skips them) ([What is verified](#what-is-verified-and-what-is-not)) |
-| 11.2 | supported target | **no**: a 1.0 target that is not yet in CI; no test of this repository runs against it |
+| 11.2 | supported target | yes: on every code change the packed live suite (lockfile and floor peers) and fault injection, and in every release gate the packed live suite; the source-tree live suite runs on 11.4 only ([What is verified](#what-is-verified-and-what-is-not)) |
 | 11.0 | not a supported target | no |
 | 10.2 | not a supported target | no; known limitation below |
 
-"Supported target" is the decision, not a test result: 11.2 is not claimed as
-tested until the live suite runs on it.
+"Supported target" is the decision, not a test result. The 11.2 lanes were
+added after a local run on 2026-12-08 against `cubrid/cubrid:11.2`
+(`sha256:bbf8622a…`, `version()` 11.2.9.0866) on Node 24. With
+`TZ=Asia/Seoul`, `tests/integration.test.ts` passed 210/210 on the source with
+cubrid-client 1.7.1. The packed tarball passed 210/210 with the lockfile peers
+and 204/204 with the peer floors, the floor registering fewer
+version-dependent cases, and the CJS smoke passed in both. `tests/faults.test.ts`
+passed 22/22 with cubrid-client 1.6.0 and with 1.7.1. The one fault test whose
+outcome differs by server version is the database server restart during a
+transaction: 11.2 answers the next statement with `-199`, 11.4 with `-224`
+([Failures](NATIVE_API.md#failures)).
 
 **CUBRID 10.2 limitation (composite keys):** a local run of the live suite on
 CUBRID 10.2.18 (2026-12-07,
@@ -137,15 +152,15 @@ tarball they tested.
 | Check | Verified with |
 | --- | --- |
 | Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
-| Live suite on the packed npm tarball, ESM: the native tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`), the 0.x tests through `drizzle-cubrid/legacy` | The same server and Node; once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.6.0) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
+| Live suite on the packed npm tarball, ESM: the native tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`), the 0.x tests through `drizzle-cubrid/legacy` | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.6.0) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
 | CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')`, `require('drizzle-cubrid/native')` (asserted to be the same module) and `require('drizzle-cubrid/legacy')` against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
 | Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), `drizzle-cubrid/legacy` works and emits its `DRIZZLE_CUBRID_LEGACY` deprecation warning exactly once (silenced by `--no-deprecation`, an uncaught `DeprecationWarning` (exit non-zero) with `--throw-deprecation`, never by the root); lockfile peers, no database |
 | Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, a removed 0.x name does not compile when called from the root, `drizzle-cubrid/legacy` still type-checks; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root and `/legacy`, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
 | Type check, build and unit tests | Node 20 and 22 with the lockfile peers; Node 22 with the `drizzle-orm` floor |
 | Lint and the foreign-dialect boundary | `src` and the packed tarball |
-| Fault injection (`tests/faults.test.ts`, `npm run integration:faults`) on the source | CUBRID 11.4 (same pinned digest) in a container of its own that the tests restart, pause and kill, Node 22, lockfile peers (CI only, not in the release gate) |
+| Fault injection (`tests/faults.test.ts`, `npm run integration:faults`) on the source | CUBRID 11.4 and CUBRID 11.2 (the same pinned digests), each in a container of its own that the tests restart, pause and kill, Node 22, lockfile peers (CI only, not in the release gate) |
 
-**Fault scenarios verified** (CUBRID 11.4, cubrid-client 1.6.0, the lockfile
+**Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.6.0, the lockfile
 version; the floor is not fault-tested; mostly
 the native API; each test checks the persisted rows through a new
 connection and that the pool recovers; what callers see is in
@@ -171,7 +186,7 @@ connection and that the pool recovers; what callers see is in
 - A relational query with `with` whose connection is lost between the root
   and the child statement.
 
-**Prepared queries and streaming verified** (CUBRID 11.4, cubrid-client
+**Prepared queries and streaming verified** (CUBRID 11.4 and 11.2, cubrid-client
 1.4.0 and 1.6.0, the native API, in the live suite; see
 [Prepared queries](NATIVE_API.md#prepared-queries) and
 [Streaming](NATIVE_API.md#streaming)):
@@ -207,7 +222,7 @@ connection and that the pool recovers; what callers see is in
   a rollback closes the stream, and `pool.transaction()` does not reuse the
   connection; with 1.4.0 it is refused for lack of `stream()`.
 
-**SELECT-only database user verified** (CUBRID 11.4, the native API, in the
+**SELECT-only database user verified** (CUBRID 11.4 and 11.2, the native API, in the
 live suite, #265): a run-created user granted only `SELECT` on a run-created
 table, reaching it through a synonym in its own schema, is refused a `select()`
 with code `-494` before the grant and, after it, reads the exact rows with a
@@ -221,7 +236,7 @@ GRANT OPTION`) are not tested.
 
 A live lane passes only if it ran a non-zero number of tests and none failed or
 was skipped (`scripts/check-live-results.mjs`), and the server's `version()`
-starts with `11.4`. Each packed lane records the server version, image digest,
+starts with the lane's version (`11.4` or `11.2`). Each packed lane records the server version, image digest,
 Node, `drizzle-orm`, `cubrid-client`, package version, Git SHA, tarball sha512
 and integrity, and test counts in the job summary and in an uploaded evidence
 artifact (`scripts/packed-live.mjs`). On a tag, the publish job checks that the
@@ -230,9 +245,10 @@ then runs `npm publish <tarball>`.
 
 **Not verified:**
 
-- CUBRID server versions other than 11.4: no test runs against them. That
-  includes 11.2, a 1.0 target that is not yet in CI, and 10.2 and 11.0, which
-  are not supported ([CUBRID server versions](#cubrid-server-versions)).
+- CUBRID server versions other than 11.4 and 11.2: no test runs against them.
+  That includes 10.2 and 11.0, which are not supported
+  ([CUBRID server versions](#cubrid-server-versions)). On 11.2, the live suite
+  runs only on the packed tarball, not on the source tree.
 - `cubrid-client` versions between the floor and the lockfile version other
   than those two (1.4.0 and 1.6.0), and `drizzle-orm` versions
   other than 0.44.1 and 0.45.4 against a live server (the type-check sweep
@@ -246,6 +262,6 @@ then runs `npm publish <tarball>`.
   `cubrid-client` version.
 - Windows and macOS: every job runs on Linux (`ubuntu-latest`).
 - A TypeScript consumer of the packed `.d.ts` files beyond the cases of `scripts/packed-types-check.mjs` (other `moduleResolution` settings, `skipLibCheck: false`, TypeScript versions other than 5.9).
-- Schema reflection, schema diffing and `ALTER` generation (#163). The migrator ([MIGRATIONS.md](MIGRATIONS.md)) is live-tested on CUBRID 11.4 only, for the DDL kinds [ADR 0009](adr/0009-cubrid-native-migrations.md) lists. Indexes and foreign keys generated from native tables (#157) are live-tested on CUBRID 11.4 only; descending, function-based and filtered indexes are not generated.
+- Schema reflection, schema diffing and `ALTER` generation (#163). The migrator ([MIGRATIONS.md](MIGRATIONS.md)) is live-tested on CUBRID 11.4 and 11.2 only, for the DDL kinds [ADR 0009](adr/0009-cubrid-native-migrations.md) lists. Indexes and foreign keys generated from native tables (#157) are live-tested on CUBRID 11.4 and 11.2 only; descending, function-based and filtered indexes are not generated.
 - Streaming memory use beyond the row count: the bound of one server reply
   is cubrid-client's contract (`stream()`), not measured by these tests.

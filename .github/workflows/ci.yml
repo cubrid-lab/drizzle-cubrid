@@ -189,7 +189,8 @@ jobs:
     timeout-minutes: 20
     services:
       cubrid:
-        # Pinned so runs are reproducible; update the digest on purpose.
+        # Pinned so runs are reproducible; update the digest on purpose, in
+        # fault-cubrid, packed-live-cubrid and publish.yml too.
         image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
         env:
           CUBRID_DB: testdb
@@ -231,22 +232,32 @@ jobs:
         run: node scripts/check-live-results.mjs live-results.json
 
   fault-cubrid:
-    name: CUBRID 11.4 fault injection
+    name: CUBRID ${{ matrix.cubrid }} fault injection
     needs: impact
     if: ${{ needs.impact.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # The 1.0 server versions (docs/COMPATIBILITY.md). Keep each digest the
+      # same as the packed-live-cubrid job and publish.yml (and 11.4's as
+      # live-cubrid).
+      matrix:
+        include:
+          - cubrid: '11.4'
+            image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+          - cubrid: '11.2'
+            image: cubrid/cubrid:11.2@sha256:bbf8622a60496060cfb96095f01df27e9b2236de6d254998ecbcf05fdbe8345d
     # The tests restart the database server and broker, pause the container
     # and kill CAS processes, which a services: container would not survive
     # reliably; this job starts its own container with docker run instead.
     env:
-      # Keep this digest the same as the live-cubrid job and publish.yml.
-      CUBRID_IMAGE: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+      CUBRID_IMAGE: ${{ matrix.image }}
       CUBRID_TEST_CONTAINER: cubrid-faults
       CUBRID_TEST_HOST: 127.0.0.1
       CUBRID_TEST_PORT: 33000
       CUBRID_TEST_DATABASE: testdb
-      CUBRID_TEST_EXPECT_VERSION: '11.4'
+      CUBRID_TEST_EXPECT_VERSION: ${{ matrix.cubrid }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -382,7 +393,7 @@ jobs:
   packed-live-cubrid:
     # The release gate in publish.yml runs this on the tag's tarball; running it
     # on every code change keeps tag day from being its first run (#164).
-    name: Packed package on live CUBRID 11.4 (${{ matrix.peers }} peers)
+    name: Packed package on live CUBRID ${{ matrix.cubrid }} (${{ matrix.peers }} peers)
     needs: package-artifact
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -390,12 +401,21 @@ jobs:
       fail-fast: false
       # locked: the package-lock.json versions of drizzle-orm and cubrid-client;
       # floor: the lowest versions the peer ranges in package.json admit.
+      # cubrid: the 1.0 server versions (docs/COMPATIBILITY.md); 11.2 runs
+      # here and in fault-cubrid, the source-tree live-cubrid job stays 11.4.
+      # Keep each digest the same as fault-cubrid and publish.yml (and 11.4's
+      # as live-cubrid).
       matrix:
         peers: [locked, floor]
+        cubrid: ['11.4', '11.2']
+        include:
+          - cubrid: '11.4'
+            image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+          - cubrid: '11.2'
+            image: cubrid/cubrid:11.2@sha256:bbf8622a60496060cfb96095f01df27e9b2236de6d254998ecbcf05fdbe8345d
     services:
       cubrid:
-        # Keep this digest the same as the live-cubrid job and publish.yml.
-        image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+        image: ${{ matrix.image }}
         env:
           CUBRID_DB: testdb
         ports:
@@ -404,7 +424,7 @@ jobs:
       CUBRID_TEST_HOST: 127.0.0.1
       CUBRID_TEST_PORT: 33000
       CUBRID_TEST_DATABASE: testdb
-      CUBRID_TEST_EXPECT_VERSION: '11.4'
+      CUBRID_TEST_EXPECT_VERSION: ${{ matrix.cubrid }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -445,7 +465,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: packed-live-evidence-${{ matrix.peers }}
+          name: packed-live-evidence-${{ matrix.cubrid }}-${{ matrix.peers }}
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: error
           retention-days: 14
