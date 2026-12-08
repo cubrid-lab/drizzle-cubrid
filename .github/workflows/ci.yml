@@ -479,9 +479,9 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--drizzle-cubrid' && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
-    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@364f9dad2492432344cf55ed70d2f437dd89c5f3
+    uses: cubrid-lab/cubrid-cookbook-typescript/.github/workflows/release-consumer.yml@a59dcbed6209114fa91f124c86a680f8d44b7d17
     with:
-      cookbook_ref: 364f9dad2492432344cf55ed70d2f437dd89c5f3
+      cookbook_ref: a59dcbed6209114fa91f124c86a680f8d44b7d17
       library: drizzle-cubrid
       artifact_name: npm-package
       integrity: ${{ needs.package-artifact.outputs.integrity }}
