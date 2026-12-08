@@ -749,6 +749,16 @@ describe('drizzle() construction', () => {
 		expect(logQuery).toHaveBeenCalledTimes(1);
 		const { queryPrepared: _, ...literalOnly } = fakeClient();
 		expect(() => drizzle({ client: literalOnly })).toThrow(/no queryPrepared\(\) for typed binding/);
+		// Options a config object inherits, such as getters of a class, are read too.
+		class Options {
+			constructor(readonly client: ReturnType<typeof fakeClient>) {}
+			get binding(): 'literal' {
+				return 'literal';
+			}
+		}
+		const fromClass = fakeClient([[[2, 'Bo']]]);
+		await drizzle(new Options(fromClass)).select({ id: users.id, name: users.name }).from(users);
+		expect(fromClass.calls.map(({ method }) => method)).toEqual(['query']);
 	});
 
 	it('refuses the forms drizzle-cubrid does not offer: a second argument after { client }, and connection settings', () => {

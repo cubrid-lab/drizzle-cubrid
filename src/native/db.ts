@@ -232,7 +232,18 @@ export function drizzle<
 		if (params.length > 1) {
 			throw new TypeError('drizzle({ client, ...config }) takes no second argument; put the config in the first');
 		}
-		({ client, ...config } = clientOrConfig as CubridDrizzleConfig<TSchema> & { client: TClient });
+		// Read each option by name, so options a config object inherits (getters on a class) count too.
+		const {
+			client: given,
+			logger,
+			binding,
+			schema,
+			relationalReads,
+		} = clientOrConfig as CubridDrizzleConfig<TSchema> & {
+			client: TClient;
+		};
+		client = given;
+		config = { logger, binding, schema, relationalReads };
 	} else {
 		client = clientOrConfig as TClient;
 		config = secondConfig ?? {};
