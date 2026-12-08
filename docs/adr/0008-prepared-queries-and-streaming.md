@@ -36,6 +36,14 @@ cubrid-client 1.5.0 added `stream()` to transaction clients (cubrid-client #315)
 - **Decision 4a stands.** `iterator()` keeps sending literals and keeps refusing `binding: 'prepared'` without `{ literal: true }`: cubrid-client 1.4.0 silently ignores `stream()`'s `binding` option (verified live), so passing it would run literals under a typed-bind claim on the floor. Revisit when the peer floor reaches 1.5.0 (#298). The refusal message no longer attributes the literals to "cubrid-client 1.4's stream()".
 - **`iterator()` inside `db.transaction()` stays refused** (decision 5): savepoints and a callback that returns with a stream open still have no defined behavior in this dialect. Upstream Drizzle's MySQL dialects stream on the transaction's connection and leave that undefined.
 
+### Maintainer decision 2026-12-08 (#298)
+
+1.0 raises the `cubrid-client` peer floor to `>=1.5.0`. The raise unblocks
+#298, typed-bind streaming under `binding: 'prepared'` (decision 4a's revisit),
+because every supported cubrid-client then honors `stream()`'s `binding`
+option. This decision does not schedule #298 itself or change decision 4a.
+Until 1.0 the floor stays at 1.4.0.
+
 ## Alternatives considered
 
 - **Server-side reusable statements.** Not available in cubrid-client 1.4; emulating one would mean driving the CAS protocol directly, outside the driver boundary of ADR 0003.

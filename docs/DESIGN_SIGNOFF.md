@@ -1,8 +1,13 @@
 # Design sign-off and TDD acceptance plan
 
-> **Status: Not signed off / design under review.** This plan captures *expected* test behavior, not tests already written or run. ADR 0001 (release governance) and the native architecture ADR 0003 were accepted on 2026-11-13 (#225), and ADR 0002, 0004, 0005, 0006, 0008, 0009 and 0010 on 2026-11-20 ([#260](https://github.com/cubrid-lab/drizzle-cubrid/pull/260)). Accepting ADR 0003 approves the direction, not this checklist. No implementation, CI success, approved public API or live DB outcome is implied.
+> **Status: partly signed off (maintainer decision, 2026-12-08).** The maintainer signed the design-first, project setup, Node 18 and TDD-contract items that have evidence; each checked box below names its evidence. Unchecked boxes in those sections have no evidence yet and stay open, by the same decision. The CUBRID-only final acceptance items are signed on the 1.0 candidate, not now. ADR 0001 (release governance) and the native architecture ADR 0003 were accepted on 2026-11-13 (#225), and ADR 0002, 0004, 0005, 0006, 0008, 0009 and 0010 on 2026-11-20 ([#260](https://github.com/cubrid-lab/drizzle-cubrid/pull/260)). Accepting an ADR approves its direction, not this checklist.
+>
+> **Evidence used.** [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676) on `main` at `5875e1e` (2026-12-07): every selected job passed (lint and format, boundary, Node 20 and 22 type check, build and coverage, lowest `drizzle-orm`, live CUBRID 11.4, CUBRID 11.4 fault injection, packed package, Node 18 packed consumer, packed live suite with locked and floor peers, CI gate). [publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930) for the `v0.3.3` tag (2026-12-07): every release gate passed before `Publish the tested tarball`, including the Node 18 consumer, the release candidate on live CUBRID 11.4 with locked and floor peers, and the Cookbook recipes. A local run on 2026-12-08 at the same commit, from `npm ci` in a fresh worktree on Node 24.14.0 and npm 11.9.0: `npm run lint`, `npm run typecheck` and `npm run build` passed, and `vitest run --coverage` passed 924 tests in 36 files with no type errors (statements 99.14%, branches 96.65%, functions 99.69%, lines 99.6%).
 
 ## CUBRID-only final acceptance (mandatory, not yet passed)
+
+**Maintainer decision (2026-12-08):** these boxes are signed on the 1.0
+candidate, after #192 removes the legacy entry. None is checked now.
 
 - [ ] All SQL, schema/table/column builders, sessions, transaction classes, type codecs and migrations are independently CUBRID-native. No MySQL, MariaDB, PostgreSQL, SQLite, SingleStore, PlanetScale or other foreign database implementation is imported, subclassed, delegated to or repurposed.
 - [ ] No foreign-dialect SQL generation, string translation, legacy migration fallback, `mysql-core` alias, `dialect: 'mysql'`, or `mode: 'planetscale'` remains in the native source, examples or public exports.
@@ -17,37 +22,60 @@ This mandate applies even if a foreign-dialect compatibility path would make an 
 
 **ADR 0005 and the development setup guide** were merged as Proposed in #168 (ADR 0005 accepted 2026-11-20, #260); check [the setup documentation](DEVELOPMENT_SETUP.md) and the manifest/CI before checking these boxes.
 
-- [ ] **Clean checkout verified:** language-native runtime/compiler and tooling are selected with a documented developer versus published consumer support distinction.
-- [ ] **Dependency resolution verified:** npm lockfile, Drizzle peer dependencies and published driver compatibility resolve without undocumented replacement, incompatible versions, or incorrect import paths.
-- [ ] **Read-only setup checks executed:** record **actual** build/type/lint/unit results, not command examples; all known missing config/scripts have explicit blockers.
-- [ ] **Real DB harness decided:** identify a disposable real CUBRID service and concrete test selection, or mark missing harness as blocked. A Docker healthcheck, fake broker or zero/fully skipped suite is not evidence.
-- [ ] **External package consumer planned:** packed ESM/CJS/TypeScript npm consumer checks, with release preflight separate from initial setup.
+- [x] **Clean checkout verified:** language-native runtime/compiler and tooling are selected with a documented developer versus published consumer support distinction.
+  *Evidence:* [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) (Node 22 development, Node 18 consumers), `.nvmrc`, `engines.node`; CI installs with `npm ci` on a clean runner ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)), and the local run above started from `npm ci` in a fresh worktree.
+- [x] **Dependency resolution verified:** npm lockfile, Drizzle peer dependencies and published driver compatibility resolve without undocumented replacement, incompatible versions, or incorrect import paths.
+  *Evidence:* the lockfile peers and the peer floors both install and pass the packed live suite on CUBRID 11.4 (`Packed package on live CUBRID 11.4`, locked and floor peers), and `Lowest supported drizzle-orm` type-checks, builds and tests the `drizzle-orm` floor ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676); [COMPATIBILITY.md](COMPATIBILITY.md)).
+- [x] **Read-only setup checks executed:** record **actual** build/type/lint/unit results, not command examples; all known missing config/scripts have explicit blockers.
+  *Evidence:* the results recorded under **Evidence used** at the top of this file.
+- [x] **Real DB harness decided:** identify a disposable real CUBRID service and concrete test selection, or mark missing harness as blocked. A Docker healthcheck, fake broker or zero/fully skipped suite is not evidence.
+  *Evidence:* `tests/integration.test.ts` against a disposable `cubrid/cubrid:11.4` container pinned by digest, failing without `CUBRID_TEST_HOST`; `scripts/check-live-results.mjs` fails the job on zero, failed or skipped tests (`Live CUBRID 11.4`, [CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)). It covers CUBRID 11.4 only; 11.2 is not in CI yet ([COMPATIBILITY.md](COMPATIBILITY.md#cubrid-server-versions)).
+- [x] **External package consumer planned:** packed ESM/CJS/TypeScript npm consumer checks, with release preflight separate from initial setup.
+  *Evidence:* `scripts/packed-exports-smoke.cjs`, `scripts/packed-types-check.mjs` and `scripts/packed-live.mjs` run on the packed tarball in CI, and again in `publish.yml` on the tag's tarball before publishing ([publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930)).
 - [ ] **Repository developer guidance consistent:** README, CONTRIBUTING, AGENTS, tooling and CI refer to commands that actually exist and do not silently raise the supported runtime floor.
+  *Open:* [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md) still says an external TypeScript consumer check is "not yet established as an automated check" although `scripts/packed-types-check.mjs` runs in CI, still names `examples/migration/drizzle.config.ts`, which #193 deleted, and its last exit criterion points at draft PR #166.
 - [ ] **Maintainer approval recorded** for ADR 0005 and any associated npm peer ranges, Node.js engines, TypeScript API and CI compatibility, dependency or CI changes.
+  *Open:* ADR 0005 (#260) and the Node engine (ADR 0006) are approved, and the `cubrid-client` floor for 1.0 (`>=1.5.0`) was decided on 2026-12-08; the `drizzle-orm` range for the 1.0 candidate and the 1.0 TypeScript API are not yet approved (#155).
 
 These are **not completed** merely because the files are written. If setup is blocked, fix or explicitly scope it in a separate reviewed task before claiming the design is ready for implementation.
 
 ### Node.js 18 through every stable 1.x release
 
-- [ ] All planned `drizzle-cubrid@1.x` releases retain `engines.node >=18`; the Node 22 development toolchain is not a reason to raise that floor.
-- [ ] Verify **packed adapter ESM/CJS runtime on Node 18**, together with the actually supported `cubrid-client@1.x` and `drizzle-orm` peer versions; TypeScript/Vitest running on Node 22 is a separate test tier.
-- [ ] The CI design prevents a Node 18 failure from hiding modern-Node results, and release gates fail closed if Node 18 consumer evidence is missing.
-- [ ] Node 18 removal is **a future 2.0 MAJOR consideration only**, requiring reviewed migration notes and an independent compatibility decision. See [ADR 0006](adr/0006-node-18-support-through-1x.md).
+- [x] All planned `drizzle-cubrid@1.x` releases retain `engines.node >=18`; the Node 22 development toolchain is not a reason to raise that floor.
+  *Evidence:* accepted [ADR 0006](adr/0006-node-18-support-through-1x.md) (#260); `engines.node` is `>=18.0.0` in `package.json`.
+- [x] Verify **packed adapter ESM/CJS runtime on Node 18** with the lockfile `cubrid-client@1.x` and `drizzle-orm` peer versions; TypeScript/Vitest running on Node 22 is a separate test tier.
+  *Evidence:* `Node 18 packed-package consumer` ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)) and `Node 18 consumer of the release candidate` ([publish run 47805289930](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47805289930)), both with the lockfile peers.
+- [ ] Verify **packed adapter ESM/CJS runtime on Node 18** with the floors of the supported `cubrid-client@1.x` and `drizzle-orm` peer ranges.
+  *Open:* the peer floors on Node 18, and Node 18 against a live server, are not tested ([COMPATIBILITY.md](COMPATIBILITY.md#what-is-verified-and-what-is-not)).
+- [x] The CI design prevents a Node 18 failure from hiding modern-Node results, and release gates fail closed if Node 18 consumer evidence is missing.
+  *Evidence:* `node18-consumer` is a job of its own in `ci.yml`, separate from the Node 20 and 22 jobs; `CI gate` fails when a selected job is missing, skipped, cancelled or failed; the publish job in `publish.yml` needs `node18-consumer`.
+- [x] Node 18 removal is **a future 2.0 MAJOR consideration only**, requiring reviewed migration notes and an independent compatibility decision. See [ADR 0006](adr/0006-node-18-support-through-1x.md).
+  *Evidence:* accepted ADR 0006 (#260).
 
 ## Design-first gate
 
 Before implementation changes are treated as approved, establish each of the following in reviewed project documentation and link the evidence. Check only when genuinely resolved, not merely because this template exists.
 
-- [ ] **Boundaries and interfaces:** owned layer, public API, language-native patterns, tested public dependency interfaces, version and compatibility requirements.
-- [ ] **Protocol/SQL contract:** CUBRID-specific wire/query semantics, supported and unsupported behaviors, parameter/result mapping, resource lifetimes.
-- [ ] **State and failure model:** connection/session/transaction/statement states, cancellation, retries, ambiguous outcomes and cleanup.
-- [ ] **Data types and precision:** NULL, signed integers, exact numeric, text, date/time, collections, binary/LOB and errors.
+- [x] **Boundaries and interfaces:** owned layer, public API, language-native patterns, tested public dependency interfaces, version and compatibility requirements.
+  *Evidence:* accepted ADR 0003 and ADR 0007; `CubridNativeClient` in `src/native/session.ts` as the driver boundary; [NATIVE_API.md](NATIVE_API.md); [COMPATIBILITY.md](COMPATIBILITY.md) for peer and server versions.
+- [x] **Protocol/SQL contract:** CUBRID-specific wire/query semantics, supported and unsupported behaviors, parameter/result mapping, resource lifetimes.
+  *Evidence:* [NATIVE_API.md](NATIVE_API.md) (Binding, Errors and refusals, Results, Not supported, Known CUBRID behaviors), [ADR 0008](adr/0008-prepared-queries-and-streaming.md) for prepared queries and stream lifetimes; pinned by `tests/native/*.test.ts` and the live suite on CUBRID 11.4.
+- [x] **State and failure model:** connection/session/transaction/statement states, cancellation, retries, ambiguous outcomes and cleanup.
+  *Evidence:* [NATIVE_API.md](NATIVE_API.md) Transactions, Failures and Streaming (abort and early exit); `tests/faults.test.ts` in the `CUBRID 11.4 fault injection` job ([CI run 47836362676](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/47836362676)).
+- [x] **Data types and precision:** NULL, signed integers, exact numeric, text, date/time, collections, binary/LOB and errors.
+  *Evidence:* the column builders and codecs in [NATIVE_API.md](NATIVE_API.md#column-builders) with their refusals (BLOB and CLOB are documented as not supported); live round trips on CUBRID 11.4 (`drizzle-cubrid/native column types round-trip through their codecs`, `DATETIME, TIMESTAMP, DATE and TIME columns round-trip`, collection and binding tests in `tests/integration.test.ts`).
 - [ ] **Schema/migration contract (where applicable):** CUBRID DDL, introspection, reversible behavior, destructive change guardrails.
+  *Open:* ADR 0009 and [MIGRATIONS.md](MIGRATIONS.md) define the SQL-file migrator, but its 1.0 stability contract, and that of `generateInitialMigration()`, is still an open #155 decision.
 - [ ] **Security and operations:** credentials/log redaction, timeout limits, resource bounds, cancellation behavior and diagnostics.
+  *Open:* no document in this repository states the adapter's contract for redacting values in logged statements or its timeout limits.
 - [ ] **Verification design:** red/green cases (below), real CUBRID versions, non-vacuous failure gate, independent JDBC semantic comparison when appropriate.
+  *Open:* the failure gate and the 11.4 lanes exist, but CUBRID 11.2, a 1.0 target, has no live lane yet.
 - [ ] **Release readiness:** published package and supported consumer matrix, reviewed release notes, stable 1.0 exit conditions.
-- [ ] **Upstream feasibility:** independently verify third-party ORM public extension APIs and unsupported methods before committing to architecture.
+  *Open:* belongs to the 1.0 candidate.
+- [x] **Upstream feasibility:** independently verify third-party ORM public extension APIs and unsupported methods before committing to architecture.
+  *Evidence:* [NATIVE_FEASIBILITY.md](NATIVE_FEASIBILITY.md) and accepted ADR 0007 (#156, closed); the boundary check holds the native entry to zero findings (`npm run check:boundary`).
 - [ ] **Review approval:** maintainers explicitly approve the language-native architecture ADR, test contract and open blockers; no speculative sign-off.
+  *Open:* ADR 0003 is accepted (#225) and four of the five test contracts below are signed, but the open boxes in this file remain.
 
 The PR/issue must distinguish **decided**, **proposed**, **blocked**, and **requires live verification**. If a significant feasibility constraint prevents the proposed direction, update the ADR and its alternatives before implementing a workaround.
 
@@ -55,21 +83,21 @@ The PR/issue must distinguish **decided**, **proposed**, **blocked**, and **requ
 
 For each feature or bug: first run a targeted test that fails for the intended reason (**Red**), make the smallest implementation pass (**Green**), refactor under the same tests, and verify live database behavior before claiming compatibility. A red failure log may be summarized truthfully in the PR but need not be committed. The final PR must have green required checks.
 
-| Test contract (proposed) | Expected observable outcome | First test layer | TDD starting point |
-| --- | --- | --- | --- |
-| Native table + type inference | `cubridTable` and native columns produce CUBRID schema metadata with correct typed nullability | typecheck/tsd-like fixture + snapshot + live DDL | write compile/type and live DDL negative test first |
-| Native query compilation | SELECT projection, JOIN, aliases, params and DML generate CUBRID SQL without `mysql-core` | Vitest SQL assertions + real CUBRID | first demonstrate MySQL-derived output violating a specified CUBRID case |
-| Driver result mapping | Overlapping column names and NULL-joined rows preserve position; DML uses `execute()` metadata, no guessed generated IDs | fake driver contract + actual select/insert SQL | red alias collision and no `Object.values` assumptions |
-| Transaction scope | Every query uses transaction-bound client; rollback and error propagation never silently escape to autocommit | fake tx client + real DB with two sessions | red illegal cross-client command then green |
-| Migrations and recovery | CUBRID DDL rollback, catalog reflection, unsafe ALTER fail safely; no Drizzle Kit MySQL fallback | migration dry run + isolated CUBRID | verify feasibility before promising migration support |
+| Test contract | Expected observable outcome | First test layer | TDD starting point | Sign-off (2026-12-08) |
+| --- | --- | --- | --- | --- |
+| Native table + type inference | `cubridTable` and native columns produce CUBRID schema metadata with correct typed nullability | typecheck/tsd-like fixture + snapshot + live DDL | write compile/type and live DDL negative test first | **Signed.** `tests/native/types.test-d.ts`, `tests/native/table.test.ts`, live `creates the table from the declared CUBRID types` |
+| Native query compilation | SELECT projection, JOIN, aliases, params and DML generate CUBRID SQL without `mysql-core` | Vitest SQL assertions + real CUBRID | first demonstrate MySQL-derived output violating a specified CUBRID case | **Signed.** golden SQL in `tests/native/select.test.ts` and `tests/native/dml.test.ts`, the live select and DML suites, zero boundary findings for the native entry |
+| Driver result mapping | Overlapping column names and NULL-joined rows preserve position; DML uses `execute()` metadata, no guessed generated IDs | fake driver contract + actual select/insert SQL | red alias collision and no `Object.values` assumptions | **Signed.** live `maps joins whose tables share column names by position, with NULLs for unmatched left joins` and `reports AUTO_INCREMENT keys of one-row inserts, keeping a key above 2^53 exact` |
+| Transaction scope | Every query uses transaction-bound client; rollback and error propagation never silently escape to autocommit | fake tx client + real DB with two sessions | red illegal cross-client command then green | **Signed.** `tests/native/transaction.test.ts`, live `transactions run on a driver-owned connection (#185)` (concurrent transactions committed and rolled back independently) |
+| Migrations and recovery | CUBRID DDL rollback, catalog reflection, unsafe ALTER fail safely; no Drizzle Kit MySQL fallback | migration dry run + isolated CUBRID | verify feasibility before promising migration support | **Open.** No catalog reflection or `ALTER` generation exists, and the migrator's 1.0 stability contract is undecided (#155) |
 
 ## Project boundary
 
 **Role:** TypeScript CUBRID dialect for Drizzle.
 
-The native builder must not inherit MySQL SQL generation; `cubrid-client` owns CAS connections and returns real driver metadata. Drizzle public extension feasibility is not established.
+The native builder must not inherit MySQL SQL generation; `cubrid-client` owns CAS connections and returns real driver metadata. Drizzle has no public dialect extension API; building on its database-neutral modules was shown feasible in [NATIVE_FEASIBILITY.md](NATIVE_FEASIBILITY.md) (#156) and decided in ADR 0007.
 
-## Current state of the former blockers (2026-12-07)
+## Current state of the former blockers (2026-12-08)
 
 This section used to list #156 (extension feasibility), #157 (schema), #158
 (SELECT), #159 (DML), #160 (driver mapping), #161 (transaction scope), #162
@@ -86,26 +114,27 @@ Still open:
   0.x modules. They go only when 1.0 removes the legacy entry (ADR 0010,
   decision 8).
 - [#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155): this epic,
-  open until the sign-off below and the 1.0 removal.
+  open until the remaining sign-off and the 1.0 removal.
 
 These are outstanding verifications, not proof of failure. Existing code and currently declared support are not silently reclassified as unsupported merely because a test is absent.
 
 ## What the maintainer has to sign
 
 Sign-off is an explicit maintainer statement in a reviewed PR that checks, or
-rejects with a reason, each of these. Nothing here is checked yet.
+rejects with a reason, each of these. The maintainer's decision of 2026-12-08
+checked the evidenced items of 2 to 5 and decided that item 1 is signed on the
+1.0 candidate; the boxes above show what is still open.
 
 1. **CUBRID-only final acceptance** (6 boxes). The box on foreign-dialect
    paths in the native source, examples or public exports cannot be true while
-   `drizzle-cubrid/legacy` ships. How to treat the box on legacy 0.x imports as
-   unresolved blockers is the maintainer's call, as is whether sign-off waits
-   for 1.0 or covers the root and `/native` entries only, with the legacy entry
-   under its ADR 0010 removal plan.
+   `drizzle-cubrid/legacy` ships. Decided 2026-12-08: these are signed on the
+   1.0 candidate.
 2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
    lint and test results recorded rather than commands.
-3. **Node.js 18 through 1.x** (4 boxes). CI job `node18-consumer` is evidence
-   for the packed ESM/CJS runtime box only, and only with the peer versions it
-   installs. It does not by itself show the other three.
+3. **Node.js 18 through 1.x** (5 boxes). CI job `node18-consumer` is evidence
+   for the packed ESM/CJS runtime box with the lockfile peers only, the peer
+   versions it installs; the peer-floor box stays open. It does not by itself
+   show the other three.
 4. **Design-first gate** (10 boxes), including **Review approval**.
 5. **TDD acceptance cases**: the five proposed test contracts in the table,
    as the test contract.
@@ -117,7 +146,7 @@ rejects with a reason, each of these. Nothing here is checked yet.
 3. Implement each scoped issue with test-first evidence, one observable contract at a time. No implementation-wide PR before essential extension feasibility.
 4. Run real CUBRID and downstream consumer tests on the final release candidate; document exact versions and test counts; do not publish based on mocks alone.
 
-**Design PR:** #166 (merged as Proposed). This file is a **sign-off checklist**, not a signed-off design.
+**Design PR:** #166 (merged as Proposed). This file is a **sign-off checklist**; it is signed only where a box is checked.
 
 ## Evidence links for the reviewer (not sign-off)
 

@@ -39,3 +39,13 @@ More upfront architecture and test work is required and current 0.x APIs may nee
 [engineering checks](../ENGINEERING_INVARIANTS.md), [native design #155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155), [real DB #164](https://github.com/cubrid-lab/drizzle-cubrid/issues/164)
 
 **No claim of implementation completion is made.**
+
+## Status notes
+
+Facts recorded after acceptance; the decision above is unchanged.
+
+- **2026-12-08, supported server versions for 1.0 (maintainer decision):**
+  the 1.0 supported CUBRID server versions are **11.2 and 11.4**. 10.2 and
+  11.0 are not supported targets. CI runs the live suite on 11.4 only, so 11.2
+  is a 1.0 target, not a tested version
+  ([COMPATIBILITY.md](../COMPATIBILITY.md#cubrid-server-versions)).

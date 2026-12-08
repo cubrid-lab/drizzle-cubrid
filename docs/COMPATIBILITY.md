@@ -84,6 +84,38 @@ live suite runs against a real server with both the lockfile version and the
 floor (1.4.0, read from `peerDependencies`); see
 [What is verified](#what-is-verified-and-what-is-not).
 
+**Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 raises the floor
+to `>=1.5.0`. That unblocks typed-bind streaming
+([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
+[ADR 0008](adr/0008-prepared-queries-and-streaming.md)), which is not
+scheduled by this decision. Until then the declared floor stays 1.4.0, as the
+table above measures it.
+
+## CUBRID server versions
+
+The supported server versions for 1.0 were decided by the maintainer on
+2026-12-08 ([ADR 0002](adr/0002-database-correctness-evidence.md#status-notes)):
+
+| Server version | 1.0 status | Tested by this repository |
+| --- | --- | --- |
+| 11.4 | supported target | yes: the live CI jobs of every code change, and every release gate (a docs-only pull request skips them) ([What is verified](#what-is-verified-and-what-is-not)) |
+| 11.2 | supported target | **no**: a 1.0 target that is not yet in CI; no test of this repository runs against it |
+| 11.0 | not a supported target | no |
+| 10.2 | not a supported target | no; known limitation below |
+
+"Supported target" is the decision, not a test result: 11.2 is not claimed as
+tested until the live suite runs on it.
+
+**CUBRID 10.2 limitation (composite keys):** a local run of the live suite on
+CUBRID 10.2.18 (2026-12-07,
+[#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304)) showed that
+10.2 rejects a row-value `IN` list with exactly one row, `(a, b) in ((?, ?))`,
+with `-181 Cannot coerce value of domain "sequence" to domain "integer"`. A
+relational query whose `with` follows a relation on two or more columns builds
+that SQL (`src/native/relational.ts`) when only one parent row's key is looked
+up, for example after `findFirst()`, so it fails on 10.2. Two or more rows
+work. 10.2 is unsupported, and this is not worked around for it.
+
 ## Node.js
 
 `engines.node` is `>=18`. The Node 18 job installs the packed tarball with the
@@ -198,8 +230,9 @@ then runs `npm publish <tarball>`.
 
 **Not verified:**
 
-- CUBRID server versions other than 11.4 (10.2, 11.0, 11.2 and later
-  releases): no test runs against them.
+- CUBRID server versions other than 11.4: no test runs against them. That
+  includes 11.2, a 1.0 target that is not yet in CI, and 10.2 and 11.0, which
+  are not supported ([CUBRID server versions](#cubrid-server-versions)).
 - `cubrid-client` versions between the floor and the lockfile version other
   than those two (1.4.0 and 1.6.0), and `drizzle-orm` versions
   other than 0.44.1 and 0.45.4 against a live server (the type-check sweep
