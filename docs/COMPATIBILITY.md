@@ -97,7 +97,7 @@ The supported server versions for 1.0 were decided by the maintainer on
 
 | Server version | 1.0 status | Tested by this repository |
 | --- | --- | --- |
-| 11.4 | supported target | yes: every CI run and release gate ([What is verified](#what-is-verified-and-what-is-not)) |
+| 11.4 | supported target | yes: the live CI jobs of every code change, and every release gate (a docs-only pull request skips them) ([What is verified](#what-is-verified-and-what-is-not)) |
 | 11.2 | supported target | **no**: a 1.0 target that is not yet in CI; no test of this repository runs against it |
 | 11.0 | not a supported target | no |
 | 10.2 | not a supported target | no; known limitation below |
