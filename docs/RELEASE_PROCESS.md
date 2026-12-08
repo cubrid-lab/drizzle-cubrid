@@ -87,8 +87,8 @@ Later Release PRs need no fold, but the same review applies. `CHANGELOG.md` has 
    # so the next check alone cannot see that; the last one fails if any other release
    # was published after this one or in the same second.
    test "$(gh api "repos/$repo/releases/latest" --jq .id)" = "$id"
-   gh api "repos/$repo/releases?per_page=100" |
-     jq -e --argjson id "$id" --arg published "$published" \
+   gh api --paginate "repos/$repo/releases?per_page=100" --jq '.[]' |
+     jq -s -e --argjson id "$id" --arg published "$published" \
        'all(.[]; .draft or .prerelease or .id == $id or .published_at < $published)'
    ```
 
