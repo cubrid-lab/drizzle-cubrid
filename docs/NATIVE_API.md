@@ -104,11 +104,17 @@ const rows = await db
 pool or transaction client (anything with `query()`, and `queryPrepared()` for
 the default binding). `drizzle({ client, ...config })`, the form drizzle-orm's
 drivers accept, is the same call: `drizzle({ client: pool, schema })` equals
-`drizzle(pool, { schema })`. It takes no second argument. drizzle-cubrid has no
-connection URL or connection options of its own, so `drizzle('cubrid://…')` and
-`drizzle({ connection })` are not accepted; create the client with
-cubrid-client's `createClient()` or `createPool()` and pass it. Result types come from Drizzle's database-neutral select
-types, so they match Drizzle's other dialects.
+`drizzle(pool, { schema })`. It takes no second argument (an `undefined` one
+is ignored). drizzle-cubrid has no connection URL or connection options of its
+own, so `drizzle('cubrid://…')`, `drizzle({ connection })` and
+`drizzle({ client, connection })` throw a `TypeError`; create the client with
+cubrid-client's `createClient()` or `createPool()` and pass it. An argument
+that has a `query()` function is taken as the client, as before, so a config
+object must not have one: `drizzle({ client, query() {…} })` uses the object
+itself as the client and ignores its `client`, `logger` and other options.
+For wrappers, `Parameters<typeof drizzle>` is the `(client, config?)` form.
+Result types come from Drizzle's database-neutral select types, so they match
+Drizzle's other dialects.
 
 | Feature | Notes |
 | --- | --- |

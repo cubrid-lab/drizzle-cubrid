@@ -106,14 +106,14 @@ Categories: *original*, *imports* (uses drizzle-orm's exports), *subclass* (exte
 | `dialect.ts` | 679 | original, imports | 24 | 35 | SQL compiler for CUBRID. Compared with mysql-core, pg-core and sqlite-core `dialect.ts`: no shared method bodies; the longest runs are loops over `Object.entries` |
 | `select.ts` | 871 | original, imports | 24 | 48 | Shared runs are the `select()`/`selectDistinct()` overloads and type-parameter lists of Drizzle's public select types (`SelectMode`, `JoinNullability`, `AppendToResult`) |
 | `dml.ts` | 422 | original, imports | 27 | 42 | `limit()`, `$dynamic()`, `getSQL()`, `toSQL()`; `ReturnedKeyColumns` computes the same keys as mysql-core's `PrimaryKeyKeys` but is written differently |
-| `db.ts` | 216 | original, imports, subclass | 35 | 49 | Database type parameters (`:61-64`, `:157-159`), config generic defaults, the `db.query` type guard with Drizzle's `DrizzleTypeError` message; `relationalSchema()` calls Drizzle's public `extractTablesRelationalConfig()` |
+| `db.ts` | 268 | original, imports, subclass | 35 | 49 | Database type parameters (`:61-64`, `:157-159`), config generic defaults, the `db.query` type guard with Drizzle's `DrizzleTypeError` message; `relationalSchema()` calls Drizzle's public `extractTablesRelationalConfig()` |
 | `session.ts` | 665 | original, imports | 17 | 39 | Not a `MySqlSession`; its own transaction scopes and savepoints |
 | `table.ts` | 330 | original, subclass | 16 | 33 | `CubridTable` extends `Table` |
 | `index.ts` | 215 | original, imports | 9 | 59 | The longest run is its export list |
 | `internal.ts` | 170 | original, imports | 9 | 22 | Reads Drizzle internals in one place (ADR 0007) |
 | `ddl.ts`, `foreign-keys.ts`, `removed.ts`, `timezone.ts` | 513 | original, imports | ≤ 18 | ≤ 39 | |
 | `migrator.ts`, `migration-sql.ts` | 703 | original | ≤ 18 | ≤ 26 | Not modelled on drizzle-orm's migrators |
-| `columns/common.ts` | 147 | original, subclass | 41 | 50 | `unique()` and `autoincrement()` (with its deprecated alias `autoIncrement()`) are the same assignments as mysql-core's (`config.isUnique`, `config.uniqueName`, `config.autoIncrement`, `config.hasDefault`), dictated by `ColumnBuilder`'s config and types |
+| `columns/common.ts` | 158 | original, subclass | 40 | 50 | `unique()` and `autoincrement()` (with its deprecated alias `autoIncrement()`) are the same assignments as mysql-core's (`config.isUnique`, `config.uniqueName`, `config.autoIncrement`, `config.hasDefault`), dictated by `ColumnBuilder`'s config and types |
 | `columns/*.ts` (others) | 1625 | original, subclass | ≤ 25 | ≤ 50 | Builders with CUBRID types and codecs; shared runs are builder declarations (`constructor(name) { super(name, …) }`, `static [entityKind]`), `getSQLType()` and `mapFromDriverValue()` openings |
 
 ### 0.x API (`src/*.ts`, `src/columns/*.ts`, in `dist/legacy.*`)

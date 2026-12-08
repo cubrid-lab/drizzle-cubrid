@@ -68,12 +68,13 @@ async function main() {
 		);
 		created.push(`"${nativeName}"`);
 		const items = native.cubridTable(nativeName, {
-			id: native.integer().primaryKey().autoIncrement(),
+			id: native.integer().primaryKey().autoincrement(),
 			big: native.bigint({ mode: 'bigint' }),
 			tags: native.set({ element: native.varchar({ length: 10 }) }),
 		});
-		// The database comes from the /native alias, the table from the root.
-		const ndb = require('drizzle-cubrid/native').drizzle(client);
+		// The database comes from the /native alias, in drizzle-orm's { client } form, the table from the root.
+		const ndb = require('drizzle-cubrid/native').drizzle({ client });
+		assert.equal(ndb.$client, client);
 		const [key] = await ndb
 			.insert(items)
 			.values({ big, tags: ['b', 'a'] })

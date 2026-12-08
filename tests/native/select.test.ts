@@ -759,6 +759,9 @@ describe('drizzle() construction', () => {
 		const fromClass = fakeClient([[[2, 'Bo']]]);
 		await drizzle(new Options(fromClass)).select({ id: users.id, name: users.name }).from(users);
 		expect(fromClass.calls.map(({ method }) => method)).toEqual(['query']);
+		// An undefined second argument, as a wrapper forwarding (client, config?) passes, is no second argument.
+		// @ts-expect-error the overloads do not offer it, but plain JavaScript callers can pass it
+		expect(drizzle({ client }, undefined).$client).toBe(client);
 	});
 
 	it('refuses the forms drizzle-cubrid does not offer: a second argument after { client }, and connection settings', () => {

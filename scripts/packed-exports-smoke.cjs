@@ -32,11 +32,21 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 		assert.equal(typeof api.drizzle, 'function');
 		assert.equal(typeof api.cubridTable, 'function');
 		const table = api.cubridTable('node18_native_smoke', {
-			id: api.integer().primaryKey().autoIncrement(),
+			id: api.integer().primaryKey().autoincrement(),
+			old: api.integer().autoIncrement(),
 			big: api.bigint({ mode: 'bigint' }),
 			tags: api.set({ element: api.varchar({ length: 10 }) }),
 		});
 		assert.equal(table.id.name, 'id');
+		// .autoincrement() and its deprecated alias .autoIncrement() declare the same column.
+		assert.equal(table.id.autoIncrement, true);
+		assert.equal(table.old.autoIncrement, true);
+		// drizzle({ client, ...config }) is drizzle(client, config); nothing runs until a query.
+		const client = { query: async () => [], queryPrepared: async () => [] };
+		assert.equal(api.drizzle({ client }).$client, client);
+		assert.equal(api.drizzle({ client, binding: 'literal' }, undefined).$client, client);
+		assert.equal(api.drizzle(client).$client, client);
+		assert.throws(() => api.drizzle({ client, connection: 'cubrid://localhost' }), TypeError);
 		assert.equal(table.big.mapFromDriverValue(9223372036854775807n), 9223372036854775807n);
 		assert.equal(table.tags.getSQLType(), 'SET(VARCHAR(10))');
 		// A table built through the root is a table of drizzle-cubrid/native's class.

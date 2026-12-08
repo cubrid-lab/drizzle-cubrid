@@ -204,16 +204,26 @@ function relationalSchema<TSchema extends TablesRelationalConfig>(
  * or options: create the client with cubrid-client.
  * With the default `binding: 'prepared'` the client needs `queryPrepared()`.
  * `config.schema` (tables and `relations()`) enables `db.query`.
+ *
+ * An argument with a `query()` function is a client, so a config object must
+ * not have one. `{ client, connection }` is refused: pass only the client.
  */
 export function drizzle<
 	TClient extends CubridNativeClient,
 	TSchema extends Record<string, unknown> = Record<string, never>,
+>(config: CubridDrizzleConfig<TSchema> & { client: TClient }): CubridDatabase<TSchema> & { $client: TClient };
+// Last, so `Parameters<typeof drizzle>` stays the positional form for wrappers.
+export function drizzle<
+	TClient extends CubridNativeClient,
+	TSchema extends Record<string, unknown> = Record<string, never>,
+>(client: TClient, config?: CubridDrizzleConfig<TSchema>): CubridDatabase<TSchema> & { $client: TClient };
+export function drizzle<
+	TClient extends CubridNativeClient,
+	TSchema extends Record<string, unknown> = Record<string, never>,
 >(
-	...params:
-		| [client: TClient, config?: CubridDrizzleConfig<TSchema>]
-		| [config: CubridDrizzleConfig<TSchema> & { client: TClient }]
+	clientOrConfig: TClient | (CubridDrizzleConfig<TSchema> & { client: TClient }),
+	secondConfig?: CubridDrizzleConfig<TSchema>,
 ): CubridDatabase<TSchema> & { $client: TClient } {
-	const [clientOrConfig, secondConfig] = params;
 	// A client has query(); any other object is drizzle-orm's `{ client, ...config }` form, or a refused one.
 	const settings =
 		typeof clientOrConfig === 'object' &&
@@ -229,7 +239,7 @@ export function drizzle<
 	let client: TClient;
 	let config: CubridDrizzleConfig<TSchema>;
 	if (settings && 'client' in settings) {
-		if (params.length > 1) {
+		if (secondConfig !== undefined) {
 			throw new TypeError('drizzle({ client, ...config }) takes no second argument; put the config in the first');
 		}
 		// Read each option by name, so options a config object inherits (getters on a class) count too.

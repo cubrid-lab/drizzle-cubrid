@@ -328,7 +328,9 @@ const db = drizzle(createClient({ host, port, database, user, password, timezone
 ```
 
 `drizzle({ client, ...config })` is the same call in drizzle-orm's driver
-form; `drizzle({ connection })` and URL strings are not accepted.
+form; `drizzle({ connection })`, `drizzle({ client, connection })` and URL
+strings are refused. An argument with a `query()` function is always the
+client, so a config object must not have one.
 
 ## CI/CD
 
