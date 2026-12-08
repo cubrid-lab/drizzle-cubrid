@@ -8,6 +8,17 @@
 
 - 📋 [GitHub Milestones](https://github.com/cubrid-lab/drizzle-cubrid/milestones)
 
+## Released — 0.4.0 — drizzle-orm's spellings
+
+- `.autoincrement()` on `smallint`, `integer`/`int` and `bigint`, the name
+  drizzle-orm's builders use; `.autoIncrement()` stays as a `@deprecated`
+  alias through 1.x
+- `drizzle({ client, ...config })`, the form drizzle-orm's drivers accept,
+  alongside `drizzle(client, config?)`; no connection or URL forms
+  ([#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306))
+- Both are additive: peer ranges, exports and migration files are unchanged
+  from 0.3.3. See the [release notes](docs/releases/v0.4.0.md)
+
 ## Released — 0.3.x — Native dialect at the root
 
 - `drizzle-cubrid` becomes the CUBRID-native dialect; `drizzle-cubrid/native`
@@ -19,7 +30,7 @@
   0.3.1 is the first published 0.3 version, followed by 0.3.2 and 0.3.3. See the
   [changelog](CHANGELOG.md) and the [release notes](docs/releases/)
 
-As of 0.3.3, the released native API also provides tables, column codecs, indexes and foreign
+As of 0.4.0, the released native API also provides tables, column codecs, indexes and foreign
 keys, SELECT/JOIN/DML, transactions with savepoints, relational queries with
 `with` ([#158](https://github.com/cubrid-lab/drizzle-cubrid/issues/158)),
 prepared queries and streaming of selects and set operations
@@ -72,7 +83,7 @@ Maintainer decisions; each item says when it is made.
 - **Before 1.0, non-breaking:** `.autoincrement()`, the name drizzle-orm's
   builders use, with `.autoIncrement()` kept as a `@deprecated` alias through
   1.x; and the `drizzle({ client, ...config })` form. No connection or URL
-  forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), not yet released.
+  forms. Done in [#306](https://github.com/cubrid-lab/drizzle-cubrid/pull/306), released in 0.4.0.
 - **In 1.0:** remove `CubridRemovedExportError` and the `RemovedFromRoot`
   type ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)),
   and raise the `cubrid-client` peer floor to `>=1.5.0`
