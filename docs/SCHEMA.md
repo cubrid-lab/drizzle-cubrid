@@ -178,7 +178,7 @@ values; `length` counts bytes:
 import { cubridTable, integer, binary, varbinary } from "drizzle-cubrid";
 
 export const files = cubridTable("files", {
-  id: integer("id").primaryKey().autoIncrement(),
+  id: integer("id").primaryKey().autoincrement(),
   hash: binary("hash", { length: 32 }),            // BIT(256)
   file_data: varbinary("file_data", { length: 1024 }), // BIT VARYING(8192)
 });

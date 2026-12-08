@@ -68,7 +68,7 @@ npm install drizzle-cubrid drizzle-orm cubrid-client
 import { cubridTable, integer, varchar } from 'drizzle-cubrid';
 
 export const users = cubridTable('users', {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }).notNull(),
   email: varchar({ length: 200 }).unique(),
 });
@@ -118,7 +118,7 @@ await db.delete(users).where(eq(users.id, id));
 import { cubridTable, integer, monetary, multiset, sequence, set, varchar } from 'drizzle-cubrid';
 
 export const products = cubridTable('products', {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }),
   tags: set({ element: varchar({ length: 50 }) }),
   categories: multiset({ element: varchar({ length: 50 }) }),

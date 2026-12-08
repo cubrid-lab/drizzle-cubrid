@@ -292,3 +292,9 @@ Facts recorded after acceptance; the decisions above are unchanged.
   placeholder values. They stay until then; nothing is removed in 0.3.x. The
   1.0 migration notes should say that code naming either one no longer
   compiles.
+- **2026-12-08, decision 4 (spelling of auto-increment):** the sentence
+  "`.autoincrement()` is `.autoIncrement()`" in decision 4 describes the 0.3
+  native API and is outdated. Since #306, the native builders spell it
+  `.autoincrement()`, as drizzle-orm and the 0.x API do, so that 0.x usage
+  compiles unchanged; `.autoIncrement()` stays as a deprecated alias through
+  1.x. The rest of decision 4 is unchanged.

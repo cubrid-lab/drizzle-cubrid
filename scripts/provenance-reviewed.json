@@ -59,13 +59,13 @@
 		{
 			"file": "src/native/columns/common.ts",
 			"field": "raw",
-			"tokens": 41,
-			"sha256": "6083d1672ace467c74330126dc0fce9545cc26fe2c8f32043d8033a33ff11530",
-			"where": "CubridAutoIncrementBuilder.autoIncrement()",
-			"lines": "97-105",
+			"tokens": 40,
+			"sha256": "fcb6d446ea099fce936d2213414300a116d3c8c3bdf70d4a7775d356a6306d62",
+			"where": "CubridAutoIncrementBuilder.autoincrement()",
+			"lines": "100-104",
 			"upstream": "src/mysql-core/columns/common.ts",
 			"category": "api",
-			"reason": "CubridAutoIncrementBuilder type parameters and autoIncrement(): the ColumnBuilder config fields autoIncrement/hasDefault and Drizzle's IsAutoincrement<HasDefault<this>> type"
+			"reason": "autoincrement(), spelled as drizzle-orm's builders spell it (#306): the ColumnBuilder config fields autoIncrement/hasDefault and Drizzle's IsAutoincrement<HasDefault<this>> type; the deprecated autoIncrement() alias only calls it"
 		},
 		{
 			"file": "src/native/columns/numeric.ts",

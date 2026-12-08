@@ -83,7 +83,7 @@ npm install drizzle-cubrid drizzle-orm cubrid-client
 import { cubridTable, datetime, integer, set, varchar } from "drizzle-cubrid";
 
 export const users = cubridTable("users", {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }).notNull(),
   email: varchar({ length: 200 }).notNull().unique(),
   tags: set({ element: varchar({ length: 20 }) }),
@@ -179,7 +179,7 @@ ranges.
 import { cubridTable, integer, monetary, multiset, sequence, set, varchar } from "drizzle-cubrid";
 
 export const products = cubridTable("products", {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }),
   tags: set({ element: varchar({ length: 50 }) }),               // SET(VARCHAR(50))
   categories: multiset({ element: varchar({ length: 50 }) }),    // MULTISET(VARCHAR(50))
@@ -221,11 +221,11 @@ import { relations } from "drizzle-orm";
 import { cubridTable, drizzle, integer, varchar } from "drizzle-cubrid";
 
 export const users = cubridTable("users", {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   name: varchar({ length: 100 }).notNull(),
 });
 export const posts = cubridTable("posts", {
-  id: integer().primaryKey().autoIncrement(),
+  id: integer().primaryKey().autoincrement(),
   title: varchar({ length: 200 }).notNull(),
   authorId: integer("author_id").notNull().references(() => users.id),
 });

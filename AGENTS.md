@@ -88,7 +88,7 @@ and `./legacy` to `dist/legacy.*`.
 | Module | Role |
 |---|---|
 | `native/index.ts` | Public API of `drizzle-cubrid` and its alias `drizzle-cubrid/native` |
-| `native/db.ts` | `drizzle(client, config?)`, `CubridDatabase`, `CubridTransaction` |
+| `native/db.ts` | `drizzle(client, config?)` and `drizzle({ client, ...config })`, `CubridDatabase`, `CubridTransaction` |
 | `native/session.ts` | `CubridSession`, the transaction scope and savepoints, and `CubridNativeClient`, the interface the dialect needs from the driver |
 | `native/select.ts`, `native/dml.ts`, `native/relational.ts` | SELECT and set operations, INSERT/UPDATE/DELETE, relational queries |
 | `native/dialect.ts` | SQL rendering, binding and row decoding |
@@ -306,7 +306,7 @@ repository's test results or policy.
 | Boolean | No `BOOLEAN` column type (11.4 rejects it) | `boolean()` is a `SMALLINT` storing 1/0 |
 | JSON | A native `JSON` type and JSON functions since CUBRID 10.2 (comparison evidence: [cubrid-cookbook-python JSON recipe](https://github.com/cubrid-lab/cubrid-cookbook-python/blob/main/fundamentals/json/01_json_crud.py)); not measured by this repository | No `json` column builder ([not supported](docs/NATIVE_API.md#not-supported-in-the-native-dialect)); relational queries do not use JSON aggregation ([how they load](docs/NATIVE_API.md#how-it-loads)) |
 | Collections | `SET`, `MULTISET` and `SEQUENCE` collection types, no `ARRAY` | `set()`, `multiset()` and `sequence()` builders ([Collections](docs/NATIVE_API.md#collections)) |
-| Sequences and auto-increment | `AUTO_INCREMENT` columns, and `CREATE SERIAL` objects (a `CREATE SERIAL` rolls back with its transaction on 11.4, [ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) | `.autoIncrement()` on `smallint`, `integer` and `bigint`; no API for serial objects (write them in a [migration](docs/MIGRATIONS.md)). `serial()` is a 0.x builder that the root refuses |
+| Sequences and auto-increment | `AUTO_INCREMENT` columns, and `CREATE SERIAL` objects (a `CREATE SERIAL` rolls back with its transaction on 11.4, [ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) | `.autoincrement()` on `smallint`, `integer` and `bigint`; no API for serial objects (write them in a [migration](docs/MIGRATIONS.md)). `serial()` is a 0.x builder that the root refuses |
 | Savepoints | `SAVEPOINT` and `ROLLBACK TO SAVEPOINT`, no `RELEASE SAVEPOINT` | Nested `tx.transaction()` uses a savepoint that stays until the transaction ends ([Transactions](docs/NATIVE_API.md#transactions)) |
 | DDL in a transaction | On 11.4, a rollback undoes the measured DDL kinds, and DDL does **not** commit the DML before it; statement kinds not listed in ADR 0009 were not measured ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md), live tests `DDL in a transaction on CUBRID`) | The migrator runs each migration in one transaction |
 | Who commits | The driver: outside `transaction()`, cubrid-client sends each statement with CAS autocommit on; inside, autocommit is off on the transaction's connection until it commits ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md)) | A write outside `db.transaction()` is committed by the driver when it runs |
@@ -328,6 +328,11 @@ import { drizzle } from 'drizzle-cubrid';
 
 const db = drizzle(createClient({ host, port, database, user, password, timezone: 'utc' }));
 ```
+
+`drizzle({ client, ...config })` is the same call in drizzle-orm's driver
+form; `drizzle({ connection })`, `drizzle({ client, connection })` and URL
+strings are refused. An argument with a `query()` function is always the
+client, so a config object must not have one.
 
 ## CI/CD
 
