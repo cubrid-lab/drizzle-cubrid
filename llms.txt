@@ -12,10 +12,10 @@ Key facts:
 - Imports: `drizzle`, `cubridTable`, column builders and `eq`/`and`/`or`/`asc`/`desc`/`sql` come from `drizzle-cubrid`; `relations`, `like`, `inArray` and other helpers from `drizzle-orm`; `migrate` from `drizzle-cubrid/migrator`; `createClient`/`createPool` from `cubrid-client`. `drizzle-cubrid/native` is an alias of the root
 - CUBRID-specific column types: `set({ element })`, `multiset({ element })`, `sequence({ element })`, `monetary()`; `binary`/`varbinary` use `Buffer`
 - Supported: joins, subqueries, set operations, insert/update/delete, transactions with savepoints, relational queries with `with`, `prepare()`, `iterator()` streaming of selects
-- Not supported: schema diffing/ALTER generation, Drizzle Kit in any dialect, JSON/BLOB/CLOB/ENUM column builders, streaming inside transactions; only CUBRID 11.4 is tested
+- Not supported: schema diffing/ALTER generation, Drizzle Kit in any dialect, JSON/BLOB/CLOB/ENUM column builders, streaming inside transactions; only CUBRID 11.4 and 11.2 are tested
 - Migrations: `migrate(db, { migrationsFolder })` from `drizzle-cubrid/migrator` applies `0001_name.sql` CUBRID SQL files, one transaction per migration; `generateInitialMigration(schema)` writes the first one ([MIGRATIONS.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATIONS.md))
 - Migrating from 0.x: change `'drizzle-cubrid'` to `'drizzle-cubrid/legacy'` to keep the old API (it warns once, code `DRIZZLE_CUBRID_LEGACY`), then move to the native API ([MIGRATING_FROM_0X.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md))
-- Offline unit tests with a 95% coverage gate, plus a live CUBRID 11.4 suite and a packed-tarball live suite in CI
+- Offline unit tests with a 95% coverage gate, plus a live CUBRID 11.4 suite and a packed-tarball live suite on CUBRID 11.4 and 11.2 in CI
 - TypeScript-first with full type inference from schema definitions
 
 ## Docs

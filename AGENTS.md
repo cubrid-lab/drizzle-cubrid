@@ -178,8 +178,8 @@ CUBRID_TEST_HOST=127.0.0.1 npm run integration
 `tests/integration.test.ts` reads `CUBRID_TEST_HOST` (required), `CUBRID_TEST_PORT`,
 `CUBRID_TEST_DATABASE`, `CUBRID_TEST_USER` and `CUBRID_TEST_PASSWORD`. Without a host
 it fails instead of skipping. It creates uniquely named tables and drops them at
-the end. CI runs it on every code change in the **Live CUBRID 11.4** job, which
-also fails if any test was skipped. Mock-only unit tests are not database
+the end. CI runs it on every code change in the **Live CUBRID 11.4** job, and on
+the packed tarball on CUBRID 11.4 and 11.2; each fails if any test was skipped. Mock-only unit tests are not database
 evidence; cover database behavior here.
 
 Fault-injection tests (`tests/faults.test.ts`, `npm run integration:faults`)
@@ -192,7 +192,8 @@ CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_CONTAINER=cubrid-test npm run integration
 
 They fail instead of skipping without `CUBRID_TEST_HOST`, `CUBRID_TEST_CONTAINER`
 or the Docker CLI, take about a minute, and run in CI in the **CUBRID 11.4
-fault injection** job on a container of their own. Do not point them at a
+fault injection** and **CUBRID 11.2 fault injection** jobs, each on a container
+of its own. Do not point them at a
 server other tests are using.
 
 ## Code Conventions
@@ -290,10 +291,12 @@ drizzle-cubrid supports** through its public API. A server capability is not
 an adapter feature until the API, tests and docs say so, and an adapter
 refusal does not mean the server lacks the feature.
 
-**Version scope.** This repository's own measurements are on CUBRID 11.4 only
-(the pinned `cubrid/cubrid:11.4` image; CI tests no other server version). The
-1.0 supported versions are 11.2 and 11.4 (maintainer decision, 2026-12-08);
-11.2 is a target not yet in CI, so do not call it tested. 10.2 and 11.0 are
+**Version scope.** This repository's own measurements are on CUBRID 11.4
+(the pinned `cubrid/cubrid:11.4` image). The 1.0 supported versions are 11.2
+and 11.4 (maintainer decision, 2026-12-08); CI also runs the packed live suite
+and the fault-injection suite on the pinned `cubrid/cubrid:11.2` image, so a
+behavior the facts below state for 11.4 holds on 11.2 only where those suites
+assert it. 10.2 and 11.0 are
 not supported targets; [#304](https://github.com/cubrid-lab/drizzle-cubrid/issues/304)
 records a relational-query failure on 10.2
 ([COMPATIBILITY.md](docs/COMPATIBILITY.md#cubrid-server-versions)). Facts below that come from
@@ -340,22 +343,22 @@ client, so a config object must not have one.
 
 | File | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live and fault-injection CUBRID 11.4 tests and packed-package checks; the Release PR also runs the TypeScript Cookbook recipes on live CUBRID. The `CI gate` job fails when a selected job did not pass |
+| `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live CUBRID 11.4 tests, fault-injection tests and packed live tests on CUBRID 11.4 and 11.2, and packed-package checks; the Release PR also runs the TypeScript Cookbook recipes on live CUBRID. The `CI gate` job fails when a selected job did not pass |
 | `.github/workflows/pr-title.yml` | PR opened, edited or updated | Checks the PR title is a Conventional Commit |
 | `.github/workflows/release-please.yml` | Push to main, manual | Opens or updates the reviewed Release PR; never tags or publishes |
-| `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
+| `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4 and 11.2, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
 
 ### CI Matrix
 
 - **Unit** (typecheck, build, Vitest coverage): Node.js 20 and 22
 - **Lint and format** (Biome, foreign-dialect boundary on `src`): Node.js 22
 - **Lowest supported `drizzle-orm`** (typecheck, build, Vitest): Node.js 22
-- **Live CUBRID**: Node.js 22 × CUBRID 11.4 only, with the image pinned by digest
-  and the server version checked against `CUBRID_TEST_EXPECT_VERSION`. Other
-  server versions are not tested.
-- **Fault injection**: Node.js 22 × CUBRID 11.4, in a container of its own
+- **Live CUBRID** (source tree): Node.js 22 × CUBRID 11.4, with the image pinned by digest
+  and the server version checked against `CUBRID_TEST_EXPECT_VERSION`. Server
+  versions other than 11.4 and 11.2 are not tested.
+- **Fault injection**: Node.js 22 × CUBRID {11.4, 11.2}, each in a container of its own
 - **Packed-package consumer** (CJS and ESM imports of the built tarball): Node.js 18
-- **Packed package on live CUBRID 11.4**: with the lockfile peers and with the peer floors
+- **Packed package on live CUBRID**: CUBRID {11.4, 11.2} × {lockfile peers, peer floors}, each image pinned by digest
 - **Cookbook recipes on live CUBRID**: the Release Please Release PR only
 
 See `docs/CI_VALIDATION.md` for which jobs run on which changes.

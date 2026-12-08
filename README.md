@@ -35,7 +35,7 @@
 - **Relational queries** — `db.query.users.findMany({ with: { posts: true } })`, without `LATERAL` or JSON
 - **Prepared queries and streaming** — `prepare()` on every query, `iterator()` on selects
 - **Schema migrations (experimental)** — ordered CUBRID SQL files, one transaction per migration
-- **Tested** — offline unit tests with a 95% coverage gate, a live CUBRID 11.4 suite and a packed-tarball live suite on every code change in CI
+- **Tested** — offline unit tests with a 95% coverage gate, a live CUBRID 11.4 suite and a packed-tarball live suite on CUBRID 11.4 and 11.2 on every code change in CI
 
 > **Pre-1.0:** the API can change in a minor release (with migration notes, [ADR 0001](docs/adr/0001-release-governance.md)), and production use is not yet signed off (see [docs/DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)). The migrator is experimental ([COMPATIBILITY.md](docs/COMPATIBILITY.md)).
 
@@ -63,7 +63,7 @@ npm install drizzle-cubrid drizzle-orm cubrid-client
 | `drizzle-orm` | Drizzle ORM core |
 | `cubrid-client` | TypeScript CUBRID driver |
 
-**Requirements**: Node.js 18+, CUBRID 11.4 (the version tested in CI; other server versions are unverified), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0` (see [peer dependency compatibility](docs/COMPATIBILITY.md) and [what is verified](docs/COMPATIBILITY.md#what-is-verified-and-what-is-not))
+**Requirements**: Node.js 18+, CUBRID 11.4 or 11.2 (the versions tested in CI; other server versions are unverified), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0` (see [peer dependency compatibility](docs/COMPATIBILITY.md) and [what is verified](docs/COMPATIBILITY.md#what-is-verified-and-what-is-not))
 
 ### Entry points
 
