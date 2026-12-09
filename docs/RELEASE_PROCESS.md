@@ -28,7 +28,8 @@ This npm package uses [Release Please](https://github.com/googleapis/release-ple
 | `.release-please-manifest.json` | The last released version. It started at `0.2.1`, the published npm version and the `v0.2.1` tag; historical tags are never recreated. |
 | `.github/workflows/pr-title.yml` | Fails a PR whose title is not a Conventional Commits title. |
 | `.github/labels.yml` | Includes the `autorelease: pending` and `autorelease: tagged` labels Release Please uses. |
-| `.github/workflows/publish.yml` | Runs only on a pushed `v*` tag, checks the packed tarball with the live CUBRID 11.4 and 11.2 suites, the TypeScript Cookbook recipes, and a Node 18 consumer, then publishes it with npm trusted publishing and creates the GitHub Release. |
+| `.github/workflows/publish.yml` | Runs only on a pushed `v*` tag, checks the packed tarball with the live CUBRID 11.4 and 11.2 suites, the TypeScript Cookbook recipes, and a Node 18 consumer, then publishes it with npm trusted publishing and creates the GitHub Release. Refuses a version that is not higher than npm's `latest` ([guard](#the-latest-dist-tag-guard)). |
+| `scripts/check-npm-latest.mjs` | The [latest dist-tag guard](#the-latest-dist-tag-guard) that `publish.yml` runs; tested by `tests/check-npm-latest.test.ts`. |
 
 ## How versions are chosen
 
@@ -99,13 +100,27 @@ The workflow refuses to propose a newer version until the version in `package.js
 
 The Cookbook job downloads the run's tarball artifact (`release-candidate` in `publish.yml`, `npm-package` in `ci.yml`) and checks its SHA-512 before installing it with reviewed `cubrid-client` and `drizzle-orm` peer versions. It runs the same first-connection and order examples documented for users, against CUBRID 11.4 in Seoul and New York time zones. When updating the Cookbook, review the changes and update the workflow reference and the `cookbook_ref` input in both `ci.yml` and `publish.yml` to the same commit SHA; the `ci.yml` lint job fails if the four references differ or are not full commit SHAs. [TypeScript Cookbook](https://github.com/cubrid-lab/cubrid-cookbook-typescript)
 
+### The latest dist-tag guard
+
+`publish.yml` runs `npm publish` without `--tag`, which moves npm's `latest` dist-tag to the published version. Without a guard, a tag for an older line (for example a 0.4.x patch pushed after 1.0.0 is on npm) would make `npm install drizzle-cubrid` install that older version. `scripts/check-npm-latest.mjs` therefore reads `latest` from `https://registry.npmjs.org/drizzle-cubrid` and compares it with the tag's version by SemVer precedence:
+
+| Registry answer | Result |
+| --- | --- |
+| HTTP 404 (the package is not on npm yet) | passes: first publish |
+| `latest` lower than the tag's version | passes: the normal release |
+| `latest` equal to the tag's version | fails: `drizzle-cubrid@X.Y.Z is already the npm latest` |
+| `latest` higher than the tag's version | fails: `drizzle-cubrid@X.Y.Z is lower than the current npm latest A.B.C, and npm publish would move latest back to it` |
+| any other HTTP status, a network error or timeout, a body that is not the package's JSON, no `latest`, or a version that is not SemVer | fails closed: `Not publishing: the latest dist-tag cannot be checked` |
+
+It runs twice: in the `package` job, so a refused version fails within minutes instead of after the gate, and in `publish-production` immediately before `npm publish`, because `latest` can change while the gate runs. A failure leaves npm and the GitHub Release untouched; the message is a `::error::` annotation and a line in the job summary. After a registry failure, use **Re-run failed jobs** once npm answers. The guard does not publish under another dist-tag: there is no process for releasing an older line (for example 0.4.x after 1.0.0), and adding one needs a maintainer decision and its own reviewed change. Two tags published at the same moment are not serialized by the guard; push one release tag at a time.
+
 ### Recovering a failed publish
 
 `publish.yml` runs only on the tag push; it has no manual trigger. Never skip to a new version to work around a failed publish.
 
 - **npm does not have `X.Y.Z`** (a gate job or `npm publish` failed): fix the cause outside the tagged code (for example a secret or a flaky service), then open the failed `publish.yml` run and use **Re-run failed jobs**. It runs against the same tag. If the tagged code itself is wrong, do not move the tag; release the next patch version by hand, as below.
 - **Replacing a version that never reached npm.** The workflow cannot propose the next version while `X.Y.Z` is missing from npm (its guard stays false), so make the replacement release by hand: (1) fix the code in ordinary PRs; (2) open a PR titled `chore(main): release X.Y.Z+1`, from a branch of this repository named `release-please--branches--main--components--drizzle-cubrid` (CI runs the pre-tag Cookbook check only for that head branch), that sets the version to `X.Y.Z+1` in `package.json`, both version fields of `package-lock.json` and `.release-please-manifest.json`, and adds a `CHANGELOG.md` section for `X.Y.Z+1` that states `X.Y.Z` was tagged but never published, plus a `docs/releases/vX.Y.Z+1.md` note (or a separate notes PR first); (3) after review and CI, merge it and tag the merge commit `vX.Y.Z+1`, which runs `publish.yml`; (4) remove `autorelease: pending` from the `X.Y.Z` Release PR by hand (`gh pr edit <number> --remove-label "autorelease: pending"`), because the automatic step only clears the PR of the version that was published. Leave the `vX.Y.Z` tag in place and do not create a GitHub Release for it.
-- **npm has `X.Y.Z` but there is no GitHub Release** (the last step failed): do not re-run the publish job, because npm refuses to publish the same version twice. Create the Release from the existing tag: `gh release create vX.Y.Z --verify-tag --title "drizzle-cubrid vX.Y.Z" --notes-file docs/releases/vX.Y.Z.md`.
+- **npm has `X.Y.Z` but there is no GitHub Release** (the last step failed): do not re-run the publish job, because npm refuses to publish the same version twice (and the [latest dist-tag guard](#the-latest-dist-tag-guard) now stops it first). Create the Release from the existing tag: `gh release create vX.Y.Z --verify-tag --title "drizzle-cubrid vX.Y.Z" --notes-file docs/releases/vX.Y.Z.md`.
 
 ## Repository settings
 

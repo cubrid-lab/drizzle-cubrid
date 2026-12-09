@@ -352,7 +352,7 @@ client, so a config object must not have one.
 | `.github/workflows/ci.yml` | Push to main, PRs to main | A docs-only PR runs `git diff --check`; any other change runs Biome lint (`npm run lint`), the foreign-dialect boundary check, type check, build, unit tests with coverage, the drizzle-orm floor, live CUBRID 11.4 tests, fault-injection tests and packed live tests on CUBRID 11.4 and 11.2, and packed-package checks; the Release PR also runs the TypeScript Cookbook recipes on live CUBRID. The `CI gate` job fails when a selected job did not pass |
 | `.github/workflows/pr-title.yml` | PR opened, edited or updated | Checks the PR title is a Conventional Commit |
 | `.github/workflows/release-please.yml` | Push to main, manual | Opens or updates the reviewed Release PR; never tags or publishes |
-| `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4 and 11.2, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
+| `.github/workflows/publish.yml` | Push of a `v*` tag (pushed by a maintainer) | Runs type check, unit tests, lint and the boundary check; builds and packs the tarball once and tests that file with live CUBRID 11.4 and 11.2, a Node 18 consumer and the TypeScript Cookbook recipes; then publishes it to npm (only a version higher than npm's `latest`) and creates the GitHub Release ([release process](docs/RELEASE_PROCESS.md)) |
 
 ### CI Matrix
 

@@ -80,6 +80,11 @@ jobs:
             echo "::error::Tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
             exit 1
           fi
+      - name: Refuse a version not higher than npm's latest (early)
+        # Fails before the gate runs; the publish job checks again right before
+        # npm publish (docs/RELEASE_PROCESS.md#the-latest-dist-tag-guard).
+        shell: bash
+        run: node scripts/check-npm-latest.mjs drizzle-cubrid "${GITHUB_REF#refs/tags/v}"
       - run: npm ci
       - run: npm run build
       - name: Pack once and record the tarball and peer versions
@@ -297,6 +302,14 @@ jobs:
             }
           '
 
+      # Only the guard script, at the tagged commit; nothing is installed or built.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: guard
+          sparse-checkout: scripts/check-npm-latest.mjs
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
           name: release-candidate
@@ -319,6 +332,15 @@ jobs:
             echo "::error::Tag v$TAG_VERSION does not match the packed version $PKG_VERSION"
             exit 1
           fi
+
+      # npm publish without --tag moves the latest dist-tag to this version, so
+      # a version that is not higher than the current latest (a 0.4.x patch
+      # after 1.0.0, say) is refused, as is a run whose registry query fails.
+      # A package that is not on npm yet passes. Checked again here, right
+      # before publishing, because latest may have moved while the gate ran.
+      - name: Refuse a version not higher than npm's latest
+        shell: bash
+        run: node guard/scripts/check-npm-latest.mjs drizzle-cubrid "${GITHUB_REF#refs/tags/v}"
 
       # The file itself, so npm cannot pack the working tree again. No
       # NODE_AUTH_TOKEN: npm authenticates with trusted publishing (OIDC) and

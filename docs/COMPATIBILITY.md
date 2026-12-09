@@ -250,7 +250,9 @@ Node, `drizzle-orm`, `cubrid-client`, package version, Git SHA, tarball sha512
 and integrity, and test counts in the job summary and in an uploaded evidence
 artifact (`scripts/packed-live.mjs`). On a tag, the publish job checks that the
 tarball's integrity equals the one packed and its version equals the tag,
-then runs `npm publish <tarball>`.
+and that the version is higher than npm's current `latest`
+([RELEASE_PROCESS.md](RELEASE_PROCESS.md#the-latest-dist-tag-guard)), then
+runs `npm publish <tarball>`.
 
 **Not verified:**
 
