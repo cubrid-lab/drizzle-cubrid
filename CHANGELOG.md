@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0](https://github.com/cubrid-lab/drizzle-cubrid/compare/v0.4.0...v1.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* a client passed to drizzle() whose transaction() is not cubrid-client's standard one and that does not declare supportsTransactionIsolation is refused an isolation level, and the default relationalReads: 'snapshot', whatever parameters its transaction() declares. Declare Object.defineProperty(client, 'supportsTransactionIsolation', { value: true }) when its transaction() applies options.isolationLevel; see docs/MIGRATING_FROM_0X.md.
+* **deps:** drizzle-cubrid requires cubrid-client 1.7.1 or later (below 2.0.0); 0.4.x accepted 1.4.0 or later. Upgrade cubrid-client to ^1.7.1 together with drizzle-cubrid.
+* drizzle-cubrid/legacy (the deprecated 0.x API), the root placeholders for 0.x names, CubridRemovedExportError and RemovedFromRoot are removed. Stay on 0.4.x or move to the native API; see docs/MIGRATING_FROM_0X.md.
+
+### Features
+
+* remove the deprecated 0.x API (drizzle-cubrid/legacy) for 1.0 ([#313](https://github.com/cubrid-lab/drizzle-cubrid/issues/313)) ([60597c6](https://github.com/cubrid-lab/drizzle-cubrid/commit/60597c6e2597a273a000fdaaaa767a373f92e1be))
+* stop inferring isolation support from transaction()'s parameter count ([#330](https://github.com/cubrid-lab/drizzle-cubrid/issues/330)) ([57a9625](https://github.com/cubrid-lab/drizzle-cubrid/commit/57a962550cef07fcb263418e9f5027511ba0cef7))
+* stream with typed binds under binding 'prepared' ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)) ([#328](https://github.com/cubrid-lab/drizzle-cubrid/issues/328)) ([20eff1f](https://github.com/cubrid-lab/drizzle-cubrid/commit/20eff1f8cb56fa2ca151cd025912e24089adea7d))
+
+
+### Miscellaneous Chores
+
+* **deps:** raise the cubrid-client peer floor to 1.7.1 for 1.0 ([#323](https://github.com/cubrid-lab/drizzle-cubrid/issues/323)) ([a3aed7b](https://github.com/cubrid-lab/drizzle-cubrid/commit/a3aed7bc4d887c4f5b2879b30c426b40a534ebbd))
+
 ## [0.4.0](https://github.com/cubrid-lab/drizzle-cubrid/compare/v0.3.3...v0.4.0) (2026-12-08)
 
 
