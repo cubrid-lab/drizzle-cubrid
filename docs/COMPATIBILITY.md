@@ -5,7 +5,7 @@
 | Peer | Declared range | Why this floor | Why this ceiling |
 | --- | --- | --- | --- |
 | `drizzle-orm` | `>=0.44.1 <0.46.0` | 0.44.0 and older fail to type-check (below) | 0.46 and the 1.0 release candidates are untested |
-| `cubrid-client` | `>=1.4.0 <2.0.0` | 1.4.0 (the floor) and 1.6.0 (the lockfile version) are verified against a real CUBRID server (#185); `isolationLevel` also needs 1.3.0 or later | a 2.x driver may change its API |
+| `cubrid-client` | `>=1.4.0 <2.0.0` | 1.4.0 (the floor) and 1.7.1 (the lockfile version) are verified against a real CUBRID server (#185); `isolationLevel` also needs 1.3.0 or later | a 2.x driver may change its API |
 
 A version outside these ranges is **unsupported**, even if it happens to install.
 A version inside them is **verified** only where the tables below say so.
@@ -82,25 +82,34 @@ Measured the same way with `npm install --no-save cubrid-client@<version>`
 | 1.0.0 – 1.2.0 | pass | 94 / 72 passed | not run | unsupported: `transaction()` takes no options; not verified against a server |
 | 1.3.0 | pass | 94 passed | not run | unsupported: not verified against a server |
 | 1.4.0 | pass | 94 passed | transaction isolation checks from #185 | verified |
-| 1.6.0 | pass | 869 passed | live suite, packed live suite and fault injection in CI (the lockfile version) | verified |
+| 1.6.0 | pass | 869 passed | live suite, packed live suite and fault injection in CI while it was the lockfile version (to 2026-12-08) | verified |
+| 1.7.1 | pass | 930 passed | live suite, packed live suite and fault injection in CI (the lockfile version since [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)) | verified |
 
-The packed live suite (1.4.0 and 1.6.0) and fault injection (1.6.0) also run
+The packed live suite (1.4.0 and 1.7.1) and fault injection (1.7.1) also run
 on CUBRID 11.2.
-See [CUBRID server versions](#cubrid-server-versions). cubrid-client 1.7.1 is
-not in CI; a local run on CUBRID 11.2 (2026-12-08) passed the live suite and
-the fault-injection suite with it (below).
+See [CUBRID server versions](#cubrid-server-versions). The first CI run with
+1.7.1 as the lockfile version,
+[run 48022858689](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48022858689)
+(#315, 2026-12-08), and the `main` push run on its merge commit `95f56e8`,
+[CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146), each passed every selected job: 930 unit tests on Node 20 and
+22, the live suite on 11.4 (210/210), the packed live suite on 11.4 and 11.2
+with the lockfile peers (210/210 each) and the floor peers (204/204 each),
+fault injection on 11.4 and 11.2 (22/22 each), and the Node 18 packed
+consumer.
 
 Passing unit tests and a clean install are not database compatibility. The
 live suite runs against a real server with both the lockfile version and the
 floor (1.4.0, read from `peerDependencies`); see
 [What is verified](#what-is-verified-and-what-is-not).
 
-**Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 raises the floor
-to `>=1.5.0`. That unblocks typed-bind streaming
+**Planned for 1.0 (maintainer decision, 2026-12-08):** 1.0 declares
+`cubrid-client` `>=1.7.1 <2.0.0`, confirmed only once a CI run with 1.7.1
+as the lockfile version passes on CUBRID 11.4 and 11.2 (it replaces an
+earlier decision for `>=1.5.0`). Typed-bind streaming
 ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
-[ADR 0008](adr/0008-prepared-queries-and-streaming.md)), which is not
-scheduled by this decision. Until then the declared floor stays 1.4.0, as the
-table above measures it.
+[ADR 0008](adr/0008-prepared-queries-and-streaming.md#maintainer-decision-2026-12-08-later-the-same-day-supersedes-the-floor-and-scheduling-above))
+is in 1.0. The `drizzle-orm` range stays `>=0.44.1 <0.46.0` for 1.0. Until
+1.0 the declared floor stays 1.4.0, as the table above measures it.
 
 ## CUBRID server versions
 
@@ -157,7 +166,7 @@ tarball they tested.
 | Check | Verified with |
 | --- | --- |
 | Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
-| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.6.0) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
+| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.1) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
 | CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')` and `require('drizzle-cubrid/native')` (asserted to be the same module) against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
 | Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), no warning on load, the removed 0.x names are not exported, and `drizzle-cubrid/legacy` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` for `require()` and `import()`; lockfile peers, no database |
 | Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, removed 0.x names (`cubridSet`, `CubridRemovedExportError`, `mysqlEnum`) are not exported by the root, and `drizzle-cubrid/legacy` fails with TS2307 under `nodenext` and `node10`; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
@@ -165,8 +174,8 @@ tarball they tested.
 | Lint and the foreign-dialect boundary | `src` and the packed tarball |
 | Fault injection (`tests/faults.test.ts`, `npm run integration:faults`) on the source | CUBRID 11.4 and CUBRID 11.2 (the same pinned digests), each in a container of its own that the tests restart, pause and kill, Node 22, lockfile peers (CI only, not in the release gate) |
 
-**Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.6.0, the lockfile
-version; the floor is not fault-tested; the native API;
+**Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.7.1, the lockfile
+version, and before it 1.6.0; the floor is not fault-tested; the native API;
 each test checks the persisted rows through a new
 connection and that the pool recovers; what callers see is in
 [Failures](NATIVE_API.md#failures)):
@@ -191,7 +200,7 @@ connection and that the pool recovers; what callers see is in
   and the child statement.
 
 **Prepared queries and streaming verified** (CUBRID 11.4 and 11.2, cubrid-client
-1.4.0 and 1.6.0, the native API, in the live suite; see
+1.4.0 and the lockfile version, 1.7.1 (1.6.0 before #315), the native API, in the live suite; see
 [Prepared queries](NATIVE_API.md#prepared-queries) and
 [Streaming](NATIVE_API.md#streaming)):
 
@@ -221,7 +230,7 @@ connection and that the pool recovers; what callers see is in
   `db.transaction()` while a stream outside it reads only committed rows.
 - `iterator()` on a cubrid-client transaction client passed to `drizzle()`
   (`client.transaction()`, `pool.transaction()`, `beginTransactionScope()`):
-  with 1.6.0 it streams inside the transaction, closes the cursor on `break`
+  with 1.6.0 and 1.7.1 it streams inside the transaction, closes the cursor on `break`
   and `return()`, and a commit with a stream open is refused and rolled back,
   a rollback closes the stream, and `pool.transaction()` does not reuse the
   connection; with 1.4.0 it is refused for lack of `stream()`.
@@ -254,7 +263,7 @@ then runs `npm publish <tarball>`.
   ([CUBRID server versions](#cubrid-server-versions)). On 11.2, the live suite
   runs only on the packed tarball, not on the source tree.
 - `cubrid-client` versions between the floor and the lockfile version other
-  than those two (1.4.0 and 1.6.0), and `drizzle-orm` versions
+  than 1.4.0, 1.6.0 (the lockfile version before #315) and 1.7.1, and `drizzle-orm` versions
   other than 0.44.1 and 0.45.4 against a live server (the type-check sweep
   above is offline).
 - Node 18 and Node 20 against a live server (Node 18 only imports the

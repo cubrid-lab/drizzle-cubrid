@@ -12,6 +12,10 @@ Apply the same outcome rules to human-authored and AI-assisted PRs. Review the a
 
 This section standardizes review **outcomes**, not branch protection, required reviewer counts, contributor reservations, release cadence or project-specific safety gates.
 
+## Organization PR review standard
+
+This repository follows the CUBRID Lab [PR review standard](https://github.com/cubrid-lab/.github/blob/main/docs/PR_REVIEW_STANDARD.md): check the automated review results (CodeRabbit, Greptile and, where enabled, CodeQL) and reply to every review comment, including late ones, before merging; get an independent (agent or human) review for library code, public API, CI/publish workflows and release notes; the author does not approve their own PR. AI and bot findings stay advisory, but each one still gets a reply. The other review rules in this file apply in addition; where one of them asks for less, the standard applies.
+
 ## Issue and pull request guidance (drizzle-cubrid)
 
 See [the local contributor guide](CONTRIBUTING.md). Every issue title needs a lowercase type-only prefix (`feat:`, `bug:`, `docs:`, `test:`, `chore:` or `ci:`) without a module scope; issues use `bug:`, not the commit type `fix:`. Issue bodies communicate the clear objective, evidence and verifiable acceptance. Triage checks duplicates, scope, priority and size; PRs/commits retain existing Conventional Commits rules, CI and actual validation evidence. Avoid personal comments and agent bookkeeping in issue text.
@@ -27,7 +31,8 @@ modules ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md)), with no
 MySQL or other foreign-database implementation
 ([ADR 0003](docs/adr/0003-native-architecture-boundaries.md)). The
 `cubrid-client` TypeScript package is the standard driver; `drizzle()` accepts
-any client that structurally satisfies `CubridNativeClient`. The earlier API built
+any client that structurally satisfies `CubridNativeClient`, but a client without
+`queryPrepared()` needs `drizzle(client, { binding: 'literal' })`. The earlier API built
 on Drizzle's `mysql-core` classes was kept, deprecated, at
 `drizzle-cubrid/legacy` in 0.3.x and 0.4.x and is removed for 1.0
 ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)).
@@ -307,7 +312,8 @@ Further measured behavior is listed under
 ### Connecting
 
 drizzle-cubrid takes a client object, normally a `cubrid-client` client or pool
-(any `CubridNativeClient` is accepted); it has no connection URL of its own:
+(any `CubridNativeClient` is accepted, but a client without `queryPrepared()`
+needs `drizzle(client, { binding: 'literal' })`); it has no connection URL of its own:
 
 ```ts
 import { createClient } from 'cubrid-client';

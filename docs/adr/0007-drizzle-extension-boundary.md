@@ -69,3 +69,20 @@ ADR 0003 requires a CUBRID-native dialect with no foreign-database implementatio
 - [Feasibility report](../NATIVE_FEASIBILITY.md)
 - [ADR 0003](0003-native-architecture-boundaries.md) and [architecture plan](../CUBRID_NATIVE_ARCHITECTURE.md)
 - Issues: [#156](https://github.com/cubrid-lab/drizzle-cubrid/issues/156), [#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192), [#157](https://github.com/cubrid-lab/drizzle-cubrid/issues/157)–[#165](https://github.com/cubrid-lab/drizzle-cubrid/issues/165)
+
+## Status notes
+
+Facts recorded after acceptance; the decisions above are unchanged.
+
+- **2026-12-08, maintainer decision on the `drizzle-orm` range for 1.0:** 1.0
+  keeps the peer range of decision 5, `>=0.44.1 <0.46.0`. Recorded with it:
+  supporting drizzle-orm 1.x most likely means a drizzle-cubrid 2.0 (drizzle-orm
+  1.x rewrites the neutral column generics; see Context). That is an
+  expectation, not a decision; the port stays deferred ([ROADMAP.md](../../ROADMAP.md#deferred)).
+- **2026-12-08, design sign-off wording:** decision 2 means the native dialect
+  does not rest on public Drizzle primitives only. drizzle-orm has no public
+  dialect API, so the dialect also uses the internals decision 2 lists,
+  through `src/native/internal.ts`. The CUBRID-only box of
+  [DESIGN_SIGNOFF.md](../DESIGN_SIGNOFF.md#cubrid-only-final-acceptance-mandatory-not-yet-passed)
+  that used to say "only verified public Drizzle database-neutral primitives"
+  now says so; it stays unchecked until the 1.0 candidate.
