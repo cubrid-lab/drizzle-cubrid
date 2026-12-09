@@ -687,7 +687,8 @@ export class CubridSelect<
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<SelectResult<TSelection, TSelectMode, TNullabilityMap>, void, undefined> {
-		return this.prepared(options?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, options);
+		const own = ownStreamOptions(options);
+		return this.prepared(own?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, own);
 	}
 }
 
@@ -699,6 +700,16 @@ export class CubridSelect<
  * value changed later. Under `'literal'` they are one rendering; a query run
  * once (`use` `'execute'` or `'literal'`) renders only the form it sends.
  */
+/**
+ * The `iterator()` options as a plain copy, read once, so the rendering chosen
+ * from `literal` and the binding the session sends for it cannot disagree (a
+ * getter could answer each read differently). Anything that is not a plain
+ * object is passed on as given, for the session to refuse.
+ */
+function ownStreamOptions(options: CubridStreamOptions | undefined): CubridStreamOptions | undefined {
+	return typeof options === 'object' && options !== null && !Array.isArray(options) ? { ...options } : options;
+}
+
 function renderBoth(
 	dialect: CubridDialect,
 	session: CubridSession,
@@ -809,7 +820,8 @@ export class CubridSetOperation<
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<SelectResult<TSelection, TSelectMode, TNullabilityMap>, void, undefined> {
-		return this.prepared(options?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, options);
+		const own = ownStreamOptions(options);
+		return this.prepared(own?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, own);
 	}
 }
 
@@ -861,10 +873,11 @@ export class CubridPreparedSelect<TRow> {
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<TRow, void, undefined> {
-		const typed = this.session.binding === 'prepared' && options?.literal !== true;
+		const own = ownStreamOptions(options);
+		const typed = this.session.binding === 'prepared' && own?.literal !== true;
 		const { sql, params: kept } = typed ? this.query : this.literalQuery;
 		const params = fillPlaceholderValues(kept, placeholderValues);
-		const rows = this.session.streamRows(sql, params, this.temporal, options);
+		const rows = this.session.streamRows(sql, params, this.temporal, own);
 		const { fields, nullability } = this;
 		return (async function* () {
 			// A row that fails to decode ends the loop, which closes the stream.

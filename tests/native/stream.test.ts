@@ -149,6 +149,33 @@ describe('iterator()', () => {
 		]);
 	});
 
+	it('reads the options once, so the SQL and the binding sent agree even when a getter answers differently each time', async () => {
+		const client = fakeClient();
+		const db = drizzle(client);
+		/** `literal` is false at the first read, true at the second, and so on. */
+		const flipping = () => {
+			let reads = 0;
+			return {
+				get literal() {
+					reads++;
+					return reads % 2 === 0;
+				},
+			};
+		};
+		const select = () =>
+			db
+				.select({ id: users.id })
+				.from(users)
+				.where(inArray(users.code, [sql.placeholder('a'), sql.placeholder('b')]));
+		await collect(select().iterator({ a: 'ab', b: 'cd' }, flipping()));
+		await collect(select().prepare().iterator({ a: 'ab', b: 'cd' }, flipping()));
+		const typedSql = 'select "users"."id" from "users" where ("users"."code" = ? or "users"."code" = ?)';
+		expect(client.calls.map(({ sql, options }) => [sql, options])).toEqual([
+			[typedSql, { binding: 'prepared', rowMode: 'array' }],
+			[typedSql, { binding: 'prepared', rowMode: 'array' }],
+		]);
+	});
+
 	it('renders a direct iterator() once, for the binding it sends', async () => {
 		const render = vi.spyOn(CubridDialect.prototype, 'sqlToQuery');
 		try {
