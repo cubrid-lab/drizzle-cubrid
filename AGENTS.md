@@ -75,7 +75,7 @@ flowchart TD
     N --> N5[table.ts, columns/, foreign-keys.ts, ddl.ts - schema and codecs]
     N --> N6[internal.ts - the only access to Drizzle internals, ADR 0007]
     A --> C[tests/ - unit tests; tests/native/ for the native API]
-    A --> S[scripts/ - boundary, provenance, live-result and packed-package checks]
+    A --> S[scripts/ - boundary, provenance, live-result, dependency-audit and packed-package checks]
     A --> D[docs/ - API guides, ADRs, compatibility, release policy]
 ```
 
