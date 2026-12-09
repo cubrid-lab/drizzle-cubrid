@@ -89,7 +89,11 @@ yet. A decision recorded here is not an implementation.
   `transaction()` that declares two or more parameters
   ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)).
   `CubridRemovedExportError` and `RemovedFromRoot` are removed on `main` with
-  the legacy removal (#192); the inference is not removed yet.
+  the legacy removal (#192). The inference is removed on `main` for the 1.0
+  candidate, not released: an undeclared client other than cubrid-client's
+  standard `transaction()` is refused an isolation level whatever its
+  parameters ([Transactions](docs/NATIVE_API.md#transactions),
+  [migration note](docs/MIGRATING_FROM_0X.md#isolation-levels-on-a-wrapped-or-instrumented-client)).
 - **`cubrid-client` floor for 1.0:** `>=1.7.1 <2.0.0` (this replaces the
   earlier `>=1.5.0`), confirmed only once a CI run with 1.7.1 as the
   lockfile version passes on CUBRID 11.4 and 11.2. [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)

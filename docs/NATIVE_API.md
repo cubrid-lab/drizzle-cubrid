@@ -593,22 +593,18 @@ snapshot](#consistency-and-connections), is passed to
 | Client | Isolation level |
 | --- | --- |
 | `supportsTransactionIsolation` is `true` | Accepted |
-| `supportsTransactionIsolation` is `false`, except cubrid-client's own getter (below) | Refused before anything is sent |
-| cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted. Includes cubrid-client 1.4 to 1.6, which have no capability property, and both of their ESM and CommonJS builds |
-| No declaration, `transaction()` declares two or more parameters | Accepted as in 0.3.2, with a one-time `DeprecationWarning` (code `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`). Declare the capability instead |
-| No declaration, fewer parameters (`(callback, options = {})` or `(...args)`) | Refused before anything is sent |
+| cubrid-client `CubridClient` or `CubridPool` with its standard `transaction()` | Accepted, from either of cubrid-client's ESM and CommonJS builds |
+| `supportsTransactionIsolation` is `false`, from a declaration or from cubrid-client's own getter (which reports `false` once `transaction()` is replaced) | Refused before anything is sent |
+| No declaration, any other `transaction()` | Refused before anything is sent, whatever parameters `transaction()` declares |
 
-cubrid-client releases that report `supportsTransactionIsolation` from a
-read-only getter report `false` when instrumentation replaces
-`transaction()`. That means the driver cannot vouch for the replacement, so
-the adapter treats it as undeclared and applies the parameter rule above,
-as 0.3.2 did. The adapter never calls a getter to decide this. It
-recognizes the driver's getter by identity with the installed driver, or
-when the class that defines the getter also has the driver's standard
-`transaction()`. Every other `false` is a refusal. Two cases are not
-recognized and is refused: a `transaction()` patched on the prototype of
-a copy of the driver other than the one drizzle-cubrid loads. Declare the
-capability on such a client.
+The error names the way out: declare the capability. drizzle-cubrid 0.3.3 to
+0.4.x accepted an undeclared `transaction()` that declares two or more
+parameters, with a `DeprecationWarning` (code
+`DRIZZLE_CUBRID_TRANSACTION_ISOLATION`); 1.0 removed that inference
+([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md#status-notes),
+[migration note](MIGRATING_FROM_0X.md#isolation-levels-on-a-wrapped-or-instrumented-client)).
+The adapter never calls a getter to decide, and never guesses from the
+number of parameters.
 
 Declare the capability on a custom wrapper, or on a client or pool whose
 `transaction()` a bundler, minifier or instrumentation changed, when you

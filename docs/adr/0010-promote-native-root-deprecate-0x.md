@@ -304,7 +304,14 @@ Facts recorded after acceptance; the decisions above are unchanged.
   a bundler replaced is accepted today only through this inference
   ([NATIVE_API.md](../NATIVE_API.md#transactions)), so from 1.0 it has to
   declare `supportsTransactionIsolation`.
-  Not done before 1.0, and not part of decision 8.
+  Not done before 1.0, and not part of decision 8. Carried out on `main` for
+  the 1.0 candidate, not released: `supportsTransactionIsolation()` in
+  `src/native/transaction-isolation.ts` accepts a declared `true` and,
+  undeclared, only cubrid-client's standard `transaction()`; the arity check,
+  the `DRIZZLE_CUBRID_TRANSACTION_ISOLATION` warning and the recognition of
+  the driver's own capability getter (which only routed an instrumented
+  client to the arity check) are removed. The refusal names the declaration
+  ([MIGRATING_FROM_0X.md](../MIGRATING_FROM_0X.md#isolation-levels-on-a-wrapped-or-instrumented-client)).
 - **2026-12-08, decision 4 (spelling of auto-increment):** the sentence
   "`.autoincrement()` is `.autoIncrement()`" in decision 4 describes the 0.3
   native API and is outdated. Since #306, the native builders spell it
