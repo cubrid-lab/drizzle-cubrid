@@ -64,8 +64,9 @@ drizzle-orm's, within the supported drizzle-orm range.
 **Declarations.** The packed tarball's declarations compile for a consumer
 with `lib: ["es2022"]`, no Node types and `skipLibCheck: false`, except for
 errors inside drizzle-orm's own declarations. With `skipLibCheck: false`,
-that holds only with cubrid-client 1.6.0 or later: earlier releases, which
-the current peer range admits, have declarations that need Node's types. A
+that holds only with cubrid-client 1.6.0 or later, whose declarations
+compile without Node's types; every version the peer range in
+`package.json` admits is one of them. A
 binary value is typed `Buffer` when Node's types are part of the program
 and `Uint8Array` when they are not, even with `@types/node` installed but
 left out by `types: []` ([Binary](#binary)). `scripts/packed-types-check.mjs`
