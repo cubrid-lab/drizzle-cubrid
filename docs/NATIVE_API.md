@@ -14,6 +14,77 @@
 > `drizzle-cubrid/legacy` in 0.3.x and 0.4.x, is removed in 1.0; see
 > [MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md).
 
+## What SemVer covers from 1.0
+
+From 1.0.0, a change to the API below that breaks existing code needs a 2.0
+([ADR 0001](adr/0001-release-governance.md)). 1.0.0 is not released yet. The
+items marked **decided** are maintainer decisions; the rest describes the
+surface the package defines today and is part of the 1.0 API review that
+[#155](https://github.com/cubrid-lab/drizzle-cubrid/issues/155) still has open.
+
+**Entry points.** The four specifiers of `exports` in `package.json`, and
+nothing else: `drizzle-cubrid`, `drizzle-cubrid/native`, `drizzle-cubrid/migrator`
+and `drizzle-cubrid/native/migrator`, each as ESM and CommonJS with its
+declarations. TypeScript resolves the declarations through `exports`
+(`moduleResolution` `node16`, `nodenext` or `bundler`) or, for `node10`,
+through `typesVersions`; the packed-types check exercises `nodenext` and
+`node10`. Files under `dist/` are not entry points; `exports`
+does not let them be imported.
+
+- **Decided:** `drizzle-cubrid/native` is the same module as `drizzle-cubrid`,
+  and `drizzle-cubrid/native/migrator` the same as `drizzle-cubrid/migrator`,
+  through 1.x ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)).
+  That holds within one module format: a process that loads the package both
+  with `require()` and with `import` gets one CommonJS and one ESM instance,
+  whose classes are different objects (Node's dual-package behavior).
+- **Decided:** Node.js 18 stays the minimum through 1.x
+  ([ADR 0006](adr/0006-node-18-support-through-1x.md)).
+
+**Exported names.** Every name these entries export, values and types, with
+the behavior this document and [MIGRATIONS.md](MIGRATIONS.md) describe.
+Removing or renaming one, or changing its documented behavior incompatibly,
+needs a 2.0; adding a name is a minor release. Exported classes stay
+exported, for `instanceof` checks and types, even though their constructors
+are not covered (below). `tests/package-exports.test.ts` lists the run-time
+names of the source modules each entry is built from, so removing one fails
+the tests.
+The root also re-exports drizzle-orm's `and`, `or`, `not`, `eq`, `ne`, `gt`,
+`gte`, `lt`, `lte`, `asc`, `desc`, `count`, `sum`, `avg`, `min`, `max`, `sql`
+and `placeholder`: drizzle-cubrid keeps exporting them, and what they do is
+drizzle-orm's, within the supported drizzle-orm range.
+
+- **Decided, not covered:** the **constructors** of exported classes. A
+  constructor's parameters may change in a 1.x minor or patch release, so
+  code that calls one directly (`new CubridDatabase(…)`, `new CubridTable(…)`,
+  …) is not protected by SemVer
+  ([ADR 0001](adr/0001-release-governance.md#status-notes), 2026-12-08). Build
+  objects with the functions instead: `drizzle()`, `cubridTable()`, the column
+  builders, `db.select()` and the other query builders.
+- **Decided:** `.autoIncrement()` stays as a deprecated alias of
+  `.autoincrement()` through 1.x
+  ([ROADMAP](../ROADMAP.md#decided-for-10-2026-12-08)).
+- **Decided:** the migrator is stable at 1.0, and `generateInitialMigration()`
+  is stable in meaning, not in bytes
+  ([ADR 0009](adr/0009-cubrid-native-migrations.md#status-notes)).
+
+**Declarations.** The packed tarball's declarations compile for a consumer
+with `lib: ["es2022"]`, no Node types and `skipLibCheck: false`, except for
+errors inside drizzle-orm's own declarations. With `skipLibCheck: false`,
+that holds only with cubrid-client 1.6.0 or later, whose declarations
+compile without Node's types; every version the peer range in
+`package.json` admits is one of them. A
+binary value is typed `Buffer` when Node's types are part of the program
+and `Uint8Array` when they are not, even with `@types/node` installed but
+left out by `types: []` ([Binary](#binary)). `scripts/packed-types-check.mjs`
+checks these on Node 18 in CI and in the release gate, with TypeScript 5.9.3
+and the lockfile's cubrid-client; it refuses to run with a cubrid-client
+older than 1.6.0. No minimum TypeScript version is decided.
+
+**Not covered:** drizzle-orm's internals that the dialect reads through
+`src/native/internal.ts` ([ADR 0007](adr/0007-drizzle-extension-boundary.md)),
+which are not part of drizzle-cubrid's API, and anything this document marks
+as not supported or refused.
+
 ## What it provides today
 
 - `cubridTable(name, columns, extraConfig?)`: a typed table on Drizzle's

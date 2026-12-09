@@ -57,7 +57,9 @@ Facts recorded after acceptance; the decision above is unchanged.
   release, so code that calls one directly (`new …(…)`) is not protected by
   SemVer. The decision is
   about constructors only; the rest of the 1.0 API review is still open
-  (#155). Not yet stated in [NATIVE_API.md](../NATIVE_API.md).
+  (#155). Stated in
+  [NATIVE_API.md](../NATIVE_API.md#what-semver-covers-from-10) since
+  2026-12-09.
 - **2026-12-08, maintainer decision on the release gate's Cookbook check:**
   for an adapter release, the Cookbook's minimum-peer leg installs the
   `cubrid-client` floor that the candidate tarball declares in its
