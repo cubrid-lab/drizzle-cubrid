@@ -36,11 +36,6 @@ export function isDriverTransaction(client: TransactionIsolationSource): boolean
 	);
 }
 
-/** The installed driver's capability getters (cubrid-client #338), recognized by identity. */
-export const driverCapabilityGetters = [CubridClient.prototype, CubridPool.prototype].map(
-	(prototype) => Object.getOwnPropertyDescriptor(prototype, 'supportsTransactionIsolation')?.get,
-);
-
 /**
  * How statement values reach the server.
  *
@@ -276,9 +271,9 @@ export interface CubridNativeClient {
 	/**
 	 * Whether transaction() applies options.isolationLevel: declare true on a
 	 * custom client whose transaction() applies it and false on one that does
-	 * not. Without it, only cubrid-client's standard methods are trusted, and a
-	 * transaction() declaring two parameters is accepted with a deprecation
-	 * warning (docs/NATIVE_API.md#transactions).
+	 * not. Without it, only cubrid-client's standard methods are trusted;
+	 * the number of parameters transaction() declares is not looked at
+	 * (docs/NATIVE_API.md#transactions).
 	 */
 	readonly supportsTransactionIsolation?: boolean;
 	query(sql: string, params?: readonly unknown[], options?: CubridArrayRowOptions): Promise<unknown[]>;
@@ -613,10 +608,10 @@ export class CubridSession {
 				'db.transaction() needs a client or pool with transaction() (cubrid-client 1.3.0 or later), which runs the callback on a connection of its own; this client has none',
 			);
 		}
-		if (options !== undefined && !supportsTransactionIsolation(client, isDriverTransaction, driverCapabilityGetters)) {
+		if (options !== undefined && !supportsTransactionIsolation(client, isDriverTransaction)) {
 			// transaction(callback) alone would silently run at the default level.
 			throw new Error(
-				'isolationLevel needs a cubrid-client client or pool, or a custom client that applies it and declares supportsTransactionIsolation: true',
+				"isolationLevel needs a cubrid-client client or pool with its standard transaction(), or a client that applies it and declares supportsTransactionIsolation: true (for a wrapped or instrumented transaction(), Object.defineProperty(client, 'supportsTransactionIsolation', { value: true })); the number of parameters transaction() declares is not taken as a declaration",
 			);
 		}
 		const zoneClient = this.options.zoneClient ?? this.client;
@@ -666,7 +661,7 @@ export class CubridSession {
 		const transaction = this.client.transaction;
 		if (
 			typeof transaction !== 'function' ||
-			(mode === 'snapshot' && !supportsTransactionIsolation(this.client, isDriverTransaction, driverCapabilityGetters))
+			(mode === 'snapshot' && !supportsTransactionIsolation(this.client, isDriverTransaction))
 		) {
 			throw new Error(
 				mode === 'snapshot'

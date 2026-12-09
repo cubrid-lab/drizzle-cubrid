@@ -35,6 +35,12 @@ moved to `drizzle-cubrid/legacy` in 0.3 and was deprecated there.
 - **`CubridRemovedExportError` and the `RemovedFromRoot` type**, which existed
   only for those placeholders. Code that names either one, for example
   `error instanceof CubridRemovedExportError`, no longer compiles; delete it.
+- **Guessing isolation support from `transaction()`'s parameters.** 0.3.3 to
+  0.4.x accepted an isolation level on a client that does not declare
+  `supportsTransactionIsolation` when its `transaction()` declares two or more
+  parameters, with a `DRIZZLE_CUBRID_TRANSACTION_ISOLATION` deprecation
+  warning. 1.0 refuses it before anything is sent; see
+  [Isolation levels on a wrapped or instrumented client](#isolation-levels-on-a-wrapped-or-instrumented-client).
 
 Unchanged in 1.0: the root entry and its alias `drizzle-cubrid/native`, the
 migrator at `drizzle-cubrid/migrator` and its alias
@@ -292,6 +298,35 @@ do run inside that transaction, but so does any other statement on the client
 at the same time ([cubrid-client#112](https://github.com/cubrid-lab/cubrid-client/issues/112)). Those methods stay in cubrid-client 1.x;
 the native entry does not use them.
 
+### Isolation levels on a wrapped or instrumented client
+
+This applies to the native API on 0.3.3 and 0.4.x as well. An isolation
+level, given as `db.transaction(cb, { isolationLevel })` or used by a
+relational query's default snapshot (`relationalReads: 'snapshot'`), needs a
+client whose `transaction()` applies it. cubrid-client's `CubridClient` and
+`CubridPool` with their standard `transaction()` qualify. A wrapper of your
+own, or a client or pool whose `transaction()` instrumentation, a bundler or
+a minifier replaced, qualifies only by declaring it. 0.3.3 to 0.4.x also
+accepted such a client when its `transaction()` declares two or more
+parameters, and warned with `DRIZZLE_CUBRID_TRANSACTION_ISOLATION`. 1.0
+refuses it before anything is sent, with an error that names the
+declaration.
+
+If you saw that warning, or your isolation levels or relational queries
+with `with` now fail with `isolationLevel needs …` or `… must declare with
+supportsTransactionIsolation: true`, declare the capability as an own
+property when the `transaction()` applies `options.isolationLevel`:
+
+```ts
+const db = drizzle(Object.defineProperty(pool, 'supportsTransactionIsolation', { value: true }));
+```
+
+If it does not apply the level, do not declare it: run transactions without
+an isolation level, and pass `relationalReads: 'separate'` (or `'client'`)
+to `drizzle()` for relational queries with `with`
+([Transactions](NATIVE_API.md#transactions),
+[Relational queries](NATIVE_API.md#relational-queries)).
+
 ### Checklist
 
 1. On 0.2.x or with 0.x code: install 0.4.x (or 0.3.1 or later), keep the
@@ -306,7 +341,10 @@ the native entry does not use them.
    `--throw-deprecation` in CI (the run then fails with an uncaught
    `DeprecationWarning` if anything loads it), or fail a test from a
    `process.on('warning')` listener, to keep it that way. Remove any use of
-   `CubridRemovedExportError` or `RemovedFromRoot`.
+   `CubridRemovedExportError` or `RemovedFromRoot`. If the
+   `DRIZZLE_CUBRID_TRANSACTION_ISOLATION` warning appears, declare
+   `supportsTransactionIsolation` as
+   [described above](#isolation-levels-on-a-wrapped-or-instrumented-client).
 5. Upgrade to 1.x, and cubrid-client to 1.7.1 or later in the same change
    (1.x declares `cubrid-client` `>=1.7.1 <2.0.0`; with an older driver npm
    reports a peer dependency conflict). `drizzle-cubrid/legacy`, the root's placeholders,

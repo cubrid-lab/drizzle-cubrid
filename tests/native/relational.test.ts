@@ -424,11 +424,8 @@ describe('findMany', () => {
 		]);
 	});
 
-	it('reads the snapshot through an undeclared two-parameter transaction() as 0.3.2 did, with a deprecation warning', async () => {
-		const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
-		const flags = globalThis as { [WARNED]?: boolean };
+	it('refuses the snapshot through an undeclared two-parameter transaction(), before anything is sent (1.0 removed the inference)', async () => {
 		const nodeProcess = (globalThis as unknown as { process: { emitWarning(...args: unknown[]): void } }).process;
-		delete flags[WARNED];
 		const emitWarning = vi.spyOn(nodeProcess, 'emitWarning').mockImplementation(() => undefined);
 		try {
 			const client = fakeClient([[[1n]], [[10, 1n]]]);
@@ -438,24 +435,16 @@ describe('findMany', () => {
 				transaction: <T>(callback: (tx: CubridNativeClient) => Promise<T>, options: unknown) =>
 					client.transaction(callback, options),
 			};
-			const rows = await drizzle(undeclared, { schema }).query.users.findMany({
-				columns: { id: true },
-				with: { posts: { columns: { id: true } } },
-			});
-			expect(rows).toEqual([{ id: 1n, posts: [{ id: 10 }] }]);
-			expect(client.calls[0]).toMatchObject({
-				on: 'tx',
-				method: 'begin',
-				options: { isolationLevel: 'repeatable read' },
-			});
-			expect(emitWarning).toHaveBeenCalledTimes(1);
-			expect(emitWarning.mock.calls[0]?.[1]).toEqual({
-				type: 'DeprecationWarning',
-				code: 'DRIZZLE_CUBRID_TRANSACTION_ISOLATION',
-			});
+			await expect(
+				drizzle(undeclared, { schema }).query.users.findMany({
+					columns: { id: true },
+					with: { posts: { columns: { id: true } } },
+				}),
+			).rejects.toThrow(/must declare with supportsTransactionIsolation: true.*relationalReads: 'separate'/);
+			expect(client.calls).toEqual([]);
+			expect(emitWarning).not.toHaveBeenCalled();
 		} finally {
 			emitWarning.mockRestore();
-			delete flags[WARNED];
 		}
 	});
 
