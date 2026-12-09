@@ -424,7 +424,7 @@ jobs:
           # The installed versions must be the ones asked for.
           for pair in "drizzle-orm@${drizzle_version}" "cubrid-client@${client_version}"; do
             name=${pair%@*}
-            test "$(node -p "require('${name}/package.json').version")" = "${pair##*@}"
+            test "$(node -p "require('./node_modules/${name}/package.json').version")" = "${pair##*@}"
           done
       - uses: actions/checkout@v7
         with:
