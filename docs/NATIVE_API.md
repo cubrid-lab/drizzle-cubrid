@@ -403,10 +403,11 @@ const db = drizzle(client, {
 
 What the logger receives:
 
-- Every statement drizzle-cubrid sends: selects, writes, `db.execute()`, each
-  statement of a relational query, a stream's (`iterator()`) statement once,
-  `SAVEPOINT` and `ROLLBACK TO SAVEPOINT` of nested transactions, and the
-  statements of `migrate()` when the `db` passed to it has a logger.
+- Every statement drizzle-cubrid sends, except the time-zone probe below:
+  selects, writes, `db.execute()`, each statement of a relational query, a
+  stream's (`iterator()`) statement once, `savepoint "spN"` and
+  `rollback to savepoint "spN"` of nested transactions, and the statements of
+  `migrate()` when the `db` passed to it has a logger.
 - The SQL with a `?` for each bound value, under both bindings. Under
   `'literal'` cubrid-client writes the values into the SQL after the logger
   was called; text written into the SQL with `sql.raw()` is in the logged SQL.
@@ -414,9 +415,11 @@ What the logger receives:
   too. Errors themselves are not logged.
 
 Not logged: `BEGIN`, `COMMIT` and `ROLLBACK` of `db.transaction()` and a
-relational query's snapshot, which cubrid-client's `transaction()` runs, and
-connection settings, which drizzle-cubrid never receives (cubrid-client
-1.7.1 writes nothing to the console either).
+relational query's snapshot, which cubrid-client's `transaction()` runs; the
+fixed statement without values that checks a client's time zone before its
+first date or time read, when the client does not declare its zone; and
+connection settings, which drizzle-cubrid never receives (cubrid-client 1.7.1
+writes nothing to the console either).
 
 ### Identifier quoting
 
