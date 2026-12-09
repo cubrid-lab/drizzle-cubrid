@@ -114,6 +114,12 @@ Other statement kinds (`TRUNCATE`, `GRANT`, `CREATE USER`, stored routines, part
   output is not to be compared byte for byte across versions.
 
   This replaces the sentence "Like the rest of `drizzle-cubrid/native`, it can
-  change before 1.0" under Consequences for 1.x. Not yet implemented in the
-  docs: [MIGRATIONS.md](../MIGRATIONS.md) does not state the contract yet, and
-  no test pins the list above as frozen.
+  change before 1.0" under Consequences for 1.x.
+- **2026-12-09:** [MIGRATIONS.md](../MIGRATIONS.md#stability-in-1x) states
+  the contract above, and tests pin it: `tests/migrator-contract.test.ts`
+  (checksum vectors, the record- and lock-table statements, and corpora of
+  refused and accepted SQL), `tests/native/migrator.test-d.ts` (error codes,
+  `migrate()`'s config and result), `tests/migrator.test.ts` (one
+  transaction per migration) and a live test that migrates on from the
+  record and lock tables as drizzle-cubrid 0.4.0 wrote them. The decision is
+  unchanged.

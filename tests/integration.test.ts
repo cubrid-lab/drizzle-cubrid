@@ -9,6 +9,7 @@
 //
 // The native API is the root entry, src/native/index.ts. The 0.x API and its
 // live tests were removed in 1.0 (ADR 0010, #192).
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -4125,6 +4126,73 @@ describe('drizzle-cubrid/native/migrator on CUBRID (#163)', () => {
 				expect([...a.applied, ...b.applied].map((m) => m.id).sort()).toEqual([1, 2, 3]);
 				expect((await records(concurrent)).map((r) => r.id)).toEqual([1, 2, 3]);
 				for (const t of tables) expect(await exists(t)).toBe(true);
+			} finally {
+				rmSync(folder, { recursive: true, force: true });
+			}
+		},
+		DDL_TIMEOUT,
+	);
+
+	it(
+		'reads the record and lock tables that drizzle-cubrid 0.4.0 wrote, and applies the next migration (1.x contract)',
+		async () => {
+			// The record and lock tables are frozen for 1.x (ADR 0009 status notes):
+			// a 1.x migrate() must read what 0.4.0 wrote. These are the statements
+			// drizzle-cubrid 0.4.0's migrate() sent on CUBRID 11.4.7 for a folder of
+			// two migrations, in order, with this test's names and its bound values
+			// written as literals. The checksum is SHA-256 of the file with CRLF read
+			// as LF, as tests/migrator-contract.test.ts pins against 0.4.0's values.
+			const v040 = name('mg_v040');
+			const target = name('mg_v040_t');
+			const folder = mkdtempSync(join(tmpdir(), 'dz-live-v040-'));
+			const texts: Record<string, string> = {
+				'0001_create.sql': `CREATE TABLE "${target}" ("id" INT PRIMARY KEY);\n`,
+				'0002_alter.sql': `ALTER TABLE "${target}" ADD COLUMN "n" INT;\r\n`,
+				'0003_next.sql': `ALTER TABLE "${target}" ADD COLUMN "m" INT;\n`,
+			};
+			const sum = (file: string) =>
+				createHash('sha256').update(texts[file]!.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
+			created.push(`"${v040}"`, `"${v040}_lock"`, `"${target}"`);
+			try {
+				for (const statement of [
+					`create table if not exists "${v040}" ("id" INTEGER NOT NULL PRIMARY KEY, "name" VARCHAR(255) NOT NULL, "checksum" VARCHAR(64) NOT NULL, "applied_at" DATETIME NOT NULL)`,
+					`create table if not exists "${v040}_lock" ("id" INTEGER NOT NULL PRIMARY KEY, "generation" BIGINT NOT NULL)`,
+					`insert into "${v040}_lock" ("id", "generation") values (1, 0)`,
+					`update "${v040}_lock" set "generation" = "generation" + 1 where "id" = 1`,
+					`CREATE TABLE "${target}" ("id" INT PRIMARY KEY)`,
+					`insert into "${v040}" ("id", "name", "checksum", "applied_at") values (1, 'create', '${sum('0001_create.sql')}', DATETIME'2026-12-09 05:08:50.737')`,
+					`update "${v040}_lock" set "generation" = "generation" + 1 where "id" = 1`,
+					`ALTER TABLE "${target}" ADD COLUMN "n" INT`,
+					`insert into "${v040}" ("id", "name", "checksum", "applied_at") values (2, 'alter', '${sum('0002_alter.sql')}', DATETIME'2026-12-09 05:08:51.128')`,
+				]) {
+					await client.query(statement);
+				}
+				const written = await records(v040);
+				for (const [file, text] of Object.entries(texts)) writeFileSync(join(folder, file), text);
+				const config = { migrationsFolder: folder, migrationsTable: v040 };
+
+				const plan = await migrate(native.drizzle(client), { ...config, dryRun: true });
+				expect([plan.pending.map((m) => m.fileName), plan.ahead]).toEqual([['0003_next.sql'], []]);
+				const result = await migrate(native.drizzle(client), config);
+				expect([result.applied.map((m) => m.fileName), result.ahead]).toEqual([['0003_next.sql'], []]);
+
+				// 0.4.0's rows are read and kept as they were; the new one follows them.
+				const now = await records(v040);
+				expect(now.slice(0, 2)).toEqual(written);
+				expect(written.map(({ id, name: n, applied_at }) => [id, n, applied_at])).toEqual([
+					[1, 'create', '2026-12-09 05:08:50.737'],
+					[2, 'alter', '2026-12-09 05:08:51.128'],
+				]);
+				expect(now.map(({ id, name: n, checksum }) => [id, n, checksum])).toEqual([
+					[1, 'create', sum('0001_create.sql')],
+					[2, 'alter', sum('0002_alter.sql')],
+					[3, 'next', sum('0003_next.sql')],
+				]);
+				expect(await columns(target)).toEqual(['id', 'n', 'm']);
+				// 0.4.0 took the lock row twice; this migrate() took it once more.
+				expect(await client.query(`SELECT "id", "generation" FROM "${v040}_lock"`)).toEqual([
+					{ id: 1, generation: 3n },
+				]);
 			} finally {
 				rmSync(folder, { recursive: true, force: true });
 			}

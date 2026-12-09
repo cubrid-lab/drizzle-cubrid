@@ -1,10 +1,12 @@
 // `CREATE TABLE` and `CREATE INDEX` text for native tables. `createTableSql`
 // and `createIndexSql` are internal (tests use them to prove that every
 // declared column type, constraint and index is valid CUBRID DDL);
-// `generateInitialMigration` is exported from `drizzle-cubrid/native` and
-// writes the first migration of a schema for drizzle-cubrid/native/migrator
-// (#163, ADR 0009). There is no schema diff: ALTER migrations are written by
-// hand.
+// `generateInitialMigration` is exported from the root entry `drizzle-cubrid`
+// (and its alias `drizzle-cubrid/native`) and writes the first migration of a
+// schema for `migrate()` of `drizzle-cubrid/migrator` (#163, ADR 0009). In 1.x
+// its output is stable in meaning, not in bytes (docs/MIGRATIONS.md, Stability
+// in 1.x): what the SQL creates must not change, its exact text may. There is
+// no schema diff: ALTER migrations are written by hand.
 //
 // Foreign keys are table constraints inside `CREATE TABLE`, so the migration
 // creates referenced tables first; a cycle of foreign keys between tables is

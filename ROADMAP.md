@@ -114,7 +114,8 @@ yet. A decision recorded here is not an implementation.
   error codes are frozen for 1.x. `generateInitialMigration()` is stable in
   meaning, not in bytes
   ([ADR 0009](docs/adr/0009-cubrid-native-migrations.md#status-notes)).
-  [MIGRATIONS.md](docs/MIGRATIONS.md) does not state this yet.
+  Stated in [MIGRATIONS.md](docs/MIGRATIONS.md#stability-in-1x) and pinned
+  by tests; it takes effect with 1.0.0.
 - **Release gate:** the Cookbook's minimum-peer leg for an adapter release
   reads the `cubrid-client` floor from the candidate tarball's
   `peerDependencies`. Open in

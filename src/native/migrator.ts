@@ -1,5 +1,7 @@
-// drizzle-cubrid/native/migrator: applies a folder of CUBRID SQL migrations
-// (#163, ADR 0009, docs/MIGRATIONS.md).
+// drizzle-cubrid/migrator (alias drizzle-cubrid/native/migrator): applies a
+// folder of CUBRID SQL migrations (#163, ADR 0009, docs/MIGRATIONS.md). Its
+// file rules, checksum, record and lock tables, refusals and error codes are
+// frozen for 1.x (tests/migrator-contract.test.ts).
 //
 // A migration is a file `<number>_<name>.sql` of CUBRID statements separated
 // by ';'. migrate() checks every file and the record of applied migrations

@@ -257,7 +257,7 @@ There are no mandatory AI-specific pre/post review calls. Trivial docs edits do 
 ```mermaid
 flowchart TD
     A[tests/] --> N[native/ - native API unit tests, *.test.ts, and type-level tests, *.test-d.ts]
-    A --> M[migrator.test.ts, dialect-boundary.test.ts, package-exports.test.ts - entries and guards]
+    A --> M[migrator.test.ts, migrator-contract.test.ts, dialect-boundary.test.ts, package-exports.test.ts - entries, guards and the 1.x migrator contract]
     A --> I[integration.test.ts - live CUBRID tests, npm run integration]
     A --> F[faults.test.ts - fault injection, npm run integration:faults]
 ```
