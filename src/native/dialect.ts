@@ -502,8 +502,8 @@ export class CubridDialect {
 
 	/**
 	 * SQL text with `?` for each parameter, and the parameters, rendered for
-	 * the session's binding or, when given, for `binding` (a stream always
-	 * sends literals, so it is rendered for `'literal'`). A string bound
+	 * the session's binding or, when given, for `binding` (`iterator()` with
+	 * `{ literal: true }` is rendered for `'literal'`). A string bound
 	 * to a CHAR column is `cast(? as CHAR(n))` (see `charParamSql()`, #237);
 	 * with typed binds, an `inArray()`/`notInArray()` list with a
 	 * `sql.placeholder()` on a CHAR column is `(c = ? or c = ?)`/

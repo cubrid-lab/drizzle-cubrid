@@ -655,8 +655,9 @@ export class CubridSelect<
 	}
 
 	/**
-	 * Builds the SQL once, for `execute()` and, rendered for literals, for
-	 * `iterator()` (see `CubridPreparedSelect`): both forms are rendered now,
+	 * Builds the SQL once, for `execute()` and `iterator()` and, rendered for
+	 * literals, for `iterator()` with `{ literal: true }` (see
+	 * `CubridPreparedSelect`): both forms are rendered now,
 	 * so they hold the same values even if a value given to the builder (a
 	 * `Date`, an array) is changed afterwards. Both take the values of
 	 * `sql.placeholder()`s. Nothing is prepared on the server.
@@ -666,12 +667,12 @@ export class CubridSelect<
 	}
 
 	private prepared(
-		use: 'execute' | 'stream' | 'both',
+		use: 'execute' | 'literal' | 'both',
 	): CubridPreparedSelect<SelectResult<TSelection, TSelectMode, TNullabilityMap>> {
 		const fields = orderSelectedFields(this.config.fields);
 		const nullability = this.config.joins.length > 0 ? { ...this.config.nullability } : undefined;
-		const [query, streamQuery] = renderBoth(this.dialect, this.session, this.getSQL(), use);
-		return new CubridPreparedSelect(this.session, query, fields, nullability, undefined, streamQuery);
+		const [query, literalQuery] = renderBoth(this.dialect, this.session, this.getSQL(), use);
+		return new CubridPreparedSelect(this.session, query, fields, nullability, undefined, literalQuery);
 	}
 
 	override execute(): Promise<SelectResult<TSelection, TSelectMode, TNullabilityMap>[]> {
@@ -686,25 +687,50 @@ export class CubridSelect<
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<SelectResult<TSelection, TSelectMode, TNullabilityMap>, void, undefined> {
-		return this.prepared('stream').iterator(placeholderValues, options);
+		const own = ownStreamOptions(options);
+		return this.prepared(own?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, own);
 	}
 }
 
 /**
- * The query of `execute()` (for the session's binding) and of `iterator()`
- * (for `'literal'`, since cubrid-client's `stream()` sends literals), both
- * rendered now from `statement`, the SQL built when the query was prepared,
- * so neither changes with the builder or with a value changed later. Under
- * `'literal'` they are one rendering; a query run once (`use` `'execute'` or
- * `'stream'`) renders only the form it sends.
+ * The `iterator()` options as a plain copy, so the rendering chosen from
+ * `literal` and the binding the session sends for it read the same value (a
+ * getter could answer each read differently). The copy has the object's other
+ * own enumerable keys, for the session's unknown-key check, and the four
+ * options, each read once by normal property access, so an inherited or
+ * non-enumerable one counts as it did before. Anything that is not a plain
+ * object is passed on as given, for the session to refuse.
+ */
+function ownStreamOptions(options: CubridStreamOptions | undefined): CubridStreamOptions | undefined {
+	if (typeof options !== 'object' || options === null || Array.isArray(options)) return options;
+	const known = ['literal', 'signal', 'fetchSize', 'consumerTimeout'] as const;
+	// No prototype: an own `__proto__` key is copied as a key, which the session refuses as unknown.
+	const copy: Record<string, unknown> = Object.create(null);
+	// Unknown keys only, so that each known option is read exactly once below.
+	for (const key of Object.keys(options)) {
+		if (!(known as readonly string[]).includes(key)) copy[key] = (options as Record<string, unknown>)[key];
+	}
+	for (const key of known) {
+		if (key in options) copy[key] = options[key];
+	}
+	return copy as CubridStreamOptions;
+}
+
+/**
+ * The query for the session's binding (`execute()`, and `iterator()` without
+ * `{ literal: true }`) and the query rendered for `'literal'` (`iterator()`
+ * with `{ literal: true }`), both rendered now from `statement`, the SQL built
+ * when the query was prepared, so neither changes with the builder or with a
+ * value changed later. Under `'literal'` they are one rendering; a query run
+ * once (`use` `'execute'` or `'literal'`) renders only the form it sends.
  */
 function renderBoth(
 	dialect: CubridDialect,
 	session: CubridSession,
 	statement: SQL,
-	use: 'execute' | 'stream' | 'both',
+	use: 'execute' | 'literal' | 'both',
 ): [Query, Query] {
-	if (session.binding === 'literal' || use === 'stream') {
+	if (session.binding === 'literal' || use === 'literal') {
 		const literal = dialect.sqlToQuery(statement, 'literal');
 		return [literal, literal];
 	}
@@ -781,9 +807,9 @@ export class CubridSetOperation<
 	}
 
 	private prepared(
-		use: 'execute' | 'stream' | 'both',
+		use: 'execute' | 'literal' | 'both',
 	): CubridPreparedSelect<SelectResult<TSelection, TSelectMode, TNullabilityMap>> {
-		const [query, streamQuery] = renderBoth(this.dialect, this.session, this.getSQL(), use);
+		const [query, literalQuery] = renderBoth(this.dialect, this.session, this.getSQL(), use);
 		const first = firstSelect(this.config);
 		const nullability = first.joins.length > 0 ? { ...first.nullability } : undefined;
 		const temporal = compoundSelects(this.config).some((select) =>
@@ -795,7 +821,7 @@ export class CubridSetOperation<
 			compoundFields(this.config),
 			nullability,
 			temporal,
-			streamQuery,
+			literalQuery,
 		);
 	}
 
@@ -808,7 +834,8 @@ export class CubridSetOperation<
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<SelectResult<TSelection, TSelectMode, TNullabilityMap>, void, undefined> {
-		return this.prepared('stream').iterator(placeholderValues, options);
+		const own = ownStreamOptions(options);
+		return this.prepared(own?.literal === true ? 'literal' : 'execute').iterator(placeholderValues, own);
 	}
 }
 
@@ -829,8 +856,8 @@ export class CubridPreparedSelect<TRow> {
 		private readonly nullability: Record<string, boolean> | undefined,
 		/** Whether any select reads a date or time column (see `readsTemporal`). */
 		private readonly temporal = fields.some(({ field }) => readsTemporal(field)),
-		/** The query rendered for literals, which `iterator()` sends. */
-		private readonly streamQuery: Query = query,
+		/** The query rendered for literals, which `iterator()` sends with `{ literal: true }`. */
+		private readonly literalQuery: Query = query,
 	) {}
 
 	/**
@@ -846,9 +873,10 @@ export class CubridPreparedSelect<TRow> {
 
 	/**
 	 * The rows one at a time from cubrid-client's `stream()`, decoded as
-	 * `execute()` decodes them. cubrid-client sends a stream's values as SQL
-	 * literals whatever the binding, so the SQL is the one `binding: 'literal'`
-	 * gives. Placeholders, options and the transaction are checked when it is
+	 * `execute()` decodes them. Under `binding: 'prepared'` the stream sends
+	 * the SQL and typed binds `execute()` sends; with `{ literal: true }`, or
+	 * under `binding: 'literal'`, the SQL `binding: 'literal'` gives, with the
+	 * values as SQL literals. Placeholders, options and the transaction are checked when it is
 	 * called, before anything is sent; the statement is sent on the first
 	 * read. The stream holds its connection (a pool's, or a client's shared
 	 * one) until the rows run out, the loop ends early (`break`, `return()`,
@@ -859,9 +887,11 @@ export class CubridPreparedSelect<TRow> {
 		placeholderValues: Record<string, unknown> = {},
 		options?: CubridStreamOptions,
 	): AsyncGenerator<TRow, void, undefined> {
-		const { sql, params: kept } = this.streamQuery;
+		const own = ownStreamOptions(options);
+		const typed = this.session.binding === 'prepared' && own?.literal !== true;
+		const { sql, params: kept } = typed ? this.query : this.literalQuery;
 		const params = fillPlaceholderValues(kept, placeholderValues);
-		const rows = this.session.streamRows(sql, params, this.temporal, options);
+		const rows = this.session.streamRows(sql, params, this.temporal, own);
 		const { fields, nullability } = this;
 		return (async function* () {
 			// A row that fails to decode ends the loop, which closes the stream.

@@ -3085,8 +3085,8 @@ describe('drizzle-cubrid/native prepared queries and streaming (#165)', () => {
 	it('filters a stream by bigint, Date and CHAR values, bound or placeholders, under both bindings (#239)', async () => {
 		for (const binding of ['prepared', 'literal'] as const) {
 			const db = native.drizzle(client, { binding });
-			// Under 'prepared' the stream needs the literal opt-in; these values match alike.
-			const opt = { literal: true };
+			// Under 'prepared' the stream sends typed binds (#298), under 'literal' literals.
+			const opt = {};
 			expect(
 				await collect(
 					db
@@ -3333,24 +3333,37 @@ describe('drizzle-cubrid/native prepared queries and streaming (#165)', () => {
 		wanted.push(8);
 		const expected = [{ id: 2 }, { id: 4 }, { id: 6 }];
 		expect(await prepared.execute()).toEqual(expected);
+		expect(await collect(prepared.iterator())).toEqual(expected);
 		expect(await collect(prepared.iterator({}, { literal: true }))).toEqual(expected);
 	});
 
-	it("refuses iterator() under the default binding 'prepared' before anything is sent", async () => {
-		const statements: string[] = [];
-		const db = native.drizzle(pool, { logger: { logQuery: (query) => statements.push(query) } });
-		const before = pool.stats();
-		const select = db
-			.select({ id: items.id })
-			.from(items)
-			.where(eq(items.id, sql.placeholder('id')));
-		expect(() => select.iterator({ id: 1 })).toThrow(
-			/iterator\(\) is refused under binding 'prepared'.*binding: 'literal'.*\{ literal: true \}/,
-		);
-		expect(() => select.prepare().iterator({ id: 1 })).toThrow(/refused under binding 'prepared'/);
-		expect(() => select.prepare().iterator({ id: 1 }, { literal: false })).toThrow(/refused under binding 'prepared'/);
-		expect(statements).toEqual([]);
-		expect(pool.stats()).toEqual(before);
+	it("under the default binding 'prepared', a stream sends typed binds and returns what execute() returns where literals differ (#298)", async () => {
+		const db = native.drizzle(pool);
+		const P = sql.placeholder('p');
+		const ids = (rows: { id: number }[]) => rows.map((row) => row.id);
+		const both = async (where: unknown, values: Record<string, unknown>) => {
+			const select = db
+				.select({ id: odd.id })
+				.from(odd)
+				.where(where as never)
+				.orderBy(odd.id);
+			const query = select.prepare();
+			return {
+				execute: ids(await query.execute(values)),
+				stream: ids(await collect(query.iterator(values))),
+				direct: ids(await collect(select.iterator(values))),
+			};
+		};
+		// A NULL inside OR under NOT: typed `c = ?` with NULL is unknown, so no row.
+		expect(await both(not(or(eq(odd.c, P), eq(odd.id, 1)) as never), { p: null })).toEqual({
+			execute: [],
+			stream: [],
+			direct: [],
+		});
+		// LIKE: a typed bind matches values with trailing spaces.
+		expect(await both(like(odd.s, P), { p: 'ab' })).toEqual({ execute: [1, 2], stream: [1, 2], direct: [1, 2] });
+		expect(await both(like(odd.s, P), { p: '' })).toEqual({ execute: [8], stream: [8], direct: [8] });
+		expect(pool.stats().active).toBe(0);
 	});
 
 	it('with { literal: true } under binding prepared, a stream can return other rows than execute(): pinned', async () => {
@@ -3379,81 +3392,81 @@ describe('drizzle-cubrid/native prepared queries and streaming (#165)', () => {
 		expect(await both(like(odd.s, P), { p: '' })).toEqual({ execute: [8], stream: [7] });
 	});
 
-	it("under binding 'literal', a stream returns what execute() returns over a matrix of values", async () => {
-		const db = native.drizzle(pool, { binding: 'literal' });
-		const P = sql.placeholder('p');
-		const Q = sql.placeholder('q');
-		const strings = ['ab', 'ab  ', "it's", 'back\\slash', "' or 1=1 --", '%_', '', '  ', '한글😀', 'x'];
-		const cases: [string, unknown, Record<string, unknown>][] = [];
-		for (const v of strings) {
-			cases.push([`eq s ${v}`, eq(odd.s, v), {}]);
-			cases.push([`eq s placeholder ${v}`, eq(odd.s, P), { p: v }]);
-			cases.push([`like s ${v}`, like(odd.s, P), { p: v }]);
-			if (v.length <= 4) {
-				cases.push([`eq c ${v}`, eq(odd.c, P), { p: v }]);
-				cases.push([`in c ${v}`, inArray(odd.c, [P, Q]), { p: v, q: 'zz' }]);
-				cases.push([`not in c ${v}`, notInArray(odd.c, [P, Q]), { p: v, q: 'zz' }]);
-				cases.push([`not(in) c ${v}`, not(inArray(odd.c, [P, Q])), { p: v, q: 'zz' }]);
+	it.each(['prepared', 'literal'] as const)(
+		"under binding '%s', a stream returns what execute() returns over a matrix of values",
+		async (binding) => {
+			const db = native.drizzle(pool, { binding });
+			const P = sql.placeholder('p');
+			const Q = sql.placeholder('q');
+			const strings = ['ab', 'ab  ', "it's", 'back\\slash', "' or 1=1 --", '%_', '', '  ', '한글😀', 'x'];
+			const cases: [string, unknown, Record<string, unknown>][] = [];
+			for (const v of strings) {
+				cases.push([`eq s ${v}`, eq(odd.s, v), {}]);
+				cases.push([`eq s placeholder ${v}`, eq(odd.s, P), { p: v }]);
+				cases.push([`like s ${v}`, like(odd.s, P), { p: v }]);
+				if (v.length <= 4) {
+					cases.push([`eq c ${v}`, eq(odd.c, P), { p: v }]);
+					cases.push([`in c ${v}`, inArray(odd.c, [P, Q]), { p: v, q: 'zz' }]);
+					cases.push([`not in c ${v}`, notInArray(odd.c, [P, Q]), { p: v, q: 'zz' }]);
+					cases.push([`not(in) c ${v}`, not(inArray(odd.c, [P, Q])), { p: v, q: 'zz' }]);
+				}
 			}
-		}
-		for (const p of [null, undefined, 'ab']) {
-			cases.push([`not or c ${p}`, not(or(eq(odd.c, P), eq(odd.id, 1)) as never), { p }]);
-			cases.push([`ne s ${p}`, ne(odd.s, P), { p }]);
-			cases.push([`in c [${p}, ab]`, inArray(odd.c, [P, Q]), { p, q: 'ab' }]);
-			cases.push([`not(in) c [${p}, ab]`, not(inArray(odd.c, [P, Q])), { p, q: 'ab' }]);
-		}
-		for (const p of [0n, -1n, 9223372036854775807n, -9223372036854775808n, 2n ** 53n + 1n]) {
-			cases.push([`eq b ${p}`, eq(odd.b, P), { p }]);
-			cases.push([`gt b ${p}`, gt(odd.b, P), { p }]);
-		}
-		for (const p of [0, -0, 1.5, 1e300, 5e-324]) cases.push([`lt n ${p}`, lt(odd.n, P), { p }]);
-		for (const p of [new Date(Date.UTC(2024, 1, 29, 15, 0, 0, 2)), new Date(Date.UTC(1999, 11, 31))]) {
-			cases.push([`eq d ${p.toISOString()}`, eq(odd.d, P), { p }]);
-			cases.push([`gt d ${p.toISOString()}`, gt(odd.d, P), { p }]);
-		}
-		const outcome = async (run: () => Promise<unknown>) => {
-			try {
-				return await run();
-			} catch (error) {
-				return `${(error as Error).constructor.name}: ${(error as Error).message}`;
+			for (const p of [null, undefined, 'ab']) {
+				cases.push([`not or c ${p}`, not(or(eq(odd.c, P), eq(odd.id, 1)) as never), { p }]);
+				cases.push([`ne s ${p}`, ne(odd.s, P), { p }]);
+				cases.push([`in c [${p}, ab]`, inArray(odd.c, [P, Q]), { p, q: 'ab' }]);
+				cases.push([`not(in) c [${p}, ab]`, not(inArray(odd.c, [P, Q])), { p, q: 'ab' }]);
 			}
-		};
-		// bigint, Date and -0 survive, so a difference in any of them shows.
-		const ser = (value: unknown) =>
-			JSON.stringify(value, (_, x) => (typeof x === 'bigint' ? `${x}n` : Object.is(x, -0) ? '-0' : x));
-		const isDeepEqual = (a: unknown, b: unknown) => ser(a) === ser(b);
-		const differing: unknown[] = [];
-		for (const [label, where, values] of cases) {
-			const query = db
-				.select({ id: odd.id, c: odd.c, s: odd.s, b: odd.b, n: odd.n, d: odd.d })
-				.from(odd)
-				.where(where as never)
-				.orderBy(odd.id);
-			const executed = await outcome(() => query.prepare().execute(values));
-			const streamed = await outcome(() => collect(query.prepare().iterator(values)));
-			const direct = await outcome(() => collect(query.iterator(values)));
-			if (!isDeepEqual(executed, streamed) || !isDeepEqual(executed, direct)) {
-				differing.push({ label, executed, streamed, direct });
+			for (const p of [0n, -1n, 9223372036854775807n, -9223372036854775808n, 2n ** 53n + 1n]) {
+				cases.push([`eq b ${p}`, eq(odd.b, P), { p }]);
+				cases.push([`gt b ${p}`, gt(odd.b, P), { p }]);
 			}
-		}
-		expect({ cases: cases.length, differing }).toEqual({ cases: cases.length, differing: [] });
-		expect(cases.length).toBeGreaterThan(80);
-	});
+			for (const p of [0, -0, 1.5, 1e300, 5e-324]) cases.push([`lt n ${p}`, lt(odd.n, P), { p }]);
+			for (const p of [new Date(Date.UTC(2024, 1, 29, 15, 0, 0, 2)), new Date(Date.UTC(1999, 11, 31))]) {
+				cases.push([`eq d ${p.toISOString()}`, eq(odd.d, P), { p }]);
+				cases.push([`gt d ${p.toISOString()}`, gt(odd.d, P), { p }]);
+			}
+			const outcome = async (run: () => Promise<unknown>) => {
+				try {
+					return await run();
+				} catch (error) {
+					return `${(error as Error).constructor.name}: ${(error as Error).message}`;
+				}
+			};
+			// bigint, Date and -0 survive, so a difference in any of them shows.
+			const ser = (value: unknown) =>
+				JSON.stringify(value, (_, x) => (typeof x === 'bigint' ? `${x}n` : Object.is(x, -0) ? '-0' : x));
+			const isDeepEqual = (a: unknown, b: unknown) => ser(a) === ser(b);
+			const differing: unknown[] = [];
+			for (const [label, where, values] of cases) {
+				const query = db
+					.select({ id: odd.id, c: odd.c, s: odd.s, b: odd.b, n: odd.n, d: odd.d })
+					.from(odd)
+					.where(where as never)
+					.orderBy(odd.id);
+				const executed = await outcome(() => query.prepare().execute(values));
+				const streamed = await outcome(() => collect(query.prepare().iterator(values)));
+				const direct = await outcome(() => collect(query.iterator(values)));
+				if (!isDeepEqual(executed, streamed) || !isDeepEqual(executed, direct)) {
+					differing.push({ label, executed, streamed, direct });
+				}
+			}
+			expect({ cases: cases.length, differing }).toEqual({ cases: cases.length, differing: [] });
+			expect(cases.length).toBeGreaterThan(80);
+		},
+	);
 });
 
 // Supported (#272): iterator() on the cubrid-client objects that hold one
 // connection, passed to drizzle() directly. The transaction clients (the tx of
 // client.transaction() and pool.transaction(), a beginTransactionScope()
-// handle) have stream() from cubrid-client 1.5.0; with 1.4, the floor of the
-// peer range that the packed floor lane installs, they have none. The
-// connection of pool.connection() has stream() from 1.4. The assertions follow
-// the installed cubrid-client version; only the cases that end a transaction
-// with a stream open need stream() and are registered only from 1.5.0.
+// handle) and the connection of pool.connection() have stream() in every
+// cubrid-client the peer range admits (1.7.1 and later).
 describe('iterator() on cubrid-client transaction clients passed to drizzle() (#272)', () => {
 	// cubrid-client does not export ./package.json, so the version is read from
 	// dirname(require.resolve('cubrid-client'))/../package.json. That assumes the
 	// resolved entry is one directory below the package root (dist/index.cjs,
-	// true for 1.4.0 through 1.7.1).
+	// true for 1.4.0 through 1.7.1). Logged so each lane's evidence names it.
 	const clientVersion = (
 		JSON.parse(
 			readFileSync(
@@ -3462,12 +3475,6 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 			),
 		) as { version: string }
 	).version;
-	const [major = 0, minor = 0] = clientVersion.split('.').map(Number);
-	const txHasStream = major > 1 || (major === 1 && minor >= 5);
-	const NO_STREAM =
-		'The CUBRID client has no stream() for iterator() (a cubrid-client 1.4 or later client or pool has one; transaction clients have one from 1.5.0)';
-	const PREPARED_REFUSED =
-		"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
 	const IN_DB_TRANSACTION =
 		'iterator() is not supported inside db.transaction(): await the select in the transaction, or stream with db outside it';
 	const rows = native.cubridTable(name('n272'), {
@@ -3481,39 +3488,28 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 	];
 	type Tx = native.CubridNativeClient;
 	/** Each source runs `use` on its connection and ends it as a success would (commit, or release). */
-	const sources: { label: string; hasStream: () => boolean; on: (use: (tx: Tx) => Promise<void>) => Promise<void> }[] =
-		[
-			{ label: 'client.transaction(cb)', hasStream: () => txHasStream, on: (use) => client.transaction(use as never) },
-			{ label: 'pool.transaction(cb)', hasStream: () => txHasStream, on: (use) => pool.transaction(use as never) },
-			{ label: 'pool.connection()', hasStream: () => true, on: (use) => pool.connection(use as never) },
-			{
-				label: 'client.beginTransactionScope()',
-				hasStream: () => txHasStream,
-				on: async (use) => {
-					const scope = await client.beginTransactionScope();
-					try {
-						await use(scope as never);
-					} catch (error) {
-						await scope.rollback().catch(() => undefined);
-						throw error;
-					}
-					await scope.commit();
-				},
+	const sources: { label: string; on: (use: (tx: Tx) => Promise<void>) => Promise<void> }[] = [
+		{ label: 'client.transaction(cb)', on: (use) => client.transaction(use as never) },
+		{ label: 'pool.transaction(cb)', on: (use) => pool.transaction(use as never) },
+		{ label: 'pool.connection()', on: (use) => pool.connection(use as never) },
+		{
+			label: 'client.beginTransactionScope()',
+			on: async (use) => {
+				const scope = await client.beginTransactionScope();
+				try {
+					await use(scope as never);
+				} catch (error) {
+					await scope.rollback().catch(() => undefined);
+					throw error;
+				}
+				await scope.commit();
 			},
-		];
+		},
+	];
 	const collect = async <T>(stream: AsyncIterable<T>): Promise<T[]> => {
 		const out: T[] = [];
 		for await (const row of stream) out.push(row);
 		return out;
-	};
-	/** The error `run` throws synchronously, or undefined. */
-	const thrownBy = (run: () => unknown): unknown => {
-		try {
-			run();
-		} catch (error) {
-			return error;
-		}
-		return undefined;
 	};
 	const expectPlainError = (error: unknown, message: string) => {
 		expect(error).toBeInstanceOf(Error);
@@ -3528,38 +3524,43 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 	}, DDL_TIMEOUT);
 
 	it('runs against a known cubrid-client version', () => {
-		console.log(`cubrid-client ${clientVersion}: transaction clients ${txHasStream ? 'have' : 'lack'} stream()`);
+		console.log(`cubrid-client ${clientVersion}`);
 		expect(clientVersion).toMatch(/^1\.\d+\.\d+/);
 		expect(typeof pool.connection).toBe('function');
 		expect(typeof client.beginTransactionScope).toBe('function');
 	});
 
 	for (const source of sources) {
-		it(`${source.label}: iterator() under the default binding 'prepared' is refused before anything is sent`, async () => {
-			const statements: string[] = [];
+		it(`${source.label}: iterator() under the default binding 'prepared' streams with typed binds on that connection (#298)`, async () => {
 			await source.on(async (tx) => {
-				expect(typeof tx.stream === 'function').toBe(source.hasStream());
-				const db = native.drizzle(tx, { logger: { logQuery: (query) => statements.push(query) } });
-				const error = thrownBy(() => db.select().from(rows).orderBy(rows.id).iterator());
-				// 1.5.0+: the tx has stream(), so the binding refusal is reached; 1.4: no stream().
-				expectPlainError(error, source.hasStream() ? PREPARED_REFUSED : NO_STREAM);
-				expect(statements).toEqual([]);
-				// The connection is untouched.
+				expect(typeof tx.stream).toBe('function');
+				const db = native.drizzle(tx);
+				const select = db
+					.select()
+					.from(rows)
+					.where(gte(rows.id, sql.placeholder('from')))
+					.orderBy(rows.id);
+				// A row written on this connection and not yet committed is seen;
+				// pool.connection() autocommits it, so the delete always runs.
+				await db.insert(rows).values({ id: 4, label: 'four' });
+				try {
+					expect(await collect(select.iterator({ from: 2 }))).toEqual([...seeded.slice(1), { id: 4, label: 'four' }]);
+					expect(await collect(select.prepare().iterator({ from: 3 }))).toEqual([seeded[2], { id: 4, label: 'four' }]);
+				} finally {
+					await db
+						.delete(rows)
+						.where(eq(rows.id, 4))
+						.catch(() => undefined);
+				}
 				expect(await db.select().from(rows).orderBy(rows.id)).toEqual(seeded);
 			});
 			expect(pool.stats().active).toBe(0);
 		});
 
-		it(`${source.label}: iterator({}, { literal: true }) ${source.hasStream() ? 'streams on that connection and closes the cursor on break' : 'is refused for lack of stream()'}`, async () => {
-			const statements: string[] = [];
+		it(`${source.label}: iterator({}, { literal: true }) streams on that connection and closes the cursor on break`, async () => {
 			await source.on(async (tx) => {
-				const db = native.drizzle(tx, { logger: { logQuery: (query) => statements.push(query) } });
+				const db = native.drizzle(tx);
 				const stream = () => db.select().from(rows).orderBy(rows.id).iterator({}, { literal: true });
-				if (!source.hasStream()) {
-					expectPlainError(thrownBy(stream), NO_STREAM);
-					expect(statements).toEqual([]);
-					return;
-				}
 				// The stream reads on the same connection: it sees a row written there
 				// and not yet committed.
 				// pool.connection() autocommits the insert, so the delete always runs: a
@@ -3593,8 +3594,8 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 		});
 	}
 
-	// Ending the transaction with a stream open is cubrid-client's contract
-	// (1.5.0+): a commit is refused and rolled back, a rollback goes ahead, and
+	// Ending the transaction with a stream open is cubrid-client's contract:
+	// a commit is refused and rolled back, a rollback goes ahead, and
 	// either way the stream's next read rejects. Each source ends as asked: a
 	// callback returns or throws, a scope calls commit() or rollback().
 	const rollBack = new Error('roll back');
@@ -3632,11 +3633,9 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 			},
 		},
 	];
-	// Registered only with cubrid-client 1.5.0 or later: the live gate allows no
-	// skipped tests, and with 1.4 the tests above already assert the refusal.
-	for (const source of txHasStream ? transactions : []) {
+	for (const source of transactions) {
 		for (const outcome of ['commit', 'rollback'] as const) {
-			it(`${source.label}: ${outcome === 'commit' ? 'a commit with an iterator() open is refused and rolls back' : 'a rollback with an iterator() open closes it'} (cubrid-client 1.5.0+)`, async () => {
+			it(`${source.label}: ${outcome === 'commit' ? 'a commit with an iterator() open is refused and rolls back' : 'a rollback with an iterator() open closes it'}`, async () => {
 				const onPool = source.label.startsWith('pool');
 				// An idle connection for pool.transaction() to lease, so the total shows whether it came back.
 				if (onPool) await pool.query('SELECT 1');
@@ -3692,7 +3691,7 @@ describe('iterator() on cubrid-client transaction clients passed to drizzle() (#
 			['prepared', { literal: true }],
 			['literal', undefined],
 		] as const) {
-			it(`inside db.transaction() on a ${label} (binding '${binding}'${options ? ', { literal: true }' : ''}), iterator() is refused whatever the version`, async () => {
+			it(`inside db.transaction() on a ${label} (binding '${binding}'${options ? ', { literal: true }' : ''}), iterator() is refused`, async () => {
 				const statements: string[] = [];
 				const db = native.drizzle(source(), { binding, logger: { logQuery: (query) => statements.push(query) } });
 				const error = await db

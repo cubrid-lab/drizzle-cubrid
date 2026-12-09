@@ -351,8 +351,8 @@ each value into the SQL text as an escaped literal. Values are encoded by the
 column they are compared with (`eq(users.active, true)` sends `1`), except
 `sql.placeholder()` values, which are sent as given, as in Drizzle's other
 dialects. An array parameter is refused: cubrid-client cannot bind one.
-A stream (`iterator()`) always sends its values as literals, whatever the
-binding: see [Streaming](#streaming).
+A stream (`iterator()`) follows the binding too; `{ literal: true }` makes one
+stream send literals under `'prepared'`: see [Streaming](#streaming).
 
 A string bound to a `char()` column is sent as `cast(? as CHAR(n))` under both
 bindings (`inArray(t.code, ['ab', 'cd'])` is
@@ -921,7 +921,7 @@ trips as an awaited one; what it saves is the client-side work. See
 
 | Query | What `prepare()` keeps | Each `execute(values)` |
 | --- | --- | --- |
-| `select()`, `selectDistinct()`, set operations | The SQL text for the binding, the parameters with their placeholders, the row mapping; also the SQL rendered for literals that `iterator()` sends. Both are rendered by `prepare()`, so a `Date` or array given to the builder and changed afterwards reaches neither (verified live) | Fills the placeholders and sends the statement through the session's binding; returns decoded rows |
+| `select()`, `selectDistinct()`, set operations | The SQL text for the binding, the parameters with their placeholders, the row mapping; also the SQL rendered for literals that `iterator()` sends with `{ literal: true }`. Both are rendered by `prepare()`, so a `Date` or array given to the builder and changed afterwards reaches neither (verified live) | Fills the placeholders and sends the statement through the session's binding; returns decoded rows |
 | `insert()`, `update()`, `delete()` | The SQL text and parameters, and the `$defaultFn()`/`$onUpdateFn()` values generated once (every execution writes the same ones: see the warning below) | Fills the placeholders and runs the statement; resolves to `{ affectedRows, lastInsertId? }` |
 | `insert(…).$returningId()` | As for `insert()`, plus which keys to report (checked once) | Fills the placeholders; a key written as a placeholder is reported with that execution's value, an AUTO_INCREMENT key from the server's generated keys |
 | `db.query.<t>.findMany()`/`findFirst()` | The checked plan: options, relations, key types, the results of the `where`/`orderBy`/`extras` callbacks | Checks every placeholder (and each placeholder `limit`/`offset` as a non-negative integer) before anything is sent, then builds and runs its statements as an awaited query does, in one transaction when it loads relations (see [Consistency and connections](#consistency-and-connections)). The key lists of related levels are values read from the parent rows, never placeholders |
@@ -961,7 +961,7 @@ Placeholders:
 ## Streaming
 
 ```ts
-const db = drizzle(pool, { binding: 'literal' }); // see "Binding" below
+const db = drizzle(pool); // typed binds, as execute() sends them; see "Binding" below
 for await (const row of db.select().from(events).where(gt(events.id, 0)).orderBy(events.id).iterator()) {
   await send(row); // rows decoded as execute() decodes them
   if (done(row)) break; // closes the cursor and gives the connection back to the pool
@@ -973,9 +973,8 @@ for await (const row of prepared.iterator({ kind: 'click' }, { signal: controlle
   // ...
 }
 
-// Under the default binding: refused unless this stream opts in to literal semantics.
-const typedDb = drizzle(pool);
-for await (const row of typedDb.select().from(events).iterator({}, { literal: true })) {
+// Under the default binding, one stream with SQL literals instead (see the table below).
+for await (const row of db.select().from(events).iterator({}, { literal: true })) {
   // ...
 }
 ```
@@ -986,54 +985,53 @@ prepared select reads the rows through cubrid-client's `stream()` with
 `execute()` (bigint, CHAR padding, dates, collections, `mapWith()`). It
 returns an `AsyncGenerator` of the select's row type.
 
-**Binding: a stream never silently differs from `execute()`.** `iterator()`
-always sends its values as SQL literals: the dialect does not pass `stream()`'s
-`binding: 'prepared'` (added in cubrid-client 1.5.0; 1.4.0, the floor through
-0.4.x, silently ignores it). CUBRID
-compares some values differently as literals than as typed binds. Verified on
-11.4:
+**Binding: a stream sends what `execute()` sends.** Under
+`binding: 'prepared'` (the default), `iterator()` renders the SQL as
+`execute()` does (a CHAR placeholder list expanded, #239) and calls `stream()`
+with `binding: 'prepared'`, so cubrid-client sends the values as typed binds
+and the stream returns the rows `execute()` returns
+([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). Under
+`binding: 'literal'`, both send SQL literals. `{ literal: true }` on one
+`iterator()` call under `binding: 'prepared'` sends that stream's values as
+literals, with the SQL rendered as for `binding: 'literal'` (a CHAR
+placeholder list is not expanded, since literal lists compare padded
+already); CUBRID then compares some values differently from `execute()`.
+Verified on 11.4 and 11.2:
 
-| Condition | Typed binds (`execute()` under `'prepared'`) | Literals (a stream) |
+| Condition | Typed binds (`execute()` and `iterator()` under `'prepared'`) | Literals (`binding: 'literal'`, or `{ literal: true }`) |
 | --- | --- | --- |
 | `not(or(eq(t.c, sql.placeholder('p')), eq(t.id, 1)))` with `p: null` (also `undefined`, a plain `eq(col, null)`, VARCHAR columns) | `c = NULL` is unknown, so no row | `c = NULL` inside `OR` is false, so every row but `id = 1` |
 | `like(t.s, sql.placeholder('p'))` with `p: 'ab'` | Matches `'ab'` and `'ab  '`: trailing spaces are ignored | Matches `'ab'` only |
 | `like(t.s, …)` with `p: ''` | Matches `'  '` | Matches `''` |
 | A denormal double such as `5e-324` | Bound | Its literal is a syntax error (`SqlSyntaxError`) |
 
-So:
+Verified live under each binding with a matrix of 90+ conditions (strings
+with quotes, backslashes, `%`/`_`, Unicode and spaces, NULL and `undefined`
+placeholders under `NOT`/`OR`, CHAR `IN` lists, BIGINT extremes, doubles,
+dates): each returned the same rows, or the same error, from `execute()`, a
+prepared `iterator()` and a direct `iterator()`.
 
-- Under `binding: 'literal'`, `execute()` and `iterator()` both send
-  literals and return the same rows; `iterator()` works without options.
-  Verified live with a matrix of 90+ conditions (strings with quotes,
-  backslashes, `%`/`_`, Unicode and spaces, NULL and `undefined`
-  placeholders under `NOT`/`OR`, CHAR `IN` lists, BIGINT extremes, doubles,
-  dates): each returned the same rows, or the same error, from `execute()`,
-  a prepared `iterator()` and a direct `iterator()`.
-- Under `binding: 'prepared'` (the default), `iterator()` is **refused**
-  before anything is sent, with an error naming the two ways out: create the
-  database with `drizzle(client, { binding: 'literal' })`, or pass
-  `{ literal: true }` to that `iterator()` call to accept literal semantics
-  for that stream, with the differences above. The stream's SQL is then
-  rendered as for `binding: 'literal'`: a CHAR placeholder list is not
-  expanded (#239), since literal lists compare padded already.
-- Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
-  1.5.0) is not used yet. The maintainer decided on 2026-12-08 that 1.0
-  streams with typed binds under `binding: 'prepared'`; the peer floor is
-  1.7.1 on `main` for the 1.0 candidate, and the streaming change is not
-  implemented yet
-  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
-  [ADR 0008](adr/0008-prepared-queries-and-streaming.md)).
+**A client of your own** passed to `drizzle()` must honor the `binding` option
+its `stream()` is given: with `binding: 'prepared'` it must send the values as
+typed binds, as its `queryPrepared()` does, and without `binding` as SQL
+literals. drizzle-cubrid does not probe a client for this, so a `stream()`
+that ignores the option streams literals while `execute()` binds, and can
+return other rows (the table above). cubrid-client's clients, pools and
+transaction clients honor it. cubrid-client documents that it binds on the server only on its
+built-in connection: with a custom `connectionFactory`, the first read of a
+typed-bind stream fails rather than running as literals; use
+`binding: 'literal'` there.
 
 | Behavior | Details |
 | --- | --- |
-| When it is sent | The binding, placeholders (also an array value), options (`fetchSize`, `consumerTimeout`, `signal`, `literal`) and the transaction are checked when `iterator()` is called, before anything is sent; the statement is sent, the UTC-decoding check made and a pool's connection taken on the first read |
+| When it is sent | Placeholders (also an array value), options (`fetchSize`, `consumerTimeout`, `signal`, `literal`) and the transaction are checked when `iterator()` is called, before anything is sent; the statement is sent, the UTC-decoding check made and a pool's connection taken on the first read |
 | Memory and backpressure | cubrid-client holds one server reply of rows at a time and asks for the next only when the loop wants more rows (CUBRID 10.2–11.4 send about 16 KiB of rows per reply whatever `fetchSize` says). The dialect decodes one row at a time and keeps none. Verified live with 10,000 rows on one pool connection |
 | Connection | A pool's stream holds one connection from the first read until it ends; a statement awaited inside the loop takes another connection of the pool (or waits for one). A `CubridClient`'s stream holds the client's shared connection: its other statements wait, and one awaited inside the loop is refused with cubrid-client's `kind: 'stream-busy'` `QueryError` after `consumerTimeout` (5000 ms by default) since it could never run. Stream next to other work with a pool |
 | Ending early | `break`, a `return`, a throw in the loop body or `iterator.return()` closes the server cursor and releases the connection (verified live: `pool.stats().active` back to 0). Drive it with `for await`; code that calls `next()` by hand must call `return()`, or the connection stays held |
 | Cancellation | `options.signal`: aborting it makes the next read reject with `signal.reason`, closes the cursor and releases the connection; already aborted, nothing is sent. A reply already awaited is not interrupted (cubrid-client's `readTimeout` limits it) |
-| On a transaction client | A cubrid-client 1.5.0 or later transaction client passed to `drizzle()` (the `tx` of `client.transaction()` or `pool.transaction()`, a `beginTransactionScope()` handle) has `stream()`, and `iterator()` on it reads inside that transaction, uncommitted rows included; the binding rules above apply. Ending the transaction with a stream open is cubrid-client's contract, verified live on 11.4: a commit (`scope.commit()`, or the `transaction()` callback returning) is refused with a `TransactionError` and the transaction rolled back; a rollback (`scope.rollback()`, or the callback throwing) goes ahead; either way the stream's next read rejects with cubrid-client's `TransactionError`, and `pool.transaction()` does not return that connection to the pool. Read the stream to its end or leave the loop before the transaction ends. With cubrid-client 1.4 these clients have no `stream()`, so `iterator()` is refused (below) |
+| On a transaction client | A cubrid-client transaction client passed to `drizzle()` (the `tx` of `client.transaction()` or `pool.transaction()`, a `beginTransactionScope()` handle) has `stream()`, and `iterator()` on it reads inside that transaction, uncommitted rows included; the binding rules above apply. Ending the transaction with a stream open is cubrid-client's contract, verified live on 11.4: a commit (`scope.commit()`, or the `transaction()` callback returning) is refused with a `TransactionError` and the transaction rolled back; a rollback (`scope.rollback()`, or the callback throwing) goes ahead; either way the stream's next read rejects with cubrid-client's `TransactionError`, and `pool.transaction()` does not return that connection to the pool. Read the stream to its end or leave the loop before the transaction ends |
 | Errors | cubrid-client's errors pass through unchanged. CUBRID evaluates a result when the statement runs, so a server error (division by zero, a failed cast) rejects the first read, before any row (verified on 11.4). A row that fails to decode (a codec or `mapWith()` error) rejects that read and closes the stream |
-| Binding | Always literals; see above. Rows equal `execute()`'s when the database uses `binding: 'literal'`; under `'prepared'` only with `{ literal: true }`, and then they can differ as the table above shows |
+| Binding | The database's binding, as for `execute()`; `{ literal: true }` sends one stream's values as literals under `'prepared'`. See above |
 | `options` | `literal` (see above), and `signal` (typed `CubridAbortSignal`, `{ readonly aborted: boolean; readonly reason?: unknown }`, which a Node or DOM `AbortSignal` satisfies; the declarations never name `AbortSignal`, so they compile without the DOM lib and `@types/node`; at runtime it must be an `AbortSignal`: a plain object of that shape type-checks but is refused with a `TypeError` when `iterator()` is called), `fetchSize` (an integer from 1 to 2^31 − 1) and `consumerTimeout` (an integer from 0 to 2^31 − 1 ms), passed to cubrid-client. Any other key, `rowMode` included, is refused |
 | Concurrency | Several streams on a pool each hold a connection (verified live with three interleaved streams). **More open streams than the pool's `max`, read in lockstep, cannot all start**: the first read of the extra one waits for a connection that only the streams beside it, which the same code is not reading, could release. It does not hang forever: it rejects with cubrid-client's `ConnectionError`, `kind: 'pool-timeout'`, after `acquireTimeoutMs` (30 s by default; verified live with `max: 2`, `acquireTimeoutMs: 1000`), and the open streams keep their connections until they end. Keep the number of streams open at once at or below `max`, or end one before starting another. Several streams on one `CubridClient` take turns on its connection |
 
@@ -1041,10 +1039,9 @@ Refused, before anything is sent:
 
 | Refused | Why |
 | --- | --- |
-| `iterator()` under `binding: 'prepared'` without `{ literal: true }` | See Binding above |
 | A prepared select of a `tx` iterated after its transaction ended | `This transaction has ended …`, as for its `execute()` |
-| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | Refused whatever the driver provides (cubrid-client 1.5.0 and later transaction clients have `stream()`): an open cursor's interaction with savepoints and with a callback that returns has no defined behavior in this dialect. Await the select in the transaction, stream with `db`, which runs outside it and sees only committed rows, or pass the driver's transaction client to `drizzle()` (see On a transaction client above). Upstream Drizzle's MySQL dialects run `iterator()` on the transaction's connection and define nothing for a transaction that ends with a stream open |
-| `iterator()` on a client without `stream()` (such as a cubrid-client 1.4 transaction client passed to `drizzle()`) | Nothing to stream with |
+| `iterator()` inside `db.transaction()` (on `tx` or a nested `tx`) | Refused whatever the driver provides (cubrid-client's transaction clients have `stream()`): an open cursor's interaction with savepoints and with a callback that returns has no defined behavior in this dialect. Await the select in the transaction, stream with `db`, which runs outside it and sees only committed rows, or pass the driver's transaction client to `drizzle()` (see On a transaction client above). Upstream Drizzle's MySQL dialects run `iterator()` on the transaction's connection and define nothing for a transaction that ends with a stream open |
+| `iterator()` on a client without `stream()` (such as a wrapper of your own that does not forward it) | Nothing to stream with |
 | `iterator()` on a relational query | Its rows are complete only after every level is loaded; stream a `select()` |
 | Writes | Have no `iterator()` |
 
@@ -1123,7 +1120,8 @@ required, from 1 to 134217727 (CUBRID's limit of 1073741823 bits). Values are
   byte beyond the length is not zero, and silently drops trailing zero bytes
   otherwise, for `BIT` and `BIT VARYING` under both bindings (verified live).
 - Comparisons such as `eq()` and `inArray()` send the value through the same
-  codec under both bindings; `iterator()` sends it as an `X'…'` literal.
+  codec under both bindings; `iterator()` binds it under `'prepared'` and sends
+  it as an `X'…'` literal under `'literal'` or with `{ literal: true }`.
 - **Placeholder and raw `sql` values bypass the codec.** The value of a
   `sql.placeholder()` (`eq(t.hash, sql.placeholder('h'))`) and a value written
   into a raw template (`` sql`${t.hash} = ${buf}` ``) are sent as given: a

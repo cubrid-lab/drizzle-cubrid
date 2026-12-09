@@ -101,7 +101,10 @@ yet. A decision recorded here is not an implementation.
   ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)).
 - **Typed-bind streaming ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)) is in 1.0**,
   with the contract that a custom client's `stream()` honors the `binding`
-  option it is given. Not implemented.
+  option it is given. Done on `main` for the 1.0 candidate, not released:
+  under `binding: 'prepared'`, `iterator()` passes `binding: 'prepared'` to
+  `stream()`, and the refusal without `{ literal: true }` is gone
+  ([Streaming](docs/NATIVE_API.md#streaming)).
 - **`drizzle-orm` range for 1.0:** kept at `>=0.44.1 <0.46.0`. drizzle-orm
   1.x most likely means a drizzle-cubrid 2.0
   ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).

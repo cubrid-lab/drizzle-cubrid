@@ -63,10 +63,33 @@ Until 1.0 the floor stays at 1.4.0.
   `stream()` is given. drizzle-cubrid will not probe a client for it, so a
   client that ignores the option would stream literals under a typed-bind
   claim.
-- **Partly implemented.** The peer range is `>=1.7.1 <2.0.0` on `main` for
-  the 1.0 candidate (not released). Decision 4a is still in force, and the
-  custom-client contract is not yet in
-  [NATIVE_API.md](../NATIVE_API.md#streaming); both change with #298.
+- **Implemented** on `main` for the 1.0 candidate (not released): the peer
+  range is `>=1.7.1 <2.0.0`, and typed-bind streaming is in (below).
+
+### Update for the 1.0 candidate: typed-bind streaming (#298)
+
+Decision 4a's revisit is made; this replaces 4a's refusal and the rendering
+rule of decision 4.
+
+- Under `binding: 'prepared'`, `iterator()` renders the statement as
+  `execute()` does (#239's CHAR placeholder lists expanded) and calls
+  `stream()` with `binding: 'prepared'`, so the values are typed binds and the
+  stream returns the rows `execute()` returns. The refusal is removed.
+- `{ literal: true }` keeps its meaning: that stream is rendered for
+  `'literal'` and sent without `binding`, as literals, with the documented
+  differences from `execute()`. It is not deprecated. Under
+  `binding: 'literal'` nothing changes: `stream()` gets no `binding`.
+- A client passed to `drizzle()` must honor the `binding` option its
+  `stream()` is given ([NATIVE_API.md](../NATIVE_API.md#streaming)).
+  drizzle-cubrid does not probe for it; cubrid-client 1.5.0 and later honor
+  it, and the peer floor is 1.7.1.
+- Decision 5 is unchanged: `iterator()` inside `db.transaction()` stays
+  refused.
+- Live tests on CUBRID 11.4 and 11.2: the cases where literals differ return
+  `execute()`'s rows from a prepared and a direct `iterator()`, the 90+
+  condition matrix returns the same rows or error from `execute()` and both
+  iterators under each binding, and the cubrid-client transaction clients
+  and `pool.connection()` stream with typed binds.
 
 ## Alternatives considered
 
@@ -93,6 +116,7 @@ Until 1.0 the floor stays at 1.4.0.
 - [x] Type tests for `iterator()` row types and prepared `execute()` signatures — `tests/native/select.test-d.ts`, `dml.test-d.ts`, `relational.test-d.ts`.
 - [x] Live CUBRID 11.4 tests, not skipped: `iterator()` refused under `'prepared'` with nothing sent; the opt-in's differences from `execute()` pinned; under `'literal'`, the same rows (or the same error) from `execute()`, a prepared `iterator()` and a direct `iterator()` over a matrix of 90+ conditions; prepared reuse under both bindings, prepared DML, 10,000 streamed rows with bigint/CHAR/DATETIME/SET codecs, pool release on early exit, concurrent streams, `stream-busy` on a client, transaction refusal and committed visibility, abort, server and decode errors, prepared relational queries.
 - [x] Maintainer acceptance in a reviewed PR.
+- [x] Typed-bind streaming (#298): unit tests of the SQL, parameters and the `binding: 'prepared'` passed to `stream()`; live tests on CUBRID 11.4 and 11.2 as listed in the update above.
 
 ## References
 
