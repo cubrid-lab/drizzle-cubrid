@@ -34,6 +34,9 @@ does not let them be imported.
 - **Decided:** `drizzle-cubrid/native` is the same module as `drizzle-cubrid`,
   and `drizzle-cubrid/native/migrator` the same as `drizzle-cubrid/migrator`,
   through 1.x ([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)).
+  That holds within one module format: a process that loads the package both
+  with `require()` and with `import` gets one CommonJS and one ESM instance,
+  whose classes are different objects (Node's dual-package behavior).
 - **Decided:** Node.js 18 stays the minimum through 1.x
   ([ADR 0006](adr/0006-node-18-support-through-1x.md)).
 
