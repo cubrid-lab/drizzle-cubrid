@@ -107,7 +107,9 @@ yet. A decision recorded here is not an implementation.
   ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).
 - **Public API:** the constructors of exported classes are not covered by
   SemVer ([ADR 0001](docs/adr/0001-release-governance.md#status-notes)).
-  The rest of the 1.0 API review is open.
+  [NATIVE_API.md](docs/NATIVE_API.md#what-semver-covers-from-10) states what
+  SemVer covers from 1.0; apart from the decided items it marks, that is
+  part of the 1.0 API review, which is open.
 - **Migrator stable at 1.0:** file-name and numbering rules, checksum, record
   and lock tables, record matching, one transaction per migration, the set of
   refusals (no new refusal in 1.x), and `migrate()`'s signature, result and

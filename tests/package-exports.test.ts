@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as root from '../src/native/index';
+import * as migrator from '../src/native/migrator';
 import tsup from '../tsup.config';
 
 const manifest = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'));
@@ -112,5 +113,145 @@ describe('root entry without 0.x placeholders (#192)', () => {
 		]) {
 			expect(typeof (root as Record<string, unknown>)[name]).toBe('function');
 		}
+	});
+});
+
+// The run-time names of each entry (docs/NATIVE_API.md, What SemVer covers).
+// From 1.0.0, removing or renaming one of them needs a 2.0; adding one is a
+// minor release and adds it here. Type-only exports have no run-time name and
+// are checked by the type-level tests and scripts/packed-types-check.mjs.
+describe('the names each entry exports at run time', () => {
+	it('drizzle-cubrid (and drizzle-cubrid/native)', () => {
+		expect(Object.keys(root).sort()).toEqual(
+			[
+				'CubridAutoIncrementBuilder',
+				'CubridBigInt',
+				'CubridBigIntBuilder',
+				'CubridBigIntNumber',
+				'CubridBigIntNumberBuilder',
+				'CubridBinary',
+				'CubridBinaryBuilder',
+				'CubridBoolean',
+				'CubridBooleanBuilder',
+				'CubridChar',
+				'CubridCharBuilder',
+				'CubridCollection',
+				'CubridCollectionBuilder',
+				'CubridColumn',
+				'CubridColumnBuilder',
+				'CubridDatabase',
+				'CubridDelete',
+				'CubridDialect',
+				'CubridDouble',
+				'CubridDoubleBuilder',
+				'CubridFloat',
+				'CubridFloatBuilder',
+				'CubridForeignKey',
+				'CubridIndex',
+				'CubridInsert',
+				'CubridInsertBuilder',
+				'CubridInsertReturningId',
+				'CubridInteger',
+				'CubridIntegerBuilder',
+				'CubridMonetary',
+				'CubridMonetaryBuilder',
+				'CubridNumeric',
+				'CubridNumericBuilder',
+				'CubridNumericNumber',
+				'CubridNumericNumberBuilder',
+				'CubridPreparedRelationalQuery',
+				'CubridPreparedSelect',
+				'CubridPreparedWrite',
+				'CubridPrimaryKey',
+				'CubridQueryBuilder',
+				'CubridRelationalQuery',
+				'CubridRelationalQueryBuilder',
+				'CubridSelect',
+				'CubridSelectBuilder',
+				'CubridSession',
+				'CubridSetOperation',
+				'CubridSetOperationSource',
+				'CubridSmallInt',
+				'CubridSmallIntBuilder',
+				'CubridString',
+				'CubridStringBuilder',
+				'CubridTable',
+				'CubridTemporalDate',
+				'CubridTemporalDateBuilder',
+				'CubridTemporalString',
+				'CubridTemporalStringBuilder',
+				'CubridTransaction',
+				'CubridTransactionRollbackError',
+				'CubridTransactionScope',
+				'CubridUniqueConstraint',
+				'CubridUpdate',
+				'CubridUpdateBuilder',
+				'CubridVarbinary',
+				'CubridVarbinaryBuilder',
+				'CubridVarchar',
+				'CubridVarcharBuilder',
+				'and',
+				'asc',
+				'avg',
+				'bigint',
+				'binary',
+				'boolean',
+				'char',
+				'collectionLiteralSql',
+				'count',
+				'cubridTable',
+				'date',
+				'datetime',
+				'decimal',
+				'desc',
+				'double',
+				'drizzle',
+				'eq',
+				'except',
+				'exceptAll',
+				'float',
+				'foreignKey',
+				'generateInitialMigration',
+				'getTableConfig',
+				'gt',
+				'gte',
+				'index',
+				'int',
+				'integer',
+				'intersect',
+				'intersectAll',
+				'lt',
+				'lte',
+				'max',
+				'min',
+				'monetary',
+				'multiset',
+				'ne',
+				'not',
+				'numeric',
+				'or',
+				'placeholder',
+				'primaryKey',
+				'quoteIdentifier',
+				'sequence',
+				'set',
+				'smallint',
+				'sql',
+				'string',
+				'sum',
+				'time',
+				'timestamp',
+				'union',
+				'unionAll',
+				'unique',
+				'uniqueIndex',
+				'varbinary',
+				'varchar',
+			].sort(),
+		);
+	});
+
+	it('drizzle-cubrid/migrator (and drizzle-cubrid/native/migrator)', () => {
+		expect(Object.keys(migrator).sort()).toEqual(['CubridMigrationError', 'migrate', 'readMigrationFiles']);
 	});
 });
