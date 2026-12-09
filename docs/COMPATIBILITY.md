@@ -108,7 +108,7 @@ exactly that version and fails otherwise); see
 `>=1.5.0`). Not released: 0.4.x keeps `>=1.4.0`. Typed-bind streaming
 ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
 [ADR 0008](adr/0008-prepared-queries-and-streaming.md#maintainer-decision-2026-12-08-later-the-same-day-supersedes-the-floor-and-scheduling-above))
-is in 1.0 and not implemented yet. The `drizzle-orm` range stays
+is in 1.0 and done on `main` (not released). The `drizzle-orm` range stays
 `>=0.44.1 <0.46.0` for 1.0.
 
 ## CUBRID server versions
@@ -210,13 +210,13 @@ connection and that the pool recovers; what callers see is in
   updates and deletes, and prepared relational queries with placeholder
   `where`, `limit` and `offset` at the root and a nested level; a missing
   value is refused before any statement.
-- `iterator()` refused under the default `binding: 'prepared'` with no
-  statement sent; with `{ literal: true }`, the documented differences from
-  `execute()` (a NULL inside `OR` under `NOT`, trailing spaces in `LIKE`)
-  pinned.
-- Under `binding: 'literal'`: the same rows, or the same error, from
-  `execute()`, a prepared `iterator()` and a direct `iterator()` over a
-  matrix of 90+ conditions (quoted, escaped, Unicode and blank strings,
+- Under the default `binding: 'prepared'`, `iterator()` streams with typed
+  binds (#298): the cases where literals differ (a NULL inside `OR` under
+  `NOT`, trailing spaces in `LIKE`) return what `execute()` returns; with
+  `{ literal: true }`, the documented differences from `execute()` pinned.
+- Under each binding, `'prepared'` and `'literal'`: the same rows, or the
+  same error, from `execute()`, a prepared `iterator()` and a direct
+  `iterator()` over a matrix of 90+ conditions (quoted, escaped, Unicode and blank strings,
   NULL/`undefined` placeholders under `NOT`/`OR`, CHAR `IN` lists, BIGINT
   extremes, doubles, dates); 10,000 streamed rows on one pool connection,
   each equal to what `execute()` returns (BIGINT beyond 2^53, CHAR padding,
@@ -230,8 +230,10 @@ connection and that the pool recovers; what callers see is in
   mid-stream releasing the connection; `iterator()` refused inside
   `db.transaction()` while a stream outside it reads only committed rows.
 - `iterator()` on a cubrid-client transaction client passed to `drizzle()`
-  (`client.transaction()`, `pool.transaction()`, `beginTransactionScope()`):
-  with 1.6.0 and 1.7.1 it streams inside the transaction, closes the cursor on `break`
+  (`client.transaction()`, `pool.transaction()`, `beginTransactionScope()`)
+  and the connection of `pool.connection()`: with 1.7.1 it streams inside the
+  transaction, with typed binds under `binding: 'prepared'` and with
+  `{ literal: true }`, closes the cursor on `break`
   and `return()`, and a commit with a stream open is refused and rolled back,
   a rollback closes the stream, and `pool.transaction()` does not reuse the
   connection. (cubrid-client 1.4.0, below the floor, has no `stream()` on

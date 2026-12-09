@@ -132,15 +132,12 @@ export interface CubridAbortSignal {
  */
 export interface CubridStreamOptions {
 	/**
-	 * Under `binding: 'prepared'` (the default), `true` accepts that this
-	 * stream sends its values as SQL literals, as every `iterator()` does
-	 * (cubrid-client 1.4.0, the peer floor, cannot stream with typed binds
-	 * and ignores `binding: 'prepared'`): CUBRID compares some values
-	 * differently as literals than as typed binds (a NULL in `OR` under `NOT`,
-	 * trailing spaces in `LIKE`), so the stream can return other rows than
-	 * `execute()`.
-	 * Without it, `iterator()` is refused under that binding. Under
-	 * `binding: 'literal'` it changes nothing.
+	 * Under `binding: 'prepared'` (the default), `true` sends this stream's
+	 * values as SQL literals instead of typed binds, with the SQL rendered as
+	 * for `binding: 'literal'`. CUBRID compares some values differently as
+	 * literals than as typed binds (a NULL in `OR` under `NOT`, trailing
+	 * spaces in `LIKE`), so such a stream can return other rows than
+	 * `execute()`. Under `binding: 'literal'` it changes nothing.
 	 */
 	literal?: boolean;
 	/**
@@ -164,8 +161,16 @@ export interface CubridStreamOptions {
 const STREAM_OPTIONS: ReadonlySet<string> = new Set(['literal', 'signal', 'fetchSize', 'consumerTimeout']);
 const MAX_INT32 = 2 ** 31 - 1;
 
-/** What this session passes to `stream()`: cubrid-client's options and positional rows. */
+/**
+ * What this session passes to `stream()`: cubrid-client's options and
+ * positional rows. `iterator()` passes `binding: 'prepared'` (the session's
+ * default binding, without `{ literal: true }`) to ask for typed binds, as
+ * `queryPrepared()` sends them, and otherwise no `binding`, which means SQL
+ * literals; it never passes `'literal'`. The type is cubrid-client's, so its
+ * `stream()` stays assignable.
+ */
 export interface CubridStreamCallOptions {
+	binding?: CubridBinding;
 	signal?: CubridAbortSignal;
 	fetchSize?: number;
 	consumerTimeout?: number;
@@ -173,7 +178,7 @@ export interface CubridStreamCallOptions {
 }
 
 /**
- * Checks `iterator()` options as cubrid-client 1.4 checks them (and `signal`
+ * Checks `iterator()` options as cubrid-client checks them (and `signal`
  * as an `AbortSignal`), so a bad value is refused when `iterator()` is
  * called rather than at the first read.
  */
@@ -281,9 +286,13 @@ export interface CubridNativeClient {
 	execute?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	executePrepared?(sql: string, params?: readonly unknown[], options?: CubridWriteOptions): Promise<CubridDmlResult>;
 	/**
-	 * Reads a SELECT's rows one server reply at a time; `iterator()` needs it
-	 * and calls it without `binding`, so the values are written into the SQL
-	 * text as escaped literals.
+	 * Reads a SELECT's rows one server reply at a time; `iterator()` needs it.
+	 * Under the default binding (without `{ literal: true }`) it is called with
+	 * `binding: 'prepared'` and must send the values as typed binds, as
+	 * `queryPrepared()` does; drizzle-cubrid does not check that it does, and
+	 * a client that ignores the option streams literals while `execute()`
+	 * binds. Without `binding`, the values are written into the SQL text as
+	 * escaped literals.
 	 */
 	stream?(
 		sql: string,
@@ -509,17 +518,18 @@ export class CubridSession {
 
 	/**
 	 * The rows of a SELECT one at a time, as arrays in select-list order, from
-	 * cubrid-client's `stream()`, which sends the values as SQL literals. When
+	 * cubrid-client's `stream()`. Under `binding: 'prepared'` without
+	 * `{ literal: true }` it passes `binding: 'prepared'`, so the values are
+	 * typed binds as in `execute()` (and `sql` is rendered for typed binds);
+	 * otherwise they are SQL literals (`sql` rendered for `'literal'`). When
 	 * called it refuses, before anything is sent: a transaction level that
 	 * ended; anything inside `db.transaction()`, whatever the driver's
-	 * transaction client provides; a client without `stream()`; bad
-	 * options or an array parameter; and, under `binding: 'prepared'`, a
-	 * stream without `{ literal: true }`, since literals can match other rows
-	 * than typed binds (cubrid-lab/cubrid-client#307). The statement is sent,
+	 * transaction client provides; a client without `stream()`; and bad
+	 * options or an array parameter. The statement is sent,
 	 * and the UTC-decoding check made, on the first read; ending the iteration
 	 * early (`break`, `return()`, a throw) closes cubrid-client's stream, which
 	 * releases the cursor and a pool's connection. On a transaction client
-	 * passed to `drizzle()` (cubrid-client 1.5.0 or later) the stream reads
+	 * passed to `drizzle()` the stream reads
 	 * inside that transaction, and what a commit or rollback does to an open
 	 * stream is the driver's contract (docs/NATIVE_API.md#streaming).
 	 */
@@ -539,15 +549,11 @@ export class CubridSession {
 		const stream = this.client.stream;
 		if (typeof stream !== 'function') {
 			throw new Error(
-				'The CUBRID client has no stream() for iterator() (a cubrid-client 1.4 or later client or pool has one; transaction clients have one from 1.5.0)',
-			);
-		}
-		if (this.binding === 'prepared' && !literal) {
-			throw new Error(
-				"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)",
+				'The CUBRID client has no stream() for iterator() (cubrid-client clients, pools and transaction clients have one)',
 			);
 		}
 		refuseArrayParams(params);
+		if (this.binding === 'prepared' && !literal) call.binding = 'prepared';
 		const client = this.client;
 		const zoneClient = this.options.zoneClient ?? client;
 		const send = (sql: string, params: unknown[]) => this.send(sql, params);

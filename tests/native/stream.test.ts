@@ -1,8 +1,10 @@
-// Native streaming (#165) with a fake client: iterator() is refused under
-// binding 'prepared' without { literal: true }, sends the SQL rendered for
-// literals through stream() with array rows, decodes each row as
-// execute() does, checks placeholders, options and the transaction before
-// anything is sent, and closes cubrid-client's stream whenever the loop ends.
+// Native streaming (#165) with a fake client: under binding 'prepared'
+// iterator() sends the SQL and typed binds execute() sends, with
+// binding: 'prepared' passed to stream() (#298); with { literal: true } or
+// under binding 'literal' it sends the SQL rendered for literals. It reads
+// array rows, decodes each row as execute() does, checks placeholders,
+// options and the transaction before anything is sent, and closes
+// cubrid-client's stream whenever the loop ends.
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -116,6 +118,48 @@ describe('iterator()', () => {
 			},
 		]);
 		expect(client.state.ended).toBe('done');
+	});
+
+	it("under binding 'prepared', streams the SQL and typed binds execute() sends, passing binding: 'prepared' to stream() (#298)", async () => {
+		const client = fakeClient();
+		const db = drizzle(client);
+		const select = () =>
+			db
+				.select({ id: users.id })
+				.from(users)
+				.where(inArray(users.code, [sql.placeholder('a'), sql.placeholder('b')]));
+		const values = { a: 'ab', b: 'cd' };
+		const query = select().prepare();
+		await query.execute(values);
+		await collect(query.iterator(values));
+		await collect(query.iterator(values, { literal: false, fetchSize: 10 }));
+		await collect(select().iterator(values));
+		// The CHAR placeholder list is expanded for typed binds, as for execute() (#239).
+		const typedSql = 'select "users"."id" from "users" where ("users"."code" = ? or "users"."code" = ?)';
+		expect(client.calls).toEqual([
+			{ method: 'queryPrepared', sql: typedSql, params: ['ab', 'cd'], options: { rowMode: 'array' } },
+			{ method: 'stream', sql: typedSql, params: ['ab', 'cd'], options: { binding: 'prepared', rowMode: 'array' } },
+			{
+				method: 'stream',
+				sql: typedSql,
+				params: ['ab', 'cd'],
+				options: { binding: 'prepared', fetchSize: 10, rowMode: 'array' },
+			},
+			{ method: 'stream', sql: typedSql, params: ['ab', 'cd'], options: { binding: 'prepared', rowMode: 'array' } },
+		]);
+	});
+
+	it('renders a direct iterator() once, for the binding it sends', async () => {
+		const render = vi.spyOn(CubridDialect.prototype, 'sqlToQuery');
+		try {
+			const db = drizzle(fakeClient());
+			await collect(db.select({ id: users.id }).from(users).iterator());
+			expect(render.mock.calls.map(([, binding]) => binding)).toEqual([undefined]);
+			await collect(db.select({ id: users.id }).from(users).iterator({}, { literal: true }));
+			expect(render.mock.calls.map(([, binding]) => binding)).toEqual([undefined, 'literal']);
+		} finally {
+			render.mockRestore();
+		}
 	});
 
 	it('with { literal: true } under binding prepared, renders the stream for literals: CHAR placeholder lists are not expanded (#239)', async () => {
@@ -347,30 +391,16 @@ describe('iterator() refusals before anything is sent', () => {
 		);
 	});
 
-	it("refuses iterator() under binding 'prepared' without { literal: true }, naming both ways out", () => {
+	it("does not pass { literal: true } to cubrid-client, nor a binding under binding 'literal'", async () => {
 		const client = fakeClient([[1n]]);
-		const db = drizzle(client);
-		for (const options of [undefined, {}, { literal: false }]) {
-			expect(() => db.select({ id: users.id }).from(users).iterator({}, options)).toThrow(
-				/iterator\(\) is refused under binding 'prepared'.*binding: 'literal'.*\{ literal: true \}.*#307/,
-			);
-			expect(() => db.select({ id: users.id }).from(users).prepare().iterator({}, options)).toThrow(
-				/refused under binding 'prepared'/,
-			);
-		}
-		expect(client.calls).toEqual([]);
-		// The opt-in is not passed to cubrid-client.
-		const rows = db.select({ id: users.id }).from(users).iterator({}, { literal: true, consumerTimeout: 0 });
-		return collect(rows).then(() =>
-			expect(client.calls).toEqual([
-				{
-					method: 'stream',
-					sql: 'select "users"."id" from "users"',
-					params: [],
-					options: { consumerTimeout: 0, rowMode: 'array' },
-				},
-			]),
+		await collect(
+			drizzle(client).select({ id: users.id }).from(users).iterator({}, { literal: true, consumerTimeout: 0 }),
 		);
+		await collect(drizzle(client, { binding: 'literal' }).select({ id: users.id }).from(users).iterator({}, {}));
+		expect(client.calls.map(({ options }) => options)).toEqual([
+			{ consumerTimeout: 0, rowMode: 'array' },
+			{ rowMode: 'array' },
+		]);
 	});
 
 	it.each([
@@ -449,22 +479,20 @@ describe('iterator() refusals before anything is sent', () => {
 
 // Supported (#272): a cubrid-client transaction client (the tx of
 // client.transaction() or pool.transaction(), a beginTransactionScope() handle)
-// passed to drizzle() directly. From cubrid-client 1.5.0 it has stream() and
-// iterator() streams through it under the usual binding rules; with 1.4 it has
-// none and iterator() is refused. pool.connection()'s connection has stream()
-// from 1.4 on. The live suite (tests/integration.test.ts) pins the same
+// passed to drizzle() directly. It has stream() in every supported
+// cubrid-client (1.5.0 and later), and iterator() streams through it under
+// the usual binding rules; a client without stream(), such as a wrapper that
+// does not forward it, is refused. The live suite (tests/integration.test.ts) pins the same
 // behavior on real objects, and what ending the transaction does to an open stream.
 describe('iterator() on a cubrid-client transaction client passed to drizzle() (#272)', () => {
 	const NO_STREAM =
-		'The CUBRID client has no stream() for iterator() (a cubrid-client 1.4 or later client or pool has one; transaction clients have one from 1.5.0)';
-	const PREPARED_REFUSED =
-		"iterator() is refused under binding 'prepared': iterator() sends its values as SQL literals (cubrid-client 1.4.0, the lowest version this package supports, cannot stream with typed binds), and CUBRID compares some values differently as literals than as typed binds (a NULL inside OR under NOT, trailing spaces in LIKE), so the stream could return other rows than execute(). Create the database with drizzle(client, { binding: 'literal' }) so that execute() and iterator() both send literals, or pass { literal: true } to iterator() to accept literal semantics for this stream (cubrid-lab/cubrid-client#307)";
+		'The CUBRID client has no stream() for iterator() (cubrid-client clients, pools and transaction clients have one)';
 	const IN_DB_TRANSACTION =
 		'iterator() is not supported inside db.transaction(): await the select in the transaction, or stream with db outside it';
 
-	/** A transaction client as cubrid-client 1.5.0 and later hand it out: with stream(). */
+	/** A transaction client as cubrid-client hands it out: with stream(). */
 	const txWithStream = () => fakeClient([[1n], [2n], [3n]]);
-	/** A transaction client as cubrid-client 1.4 hands it out: without stream(). */
+	/** A transaction client without stream(), as a wrapper that does not forward it. */
 	const txWithoutStream = () => {
 		const { stream: _, ...tx } = fakeClient([[1n]]);
 		return tx;
@@ -479,16 +507,21 @@ describe('iterator() on a cubrid-client transaction client passed to drizzle() (
 		return undefined;
 	};
 
-	it("refuses iterator() under the default binding 'prepared' on a transaction client with stream() (1.5.0+)", () => {
+	it("streams with typed binds under the default binding 'prepared' on a transaction client, through the tx itself", async () => {
 		const tx = txWithStream();
-		const error = thrownBy(() => drizzle(tx).select({ id: users.id }).from(users).iterator());
-		expect(error).toBeInstanceOf(Error);
-		expect((error as Error).constructor).toBe(Error);
-		expect((error as Error).message).toBe(PREPARED_REFUSED);
-		expect(tx.calls).toEqual([]);
+		const rows = await collect(drizzle(tx).select({ id: users.id }).from(users).where(eq(users.id, 1n)).iterator());
+		expect(rows).toEqual([{ id: 1n }, { id: 2n }, { id: 3n }]);
+		expect(tx.calls).toEqual([
+			{
+				method: 'stream',
+				sql: 'select "users"."id" from "users" where "users"."id" = ?',
+				params: [1n],
+				options: { binding: 'prepared', rowMode: 'array' },
+			},
+		]);
 	});
 
-	it('streams with { literal: true } on a transaction client with stream() (1.5.0+), through the tx itself', async () => {
+	it('streams with { literal: true } on a transaction client with stream(), through the tx itself', async () => {
 		const tx = txWithStream();
 		const rows = await collect(drizzle(tx).select({ id: users.id }).from(users).iterator({}, { literal: true }));
 		expect(rows).toEqual([{ id: 1n }, { id: 2n }, { id: 3n }]);
@@ -498,14 +531,14 @@ describe('iterator() on a cubrid-client transaction client passed to drizzle() (
 		expect(tx.state).toEqual({ reads: 3, ended: 'done' });
 	});
 
-	it("streams under binding 'literal' on a transaction client with stream() (1.5.0+)", async () => {
+	it("streams under binding 'literal' on a transaction client with stream()", async () => {
 		const tx = txWithStream();
 		const rows = await collect(drizzle(tx, { binding: 'literal' }).select({ id: users.id }).from(users).iterator());
 		expect(rows).toEqual([{ id: 1n }, { id: 2n }, { id: 3n }]);
 		expect(tx.calls.map(({ method }) => method)).toEqual(['stream']);
 	});
 
-	it("closes the transaction client's stream when the loop breaks (1.5.0+)", async () => {
+	it("closes the transaction client's stream when the loop breaks", async () => {
 		const tx = txWithStream();
 		const seen: unknown[] = [];
 		for await (const row of drizzle(tx).select({ id: users.id }).from(users).iterator({}, { literal: true })) {
@@ -521,7 +554,7 @@ describe('iterator() on a cubrid-client transaction client passed to drizzle() (
 		['the default binding with { literal: true }', {}, { literal: true }],
 		["binding 'literal'", { binding: 'literal' as const }, undefined],
 	])(
-		'refuses iterator() on a transaction client without stream() (1.4) under %s, before anything is sent',
+		'refuses iterator() on a transaction client without stream() under %s, before anything is sent',
 		(_, config, options) => {
 			const tx = txWithoutStream();
 			const error = thrownBy(() => drizzle(tx, config).select({ id: users.id }).from(users).iterator({}, options));
@@ -537,7 +570,7 @@ describe('iterator() on a cubrid-client transaction client passed to drizzle() (
 		['the default binding with { literal: true }', {}, { literal: true }, txWithStream],
 		["binding 'literal'", { binding: 'literal' as const }, undefined, txWithStream],
 		[
-			"binding 'literal' on a transaction client without stream() (1.4)",
+			"binding 'literal' on a transaction client without stream()",
 			{ binding: 'literal' as const },
 			undefined,
 			txWithoutStream,
