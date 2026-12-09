@@ -27,7 +27,8 @@ nothing else: `drizzle-cubrid`, `drizzle-cubrid/native`, `drizzle-cubrid/migrato
 and `drizzle-cubrid/native/migrator`, each as ESM and CommonJS with its
 declarations. TypeScript resolves the declarations through `exports`
 (`moduleResolution` `node16`, `nodenext` or `bundler`) or, for `node10`,
-through `typesVersions`. Files under `dist/` are not entry points; `exports`
+through `typesVersions`; the packed-types check exercises `nodenext` and
+`node10`. Files under `dist/` are not entry points; `exports`
 does not let them be imported.
 
 - **Decided:** `drizzle-cubrid/native` is the same module as `drizzle-cubrid`,
@@ -39,8 +40,11 @@ does not let them be imported.
 **Exported names.** Every name these entries export, values and types, with
 the behavior this document and [MIGRATIONS.md](MIGRATIONS.md) describe.
 Removing or renaming one, or changing its documented behavior incompatibly,
-needs a 2.0; adding a name is a minor release. `tests/package-exports.test.ts`
-lists the run-time names of each entry, so removing one fails the tests.
+needs a 2.0; adding a name is a minor release. Exported classes stay
+exported, for `instanceof` checks and types, even though their constructors
+are not covered (below). `tests/package-exports.test.ts` lists the run-time
+names of the source modules each entry is built from, so removing one fails
+the tests.
 The root also re-exports drizzle-orm's `and`, `or`, `not`, `eq`, `ne`, `gt`,
 `gte`, `lt`, `lte`, `asc`, `desc`, `count`, `sum`, `avg`, `min`, `max`, `sql`
 and `placeholder`: drizzle-cubrid keeps exporting them, and what they do is
@@ -52,8 +56,7 @@ drizzle-orm's, within the supported drizzle-orm range.
   …) is not protected by SemVer
   ([ADR 0001](adr/0001-release-governance.md#status-notes), 2026-12-08). Build
   objects with the functions instead: `drizzle()`, `cubridTable()`, the column
-  builders, `db.select()` and the other query builders. The classes
-  themselves stay exported, for `instanceof` checks and types.
+  builders, `db.select()` and the other query builders.
 - **Decided:** `.autoIncrement()` stays as a deprecated alias of
   `.autoincrement()` through 1.x
   ([ROADMAP](../ROADMAP.md#decided-for-10-2026-12-08)).
