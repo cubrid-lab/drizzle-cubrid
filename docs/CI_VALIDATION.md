@@ -71,8 +71,10 @@ a peer; for a runtime dependency, to both the `npm audit --omit=dev` step of
 `scripts/check-audit.mjs`, which checks runtime dependencies too.
 
 `publish.yml` runs no audit of its own. For a release, the audit is the
-`audit` run on the Release PR's head commit ([Release process](RELEASE_PROCESS.md#releasing),
-step 2).
+`audit` run on the Release PR's head commit and, before tagging, the run on
+the merge commit that the push to `main` starts, since the squash merge can
+include changes the Release PR head did not ([Release process](RELEASE_PROCESS.md#releasing),
+steps 2 and 6).
 
 ## Merge discipline
 
