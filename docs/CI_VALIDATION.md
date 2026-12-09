@@ -64,8 +64,10 @@ package and path, whether drizzle-cubrid reaches the vulnerable code, and the
 options (wait, raise the peer floor, replace the dependency). The maintainer
 decides. The job stays red meanwhile: there is no allowlist, and the gate is
 not weakened with `|| true` or `continue-on-error`. An exception, if the
-maintainer approves one, is a reviewed change to `scripts/check-audit.mjs`
-that names the advisory and the issue and is removed when a fix is released.
+maintainer approves one, is a reviewed change that names the advisory and the
+issue and is removed when a fix is released: to `scripts/check-audit.mjs` for
+a peer, or to the `npm audit --omit=dev` step of `security.yml` for a runtime
+dependency, which has no exception mechanism of its own today.
 
 `publish.yml` runs no audit of its own. For a release, the audit is the
 `audit` run on the Release PR's head commit ([Release process](RELEASE_PROCESS.md#releasing),

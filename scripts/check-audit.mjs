@@ -70,7 +70,8 @@ export function blockingFindings(report, paths) {
 		.filter((vulnerability) => BLOCKING.has(vulnerability.severity))
 		.filter((vulnerability) => {
 			// A malformed entry fails the check rather than being skipped.
-			if (!Array.isArray(vulnerability.nodes)) throw new Error(`npm audit gave no paths for ${vulnerability.name}`);
+			if (!Array.isArray(vulnerability.nodes) || vulnerability.nodes.length === 0)
+				throw new Error(`npm audit gave no paths for ${vulnerability.name}`);
 			return vulnerability.nodes.some((node) => paths.has(node));
 		})
 		.map((vulnerability) => {

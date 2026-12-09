@@ -100,6 +100,10 @@ describe('blockingFindings', () => {
 		expect(() => blockingFindings({ vulnerabilities: { 'drizzle-orm': entry } }, paths)).toThrow(
 			/no paths for drizzle-orm/,
 		);
+		const empty = { ...entry, nodes: [] };
+		expect(() => blockingFindings({ vulnerabilities: { 'drizzle-orm': empty } }, paths)).toThrow(
+			/no paths for drizzle-orm/,
+		);
 	});
 
 	it('refuses an npm error instead of a report', () => {
