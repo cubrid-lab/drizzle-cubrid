@@ -305,9 +305,13 @@ the native entry does not use them.
    `DeprecationWarning` if anything loads it), or fail a test from a
    `process.on('warning')` listener, to keep it that way. Remove any use of
    `CubridRemovedExportError` or `RemovedFromRoot`.
-5. Upgrade to 1.x. `drizzle-cubrid/legacy`, the root's placeholders and
-   `CubridRemovedExportError` are gone there, so anything you missed fails to
-   compile or to load instead of running.
+5. Upgrade to 1.x. `drizzle-cubrid/legacy`, the root's placeholders,
+   `CubridRemovedExportError` and `RemovedFromRoot` are gone there, so a
+   reference to one of them that you missed fails to compile or to load
+   instead of running. A missed 0.x use of a name the native API shares (such
+   as `int`) is not caught this way: it can still compile and run with native
+   semantics ([above](#behaviour-differences)), which is why step 1 comes
+   first.
 
 See [NATIVE_API.md](NATIVE_API.md) for the full native reference and
 [COMPATIBILITY.md](COMPATIBILITY.md) for what is verified.
