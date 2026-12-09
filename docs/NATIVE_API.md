@@ -62,12 +62,16 @@ drizzle-orm's, within the supported drizzle-orm range.
   ([ADR 0009](adr/0009-cubrid-native-migrations.md#status-notes)).
 
 **Declarations.** The packed tarball's declarations compile for a consumer
-with `lib: ["es2022"]`, no `@types/node` and `skipLibCheck: false`, except for
-errors inside drizzle-orm's own declarations; a binary value is typed `Buffer`
-when `@types/node` is installed and `Uint8Array` when it is not
-([Binary](#binary)). `scripts/packed-types-check.mjs` checks this on Node 18
-in CI and in the release gate, with TypeScript 5.9.3. No minimum TypeScript
-version is decided.
+with `lib: ["es2022"]`, no Node types and `skipLibCheck: false`, except for
+errors inside drizzle-orm's own declarations. With `skipLibCheck: false`,
+that holds only with cubrid-client 1.6.0 or later: earlier releases, which
+the current peer range admits, have declarations that need Node's types. A
+binary value is typed `Buffer` when Node's types are part of the program
+and `Uint8Array` when they are not, even with `@types/node` installed but
+left out by `types: []` ([Binary](#binary)). `scripts/packed-types-check.mjs`
+checks these on Node 18 in CI and in the release gate, with TypeScript 5.9.3
+and the lockfile's cubrid-client; it refuses to run with a cubrid-client
+older than 1.6.0. No minimum TypeScript version is decided.
 
 **Not covered:** drizzle-orm's internals that the dialect reads through
 `src/native/internal.ts` ([ADR 0007](adr/0007-drizzle-extension-boundary.md)),
