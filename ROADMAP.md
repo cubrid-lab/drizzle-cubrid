@@ -145,4 +145,4 @@ These are plans, not shipped features; see the
 
 ## Compatibility
 
-Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. 1.0 targets CUBRID 11.2 and 11.4; both are tested in CI. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).
+Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.7.1 <2.0.0` (0.4.x: `>=1.4.0 <2.0.0`). 1.0 targets CUBRID 11.2 and 11.4; both are tested in CI. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).

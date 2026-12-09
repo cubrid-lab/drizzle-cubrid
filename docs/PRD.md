@@ -77,7 +77,7 @@ stay on 0.4.x or move to the native API
 
 ## Dependencies
 
-- Peer: `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`
+- Peer: `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.7.1 <2.0.0` (0.4.x: `>=1.4.0 <2.0.0`)
   ([COMPATIBILITY.md](COMPATIBILITY.md)); Node.js `>=18`.
 - Development: TypeScript 5.9, Vitest 5 with `@vitest/coverage-v8`, tsup 9
   (ESM + CJS), Biome 2.6.7 (`npm run lint`).
