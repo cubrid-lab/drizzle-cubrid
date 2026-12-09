@@ -841,6 +841,30 @@ describe('drizzle-cubrid/native select and session (#158, #160)', () => {
 		expect(await db.select().from(weird)).toEqual([{ 'co"l': 7 }]);
 	});
 
+	// The unit tests in tests/native/identifiers.test.ts pin the SQL; here the
+	// server takes each escaped name as one identifier and returns the row.
+	it('runs aliases and sql.identifier() names that contain a double quote and SQL', async () => {
+		const odd = 'a"b; drop table t';
+		const other = aliasedTable(authors, odd);
+		expect(
+			await db
+				.select({ id: other.id, n: sql<number>`${other.id} + 1`.as(odd) })
+				.from(other)
+				.where(eq(other.id, 1n)),
+		).toEqual([{ id: 1n, n: 2n }]);
+		const sq = db
+			.select({ id: authors.id, n: sql<string>`${authors.name}`.as(odd) })
+			.from(authors)
+			.as(odd);
+		expect(await db.select({ id: sq.id, n: sq.n }).from(sq).where(eq(sq.id, 1n))).toEqual([{ id: 1n, n: 'Ann' }]);
+		expect(
+			await db.execute(
+				sql`select ${sql.identifier(odd)}.${sql.identifier('name')} as ${sql.identifier(odd)} from ${authors} ${sql.identifier(odd)} where ${sql.identifier(odd)}.${sql.identifier('id')} = ${1n}`,
+			),
+		).toEqual([{ [odd]: 'Ann' }]);
+		expect((await db.select({ id: authors.id }).from(authors)).length).toBe(3);
+	});
+
 	it('runs raw statements with db.execute()', async () => {
 		const rows = await db.execute<{ n: number }>(sql`select count(*) as n from ${authors} where ${authors.id} > ${1n}`);
 		expect(rows).toEqual([{ n: 2n }]);
