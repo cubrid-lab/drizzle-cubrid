@@ -95,6 +95,13 @@ describe('blockingFindings', () => {
 		).toEqual([]);
 	});
 
+	it('refuses an entry without paths instead of skipping it', () => {
+		const entry = { name: 'drizzle-orm', severity: 'high', range: '*', via: [] };
+		expect(() => blockingFindings({ vulnerabilities: { 'drizzle-orm': entry } }, paths)).toThrow(
+			/no paths for drizzle-orm/,
+		);
+	});
+
 	it('refuses an npm error instead of a report', () => {
 		expect(() => blockingFindings({ error: { code: 'ENOTFOUND', summary: 'request failed' } }, paths)).toThrow(
 			/npm audit gave no report: request failed/,

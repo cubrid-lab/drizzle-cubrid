@@ -68,12 +68,15 @@ export function blockingFindings(report, paths) {
 	}
 	return Object.values(report.vulnerabilities)
 		.filter((vulnerability) => BLOCKING.has(vulnerability.severity))
-		.filter((vulnerability) => vulnerability.nodes.some((node) => paths.has(node)))
+		.filter((vulnerability) => {
+			// A malformed entry fails the check rather than being skipped.
+			if (!Array.isArray(vulnerability.nodes)) throw new Error(`npm audit gave no paths for ${vulnerability.name}`);
+			return vulnerability.nodes.some((node) => paths.has(node));
+		})
 		.map((vulnerability) => {
-			const advisories = vulnerability.via
-				.filter((via) => typeof via === 'object')
-				.map((via) => `${via.title} (${via.url})`);
-			return `${vulnerability.name} (${vulnerability.severity}, ${vulnerability.range}): ${advisories.join('; ') || `through ${vulnerability.via.join(', ')}`}`;
+			const via = vulnerability.via ?? [];
+			const advisories = via.filter((via) => typeof via === 'object').map((via) => `${via.title} (${via.url})`);
+			return `${vulnerability.name} (${vulnerability.severity}, ${vulnerability.range}): ${advisories.join('; ') || `through ${via.join(', ')}`}`;
 		});
 }
 
