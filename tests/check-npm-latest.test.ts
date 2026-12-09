@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { compareVersions, decide, fetchLatest, main } from '../scripts/check-npm-latest.mjs';
@@ -137,5 +141,26 @@ describe('main', () => {
 	it('fails on a version that is not SemVer and on missing arguments', async () => {
 		expect((await run([NAME, 'v1.0.0'], registry(200, document('0.4.0')))).code).toBe(1);
 		expect((await run([NAME], registry(200, document('0.4.0')))).err).toMatch(/Usage/);
+	});
+});
+
+describe('command line', () => {
+	const SCRIPTS = join(__dirname, '..', 'scripts');
+
+	it('fails closed when run through a symlinked path and the registry is unreachable', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'check-npm-latest-'));
+		try {
+			symlinkSync(SCRIPTS, join(dir, 'scripts'), 'dir');
+			for (const script of [join(SCRIPTS, 'check-npm-latest.mjs'), join(dir, 'scripts', 'check-npm-latest.mjs')]) {
+				const result = spawnSync(process.execPath, [script, NAME, '1.0.0'], {
+					encoding: 'utf8',
+					env: { ...process.env, NPM_LATEST_REGISTRY: 'http://127.0.0.1:9' },
+				});
+				expect(result.status).toBe(1);
+				expect(result.stderr).toMatch(/^::error::Could not query .*Not publishing/);
+			}
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

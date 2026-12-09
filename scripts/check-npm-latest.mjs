@@ -6,6 +6,7 @@
 // has no `latest`, so its first version is allowed.
 // Usage: node scripts/check-npm-latest.mjs <package name> <version>
 // NPM_LATEST_REGISTRY overrides https://registry.npmjs.org (for tests).
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SEMVER =
@@ -114,6 +115,8 @@ export async function main(argv, { registry = process.env.NPM_LATEST_REGISTRY, f
 	return result.ok ? 0 : 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// import.meta.url has symlinks resolved and argv[1] does not; compare both
+// resolved, so a symlinked path cannot skip the check and exit 0.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
 	process.exitCode = await main(process.argv.slice(2));
 }
