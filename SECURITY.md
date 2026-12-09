@@ -51,6 +51,17 @@ When using drizzle-cubrid, follow these security best practices:
 - Never hardcode credentials in your application code
 - Use environment variables or secure credential management systems
 
+### Logged statements include their values
+
+drizzle-cubrid logs nothing unless you pass `logger` to `drizzle()`. With
+`logger: true` (drizzle-orm's `DefaultLogger`, which prints with
+`console.log`) or a custom `Logger`, every statement is logged **with its
+bound values, unredacted**: a password, token or personal data in a query
+reaches the log as it is. There is no redaction option. Where statements can
+carry such values, do not use `logger: true` in an environment whose output
+is kept or shared; pass a logger that drops or masks `params`. What is and is
+not logged is listed in [Logging](docs/NATIVE_API.md#logging).
+
 ## Disclosure Policy
 
 Once a security vulnerability is fixed:

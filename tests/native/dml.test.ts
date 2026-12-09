@@ -1,7 +1,7 @@
 // Native INSERT, UPDATE and DELETE (#159) with a fake client: golden SQL for
 // every builder method and refusal, DEFAULT filling, $defaultFn/$onUpdateFn,
-// collection literals, result passthrough, $returningId, binding modes and
-// error passthrough.
+// collection literals, result passthrough, $returningId, binding modes,
+// error passthrough and what a logger receives.
 import { asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -595,5 +595,53 @@ describe('$returningId()', () => {
 				.values([{ a: 1 }, { a: 2 }])
 				.$returningId(),
 		).toEqual([]);
+	});
+});
+
+describe('logger', () => {
+	// What a logger receives is documented in docs/NATIVE_API.md#logging and
+	// SECURITY.md: the SQL with ? placeholders and the bound values, unredacted.
+	it.each(['prepared', 'literal'] as const)(
+		'passes the SQL and the bound values as sent under %s binding',
+		async (binding) => {
+			const logQuery = vi.fn();
+			const client = fakeClient([{ affectedRows: 1 }, []]);
+			const local = drizzle(client, { binding, logger: { logQuery } });
+			await local.insert(users).values({ name: 'secret-token' });
+			await local.select({ id: users.id }).from(users).where(eq(users.name, 'p@ssw0rd'));
+			expect(logQuery.mock.calls).toEqual([
+				[
+					'insert into "users" ("id", "name", "active", "visits") values (default, ?, default, default)',
+					['secret-token'],
+				],
+				['select "users"."id" from "users" where "users"."name" = ?', ['p@ssw0rd']],
+			]);
+			expect(logQuery.mock.calls).toEqual(client.calls.map((call) => [call.sql, call.params]));
+		},
+	);
+
+	it('prints the values with console.log under logger: true', async () => {
+		const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+		try {
+			await drizzle(fakeClient(), { logger: true }).delete(users).where(eq(users.name, 'secret-token'));
+			expect(log).toHaveBeenCalledTimes(1);
+			expect(log.mock.calls[0]?.[0]).toContain('"secret-token"');
+		} finally {
+			log.mockRestore();
+		}
+	});
+
+	it('writes nothing to the console without a logger', async () => {
+		const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+			vi.spyOn(console, method).mockImplementation(() => undefined),
+		);
+		try {
+			const local = drizzle(fakeClient([{ affectedRows: 1 }, []]));
+			await local.insert(users).values({ name: 'secret-token' });
+			await local.select({ id: users.id }).from(users);
+			for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+		} finally {
+			for (const spy of spies) spy.mockRestore();
+		}
 	});
 });

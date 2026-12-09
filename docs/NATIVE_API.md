@@ -380,6 +380,47 @@ one-element list need nothing. Only the exact `inArray()` shape is expanded
 (also `` sql`${t.code} in ${[a, b]}` ``); in other `sql` templates write
 `` sql`(${t.code} = ${a} or ${t.code} = ${b})` `` yourself for typed binds.
 
+### Logging
+
+`logger` is off by default, and drizzle-cubrid then logs nothing; it never
+writes to the console itself. `logger: true` uses drizzle-orm's
+`DefaultLogger`, which prints each statement with `console.log` as
+`Query: <sql> -- params: [<values as JSON>]`. Any other logger gets Drizzle's
+`Logger` call, `logQuery(sql, params)`.
+
+**Bound values are logged unredacted.** `params` are the values handed to the
+driver, after the column encoding above, so a password, token or personal
+data in `where()`, `values()`, `set()` or `execute()` reaches the logger as
+it is. drizzle-cubrid has no redaction option. If statements can carry such
+values, do not use `logger: true` where its output is kept or shared; pass a
+logger that drops or masks the values:
+
+```ts
+const db = drizzle(client, {
+  logger: { logQuery: (query, params) => log.debug({ query, params: params.length }) },
+});
+```
+
+What the logger receives:
+
+- Every statement drizzle-cubrid sends, except the time-zone probe below:
+  selects, writes, `db.execute()`, each statement of a relational query, a
+  stream's (`iterator()`) statement once, `savepoint "spN"` and
+  `rollback to savepoint "spN"` of nested transactions, and the statements of
+  `migrate()` when the `db` passed to it has a logger.
+- The SQL with a `?` for each bound value, under both bindings. Under
+  `'literal'` cubrid-client writes the values into the SQL after the logger
+  was called; text written into the SQL with `sql.raw()` is in the logged SQL.
+- A statement is logged before it is sent, so one that then fails is logged
+  too. Errors themselves are not logged.
+
+Not logged: `BEGIN`, `COMMIT` and `ROLLBACK` of `db.transaction()` and a
+relational query's snapshot, which cubrid-client's `transaction()` runs; the
+fixed statement without values that checks a client's time zone before its
+first date or time read, when the client does not declare its zone; and
+connection settings, which drizzle-cubrid never receives (cubrid-client 1.7.1
+writes nothing to the console either).
+
 ### Identifier quoting
 
 Identifiers are double-quoted and an embedded `"` is doubled (`we"ird` →

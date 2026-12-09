@@ -34,7 +34,11 @@ function assertTable(table: unknown, method: string): asserts table is CubridTab
 }
 
 export interface CubridDrizzleConfig<TSchema extends Record<string, unknown> = Record<string, never>> {
-	/** `true` logs every statement with Drizzle's `DefaultLogger`. */
+	/**
+	 * `true` logs every statement with Drizzle's `DefaultLogger` (`console.log`).
+	 * Statements are logged with their bound values, unredacted; a custom
+	 * `Logger` receives them as `logQuery(sql, params)`.
+	 */
 	logger?: boolean | Logger;
 	/** How values reach the server: `'prepared'` (typed binds, default) or `'literal'`. */
 	binding?: CubridBinding;
