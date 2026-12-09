@@ -59,10 +59,14 @@ The native API is released but not frozen. These remain open:
   [cubrid-cookbook-typescript#1](https://github.com/cubrid-lab/cubrid-cookbook-typescript/issues/1)
   provides one.
 - **Legacy removal ([#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)):**
-  remove `drizzle-cubrid/legacy` and every MySQL-derived module, so the
-  foreign-dialect baseline is empty, on the reviewed 1.0 candidate, as
-  [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides. Not
-  done in a 0.3 patch.
+  done on `main` for the 1.0 candidate, as
+  [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md) decides:
+  `drizzle-cubrid/legacy`, every MySQL-derived module, the root's
+  placeholders for 0.x names, `CubridRemovedExportError` and `RemovedFromRoot`
+  are removed, and the foreign-dialect baseline is empty. `drizzle-cubrid/native`
+  and `drizzle-cubrid/native/migrator` stay. Users of the 0.x API stay on
+  0.4.x or migrate ([migration guide](docs/MIGRATING_FROM_0X.md)). Not
+  released: the 1.0.0 version and its release notes come with the release.
 - **Release checks:** the existing source, packed-package, Node 18,
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
@@ -84,7 +88,8 @@ yet. A decision recorded here is not an implementation.
   type, and the deprecated inference of isolation support from a
   `transaction()` that declares two or more parameters
   ([ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md#status-notes)).
-  None is done before 1.0.
+  `CubridRemovedExportError` and `RemovedFromRoot` are removed on `main` with
+  the legacy removal (#192); the inference is not removed yet.
 - **`cubrid-client` floor for 1.0:** `>=1.7.1 <2.0.0` (this replaces the
   earlier `>=1.5.0`), confirmed only once a CI run with 1.7.1 as the
   lockfile version passes on CUBRID 11.4 and 11.2. [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)

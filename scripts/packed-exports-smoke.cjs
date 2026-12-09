@@ -4,15 +4,14 @@
 //
 // Export layout (ADR 0010): drizzle-cubrid is the CUBRID-native API and
 // drizzle-cubrid/native is the same module; drizzle-cubrid/migrator and
-// drizzle-cubrid/native/migrator are the same module; drizzle-cubrid/legacy is
-// the deprecated 0.x API and warns once (DRIZZLE_CUBRID_LEGACY) when loaded.
+// drizzle-cubrid/native/migrator are the same module. 1.0 removed the
+// deprecated 0.x entry drizzle-cubrid/legacy and the root's placeholders for
+// 0.x names (#192).
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 
-const legacyWarnings = [];
-process.on('warning', (warning) => {
-	if (warning.code === 'DRIZZLE_CUBRID_LEGACY') legacyWarnings.push(warning);
-});
+const warnings = [];
+process.on('warning', (warning) => warnings.push(warning));
 // process.emitWarning() dispatches on the next tick.
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -55,14 +54,10 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 		const orm = api === rootCjs ? require('drizzle-orm') : await import('drizzle-orm');
 		assert.equal(api.eq, orm.eq);
 		assert.equal(api.sql, orm.sql);
-		// A 0.x name without a native counterpart throws with guidance instead of being undefined.
-		assert.throws(
-			() => api.cubridSet('tags'),
-			(error) =>
-				error.name === 'CubridRemovedExportError' &&
-				/drizzle-cubrid\/legacy/.test(error.message) &&
-				/set\(\{ element \}\)/.test(error.message),
-		);
+		// The 0.3/0.4 placeholders for 0.x names and their error class are gone.
+		for (const name of ['cubridSet', 'serial', 'text', 'CubridPreparedQuery', 'CubridRemovedExportError']) {
+			assert.equal(api[name], undefined, `${name} must not be exported by the root`);
+		}
 	}
 	// Native migrator entry (#163), under both of its paths: one module.
 	const fs = require('node:fs');
@@ -84,39 +79,22 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 		fs.rmSync(folder, { recursive: true, force: true });
 	}
 	await settle();
-	assert.equal(legacyWarnings.length, 0, 'the root, /native and the migrator must not emit the legacy warning');
+	assert.deepEqual(
+		warnings.map((w) => w.code ?? w.name),
+		[],
+		'loading the root, /native and the migrator must emit no warning',
+	);
 
-	// The deprecated 0.x entry: unchanged API, one DeprecationWarning for the process.
-	const legacyCjs = require('drizzle-cubrid/legacy');
-	const legacyEsm = await import('drizzle-cubrid/legacy');
-	for (const api of [legacyCjs, legacyEsm]) {
-		assert.equal(typeof api.drizzle, 'function');
-		assert.equal(typeof api.cubridSet, 'function');
-		const table = api.cubridTable('node18_consumer_smoke', { tags: api.cubridSet('tags') });
-		assert.ok(table.tags, 'runtime table/column construction must work');
-		assert.notEqual(api.drizzle, rootCjs.drizzle);
-	}
-	await settle();
-	assert.equal(legacyWarnings.length, 1, 'drizzle-cubrid/legacy must warn exactly once per process');
-	assert.equal(legacyWarnings[0].name, 'DeprecationWarning');
-	assert.match(legacyWarnings[0].message, /removed in drizzle-cubrid 1\.0/);
+	// The removed 0.x entry is not exported: Node refuses it for require() and import().
+	assert.throws(
+		() => require('drizzle-cubrid/legacy'),
+		(error) => error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED',
+	);
+	await assert.rejects(import('drizzle-cubrid/legacy'), (error) => error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED');
 
-	// Node's own flags control the warning, in a fresh process each.
+	// No deprecation on load, in a fresh process.
 	const node = (flags, code) =>
 		spawnSync(process.execPath, [...flags, '-e', code], { cwd: process.cwd(), encoding: 'utf8' });
-	const both = "require('drizzle-cubrid/legacy'); import('drizzle-cubrid/legacy').then(() => {});";
-	const plain = node([], both);
-	assert.equal(plain.status, 0, plain.stderr);
-	assert.equal(plain.stderr.match(/\[DRIZZLE_CUBRID_LEGACY\] DeprecationWarning/g)?.length, 1, plain.stderr);
-	const silenced = node(['--no-deprecation'], both);
-	assert.equal(silenced.status, 0, silenced.stderr);
-	assert.doesNotMatch(silenced.stderr, /DRIZZLE_CUBRID_LEGACY/);
-	// Node throws the warning on the next tick: the process fails with an
-	// uncaught DeprecationWarning, and a try/catch around the require catches nothing.
-	const thrown = node(['--throw-deprecation'], "try { require('drizzle-cubrid/legacy'); } catch { process.exit(3); }");
-	assert.notEqual(thrown.status, 0);
-	assert.notEqual(thrown.status, 3, 'the import itself must not throw');
-	assert.match(thrown.stderr, /DRIZZLE_CUBRID_LEGACY/);
 	const quiet = node(['--throw-deprecation'], "require('drizzle-cubrid'); require('drizzle-cubrid/native');");
 	assert.equal(quiet.status, 0, quiet.stderr);
 	assert.equal(quiet.stderr, '');

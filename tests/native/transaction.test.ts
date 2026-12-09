@@ -20,7 +20,6 @@ import {
 
 import { driverCapabilityGetters, isDriverTransaction } from '../../src/native/session';
 import {
-	inheritsDriverTransaction,
 	supportsTransactionIsolation as supportsWith,
 	TRANSACTION_ISOLATION_DEPRECATION_CODE,
 	TRANSACTION_ISOLATION_DEPRECATION_MESSAGE,
@@ -149,7 +148,6 @@ describe('transaction isolation capability', () => {
 		try {
 			for (const source of [client, pool]) {
 				expect(supportsTransactionIsolation(source)).toBe(true);
-				expect(inheritsDriverTransaction(source)).toBe(true);
 				expect(
 					supportsTransactionIsolation({ transaction: source.transaction, supportsTransactionIsolation: false }),
 				).toBe(false);
@@ -309,7 +307,7 @@ describe('transaction isolation capability', () => {
 			original.apply(instrumented, args) as never;
 		expect(() => Object.assign(instrumented, { supportsTransactionIsolation: true })).toThrow(TypeError);
 
-		// docs/NATIVE_API.md#transactions and docs/QUERIES.md
+		// docs/NATIVE_API.md#transactions
 		const db = drizzle(Object.defineProperty(instrumented, 'supportsTransactionIsolation', { value: true }));
 
 		await expect(db.transaction(async () => 'ok', { isolationLevel: 'serializable' })).resolves.toBe('ok');

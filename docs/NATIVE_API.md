@@ -10,8 +10,8 @@
 > and classes from either are the same objects. **Pre-1.0:** the API can
 > still change in a minor release, with migration notes
 > ([ADR 0001](adr/0001-release-governance.md)), and production use is not yet
-> signed off ([DESIGN_SIGNOFF.md](DESIGN_SIGNOFF.md)). The former 0.x API is
-> `drizzle-cubrid/legacy`, deprecated and removed in 1.0; see
+> signed off ([DESIGN_SIGNOFF.md](DESIGN_SIGNOFF.md)). The former 0.x API,
+> `drizzle-cubrid/legacy` in 0.3.x and 0.4.x, is removed in 1.0; see
 > [MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md).
 
 ## What it provides today
@@ -46,7 +46,7 @@
 **Not yet:** streaming inside `db.transaction()` or of relational queries
 (both refused, see [Streaming](#streaming)), schema diffing and `ALTER` generation (#163), and
 descending, function-based or filtered indexes (write them in a migration by
-hand). Native tables are not supported by the 0.x `drizzle()` of `drizzle-cubrid/legacy`.
+hand).
 
 ```ts
 import { bigint, cubridTable, integer, primaryKey, set, varchar } from 'drizzle-cubrid';
@@ -535,13 +535,9 @@ as 0.3.2 did. The adapter never calls a getter to decide this. It
 recognizes the driver's getter by identity with the installed driver, or
 when the class that defines the getter also has the driver's standard
 `transaction()`. Every other `false` is a refusal. Two cases are not
-recognized and are refused: a `transaction()` patched on the prototype of
-a copy of the driver other than the one drizzle-cubrid loads, and, in
-`drizzle-cubrid/legacy`, a driver whose class names a minifier renamed.
-Declare the capability on such a client. In `drizzle-cubrid/legacy`, a
-class of your own named `CubridClient` or `CubridPool` that declares
-`false` through a prototype getter should declare it as an own property
-instead, because there it can be taken for the driver's getter.
+recognized and is refused: a `transaction()` patched on the prototype of
+a copy of the driver other than the one drizzle-cubrid loads. Declare the
+capability on such a client.
 
 Declare the capability on a custom wrapper, or on a client or pool whose
 `transaction()` a bundler, minifier or instrumentation changed, when you
@@ -981,8 +977,6 @@ Refused, before anything is sent:
 | `iterator()` on a relational query | Its rows are complete only after every level is loaded; stream a `select()` |
 | Writes | Have no `iterator()` |
 
-The deprecated 0.x API (`drizzle-cubrid/legacy`) is unchanged: its `iterator()` still throws.
-
 ## Column builders
 
 | Builder | SQL type | TypeScript type | Codec |
@@ -1011,14 +1005,14 @@ The deprecated 0.x API (`drizzle-cubrid/legacy`) is unchanged: its `iterator()` 
 
 ### Date and time
 
-The stored wall clock is UTC, as in the 0.x API: a `Date` is written as the
+The stored wall clock is UTC, as it was in the 0.x API: a `Date` is written as the
 text of its UTC fields, and the `Date`s cubrid-client returns are read with
 UTC getters. Writes therefore do not depend on the process zone, but reads are
 exact only from a client that decodes in UTC: create it with
 `createClient({ ..., timezone: 'utc' })` or run with `TZ=UTC`. A native
 `select()` that reads a date or time column refuses any other client before
 sending the statement. It reads the client's declared `timezone`, or runs one
-probe query for a client that declares none, as the 0.x guard does.
+probe query for a client that declares none.
 `db.execute()` does not decode, so it is not checked, and neither is a raw
 `sql\`${t.at}\`` field without `mapWith()`, which returns the driver's value. `mode: 'string'` reads the wall clock in the formats above and
 writes the string as given; text from the driver is accepted only in those
@@ -1217,9 +1211,11 @@ schema modules are still loading: a table that is not defined yet makes a
 
 ## MySQL-only builders and their CUBRID replacements
 
-The 0.x API (`drizzle-cubrid/legacy`) re-exports Drizzle's MySQL builders. These have no CUBRID type and
-are not in `drizzle-cubrid`. Since 0.3 the root exports a placeholder for most of
-these names that throws, and fails to compile when called, with the replacement
+The 0.x API (`drizzle-cubrid/legacy` in 0.3.x and 0.4.x, removed in 1.0)
+re-exported Drizzle's MySQL builders. These have no CUBRID type and are not in
+`drizzle-cubrid`. In 0.3.x and 0.4.x the root exported a placeholder for most of
+these names that threw, and failed to compile when called, with the
+replacement; 1.0 removes those placeholders, so the names are not exported
 (see [MIGRATING_FROM_0X.md](MIGRATING_FROM_0X.md)):
 
 | 0.x / MySQL builder | Use instead |
@@ -1232,7 +1228,7 @@ these names that throws, and fails to compile when called, with the replacement
 | `mysqlEnum` | `varchar({ length }).$type<'a' \| 'b'>()`; CUBRID `ENUM` has no builder (see [Not supported in the native dialect](#not-supported-in-the-native-dialect)) |
 | `text`, `tinytext`, `mediumtext`, `longtext` | `string()` or `varchar({ length })` |
 | `real` | `double()` |
-| `binary`, `varbinary` | `binary({ length })`, `varbinary({ length })`, with `Buffer` values (the 0.x builders throw, #216); see [Binary](#binary) |
+| `binary`, `varbinary` | `binary({ length })`, `varbinary({ length })`, with `Buffer` values (the 0.x builders threw, #216); see [Binary](#binary) |
 | `blob` | No builder; see [Not supported in the native dialect](#not-supported-in-the-native-dialect) |
 | `json` | No builder; see [Not supported in the native dialect](#not-supported-in-the-native-dialect) |
 

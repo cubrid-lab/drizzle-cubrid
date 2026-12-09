@@ -49,7 +49,7 @@ measured; the numbers above are for the driver alone.
 - Query builder composition adds work compared to direct driver calls.
 - With the default typed binding, each statement prepares and releases a
   server statement, so it takes more round trips than `binding: "literal"`
-  ([how values reach the server](QUERIES.md#how-values-reach-the-server)).
+  ([Binding](NATIVE_API.md#binding)).
 - `.prepare()` reuses the built SQL on the Drizzle side only; it does not keep
   a server-side prepared statement.
 

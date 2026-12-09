@@ -2,7 +2,7 @@
 
 > Drizzle ORM dialect for the CUBRID database. Independently maintained community adapter, not an official Drizzle dialect. TypeScript-first, written for CUBRID on Drizzle's database-neutral modules (no MySQL dialect). Node.js 18+.
 
-drizzle-cubrid brings Drizzle ORM's type-safe query builder to CUBRID, built on top of cubrid-client. Since 0.3 the root entry `drizzle-cubrid` is the CUBRID-native dialect; the former MySQL-based 0.x API is `drizzle-cubrid/legacy`, deprecated and removed in 1.0.
+drizzle-cubrid brings Drizzle ORM's type-safe query builder to CUBRID, built on top of cubrid-client. Since 0.3 the root entry `drizzle-cubrid` is the CUBRID-native dialect. The former MySQL-based 0.x API was `drizzle-cubrid/legacy` in 0.3.x and 0.4.x; 1.0 removes it.
 
 Key facts:
 - Install: `npm install drizzle-cubrid drizzle-orm cubrid-client`
@@ -14,7 +14,7 @@ Key facts:
 - Supported: joins, subqueries, set operations, insert/update/delete, transactions with savepoints, relational queries with `with`, `prepare()`, `iterator()` streaming of selects
 - Not supported: schema diffing/ALTER generation, Drizzle Kit in any dialect, JSON/BLOB/CLOB/ENUM column builders, streaming inside transactions; only CUBRID 11.4 and 11.2 are tested
 - Migrations: `migrate(db, { migrationsFolder })` from `drizzle-cubrid/migrator` applies `0001_name.sql` CUBRID SQL files, one transaction per migration; `generateInitialMigration(schema)` writes the first one ([MIGRATIONS.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATIONS.md))
-- Migrating from 0.x: change `'drizzle-cubrid'` to `'drizzle-cubrid/legacy'` to keep the old API (it warns once, code `DRIZZLE_CUBRID_LEGACY`), then move to the native API ([MIGRATING_FROM_0X.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md))
+- Migrating from 0.x: 1.x has no 0.x API. Move to the native API before upgrading, or stay on 0.4.x and import the old API from `'drizzle-cubrid/legacy'` there ([MIGRATING_FROM_0X.md](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md))
 - Offline unit tests with a 95% coverage gate, plus a live CUBRID 11.4 suite and a packed-tarball live suite on CUBRID 11.4 and 11.2 in CI
 - TypeScript-first with full type inference from schema definitions
 
@@ -22,8 +22,8 @@ Key facts:
 
 - [README](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md): Full documentation with schema definition, queries, custom types, transactions
 - [Native API](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/NATIVE_API.md): Tables, column builders, codecs, queries, writes, transactions, relational queries, prepared queries and streaming
-- [Migrating from 0.x](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md): From the deprecated `drizzle-cubrid/legacy` API to the native one
-- [Product Requirements](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/PRD.md): Native API status and the deprecated 0.x API
+- [Migrating from 0.x](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md): From the 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0) to the native one
+- [Product Requirements](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/PRD.md): Native API status
 
 ## Examples
 
@@ -38,7 +38,6 @@ Key facts:
 - [Source — native/index.ts](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/src/native/index.ts): Public API of the root entry — drizzle(), cubridTable, column builders
 - [Source — native/db.ts](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/src/native/db.ts): drizzle(), database and transactions over cubrid-client
 - [Source — native/columns/](https://github.com/cubrid-lab/drizzle-cubrid/tree/main/src/native/columns): Column builders and codecs, including CUBRID collections
-- [Source — legacy.ts](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/src/legacy.ts): The deprecated 0.x API (`drizzle-cubrid/legacy`)
 
 ## Ecosystem
 

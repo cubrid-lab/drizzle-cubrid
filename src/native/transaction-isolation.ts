@@ -1,7 +1,6 @@
 // Whether a client's transaction(callback, options) applies
-// options.isolationLevel (#285). The legacy entry (drizzle-cubrid/legacy)
-// uses this module too, so it imports nothing at runtime: the caller passes
-// its own check for the driver's standard transaction methods.
+// options.isolationLevel (#285). It imports nothing at runtime: the caller
+// passes its own check for the driver's standard transaction methods.
 
 /** The `code` of the warning for an inferred capability, for `process.on('warning')` filters and `--disable-warning`. */
 export const TRANSACTION_ISOLATION_DEPRECATION_CODE = 'DRIZZLE_CUBRID_TRANSACTION_ISOLATION';
@@ -20,11 +19,9 @@ export interface TransactionIsolationSource {
 
 type NodeEmitWarning = (message: string, options: { type: string; code: string }) => void;
 
-// A global flag: the ESM and CJS builds and the legacy entry are separate
-// module instances, and a process that loads several still warns once.
+// A global flag: the ESM and CJS builds are separate module instances, and a
+// process that loads both still warns once.
 const WARNED = Symbol.for('drizzle-cubrid.transaction-isolation-inferred-warned');
-
-const DRIVER_CLASSES = new Set(['CubridClient', 'CubridPool']);
 
 /** The object in the prototype chain of `object` that defines `key`. */
 function definer(object: object, key: string): object | undefined {
@@ -34,26 +31,16 @@ function definer(object: object, key: string): object | undefined {
 	return undefined;
 }
 
-function isDriverPrototype(object: object | undefined): boolean {
-	if (object === undefined || !Object.hasOwn(object, 'constructor')) return false;
-	const owner = (object as { constructor?: unknown }).constructor;
-	return typeof owner === 'function' && DRIVER_CLASSES.has(owner.name);
-}
-
 /**
  * True when `client` inherits its `supportsTransactionIsolation` from
  * cubrid-client's read-only getter on `CubridClient` or `CubridPool`
  * (cubrid-client #338), which reports false once transaction() is replaced.
  * The getter is never called to find out. It is recognized by identity with
- * the installed driver's getters (`driverGetters`, native entry only), or
- * when the prototype defining it also defines a transaction() that
- * `isDriverTransaction` accepts. Not recognized, so a false refuses: a
- * patched prototype transaction() on a copy of the driver other than the
- * installed one, and in the legacy entry renamed (minified) driver classes.
- * Such clients declare `supportsTransactionIsolation` as an own property.
- * The legacy entry judges transaction() by class name, so there a user class
- * named CubridClient or CubridPool with a getter and a two-parameter
- * prototype transaction() is judged by arity, as in 0.3.2.
+ * the installed driver's getters (`driverGetters`), or when the prototype
+ * defining it also defines a transaction() that `isDriverTransaction`
+ * accepts. Not recognized, so a false refuses: a patched prototype
+ * transaction() on a copy of the driver other than the installed one. Such
+ * clients declare `supportsTransactionIsolation` as an own property.
  */
 function isDriverCapabilityGetter(
 	client: object,
@@ -67,23 +54,6 @@ function isDriverCapabilityGetter(
 	return (
 		driverGetters.includes(getter) ||
 		(Object.hasOwn(source, 'transaction') && isDriverTransaction(Object.create(source) as TransactionIsolationSource))
-	);
-}
-
-/**
- * True for a transaction() that cubrid-client defines on `CubridClient` or
- * `CubridPool` and that the client inherits unchanged, judged by class name
- * without loading cubrid-client (the legacy entry), and only with the two
- * declared parameters that drizzle-cubrid 0.3.2 required. With minified
- * class names, cubrid-client 1.4 to 1.6 get the deprecation warning.
- */
-export function inheritsDriverTransaction(client: TransactionIsolationSource): boolean {
-	const transaction = client.transaction;
-	return (
-		typeof transaction === 'function' &&
-		transaction.length >= 2 &&
-		!Object.hasOwn(client, 'transaction') &&
-		isDriverPrototype(definer(client, 'transaction'))
 	);
 }
 

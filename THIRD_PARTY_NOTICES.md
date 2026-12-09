@@ -10,9 +10,10 @@ file covers third-party material distributed in this package.
   repository's `LICENSE` at tags `0.38.4` and `0.45.4`, which are identical).
   drizzle-orm has no `NOTICE` file and its source files carry no copyright
   headers, so there is no further notice to reproduce.
-- Portions in this package: parts of two files of the deprecated 0.x API
-  (`drizzle-cubrid/legacy`, built into `dist/legacy.*`) follow drizzle-orm's
-  MySQL drivers (0.38.x to 0.45.x) closely, including:
+- Portions: the published releases 0.3.1 to 0.4.x of this package shipped
+  parts of two files of the deprecated 0.x API (`drizzle-cubrid/legacy`,
+  built into `dist/legacy.*`) that follow drizzle-orm's MySQL drivers (0.38.x
+  to 0.45.x) closely:
   - `src/session.ts`: the `CubridPreparedQuery` constructor (`PreparedQuery`
     in `src/mysql-proxy/session.ts`) and the start of its `execute()`
     (`MySql2PreparedQuery` in `src/mysql2/session.ts`); the `CubridSession`
@@ -23,10 +24,14 @@ file covers third-party material distributed in this package.
     `CubridTransaction.transaction()` (`MySql2Transaction`);
   - `src/driver.ts`: the logger and relational-schema setup in `construct()`
     (`drizzle()` in `src/mysql2/driver.ts`).
+- 1.0 removes the 0.x API and both files
+  ([#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)). This
+  notice and the license text are kept for now; dropping them is a separate
+  maintainer decision.
 - Changes: the drizzle-cubrid contributors changed these portions for CUBRID
   and cubrid-client (transactions on cubrid-client's `transaction()`,
   isolation levels, no `RELEASE SAVEPOINT`, value binding, CUBRID row and
-  result mapping). Each file says so in its header, which the build keeps in
+  result mapping). Each file said so in its header, which the build kept in
   `dist/legacy.*`.
 - Since: this notice ships from the release after 0.2.1. Releases 0.1.0 to
   0.2.1 did not include it.

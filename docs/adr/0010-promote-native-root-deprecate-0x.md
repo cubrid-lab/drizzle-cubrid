@@ -311,3 +311,24 @@ Facts recorded after acceptance; the decisions above are unchanged.
   `.autoincrement()`, as drizzle-orm and the 0.x API do, so that 0.x usage
   compiles unchanged; `.autoIncrement()` stays as a deprecated alias through
   1.x. The rest of decision 4 is unchanged.
+- **2026-12-08, decision 8 carried out on `main` for the 1.0 candidate
+  ([#192](https://github.com/cubrid-lab/drizzle-cubrid/issues/192)):** the
+  removal described in decision 8 and the notes above is made in the source,
+  ahead of the 1.0.0 release, which stays a separate maintainer step under
+  ADR 0001:
+  - removed: `src/legacy.ts`, `src/deprecation.ts` and the 0.x modules,
+    `src/native/removed.ts` with every placeholder, `CubridRemovedExportError`
+    and `RemovedFromRoot`, the `./legacy` export, its `typesVersions` key and
+    its tsup entry, and the 0.x unit, live and fault-injection tests;
+  - `scripts/dialect-boundary-baseline.json` is empty, and a unit test keeps
+    it empty. The guard keeps its rules and its baseline mechanism, so every
+    finding in `src` or in the packed ESM, CommonJS and declaration files now
+    fails;
+  - the packed checks assert that `drizzle-cubrid/legacy` fails with
+    `ERR_PACKAGE_PATH_NOT_EXPORTED` (`require()` and `import()` on Node 18)
+    and TS2307 (`nodenext` and `node10`), and that the removed names are not
+    exported by the root;
+  - `drizzle-cubrid/native` and `drizzle-cubrid/native/migrator` stay, as
+    decided;
+  - the "1.0.0 removes the legacy entry" acceptance criterion above stays
+    unchecked until 1.0.0 is released.

@@ -10,7 +10,6 @@
 // (ADR 0010 export layout):
 //   ../src/native/index    -> drizzle-cubrid (the root entry, the native API)
 //   ../src/native/migrator -> drizzle-cubrid/migrator
-//   ../src/legacy          -> drizzle-cubrid/legacy (the deprecated 0.x API)
 // Two test helpers that are not public are taken from src without touching the
 // package: createTableSql (src/native/ddl.ts, copied with its imports pointed at
 // drizzle-cubrid/native, so every live DDL statement also proves that the
@@ -138,7 +137,6 @@ for (const specifier of [
 	'drizzle-cubrid/native',
 	'drizzle-cubrid/migrator',
 	'drizzle-cubrid/native/migrator',
-	'drizzle-cubrid/legacy',
 ]) {
 	const path = require.resolve(specifier);
 	if (!path.startsWith(join(consumer, 'node_modules', 'drizzle-cubrid', 'dist'))) {
@@ -167,7 +165,6 @@ writeFileSync(
 export default defineConfig({
 	resolve: {
 		alias: [
-			{ find: /^\\.\\.\\/src\\/legacy$/, replacement: 'drizzle-cubrid/legacy' },
 			{ find: /^\\.\\.\\/src\\/native\\/index$/, replacement: 'drizzle-cubrid' },
 			{ find: /^\\.\\.\\/src\\/native\\/migrator$/, replacement: 'drizzle-cubrid/migrator' },
 			{ find: /^\\.\\.\\/src\\/native\\/(ddl|relational)$/, replacement: ${JSON.stringify(join(consumer, 'tests', 'support'))} + '/$1.ts' },
@@ -256,7 +253,7 @@ const markdown = [
 	`| drizzle-orm | \`${evidence.drizzleOrm}\` |`,
 	`| cubrid-client | \`${evidence.cubridClient}\` |`,
 	`| ESM live suite (vitest ${evidence.vitest}) | exit ${esm.status}: ${counts} |`,
-	`| CJS smoke (root, /native, /migrator, /legacy) | exit ${cjs.status} |`,
+	`| CJS smoke (root, /native, /migrator) | exit ${cjs.status} |`,
 	'',
 ].join('\n');
 writeFileSync(join(report, 'evidence.md'), markdown);

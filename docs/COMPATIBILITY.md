@@ -15,7 +15,10 @@ A version inside them is **verified** only where the tables below say so.
 Measured on 2026-11-13 (Node 24, tsup 9): install the version with
 `npm install --no-save drizzle-orm@<version>`, then run `npx tsc --noEmit` and
 `npx vitest run`. The first sweep (0.38.0 to 0.45.4) ran on the code before
-#185; the rows marked † were rerun on the current code.
+#185; the rows marked † were rerun on the code of 0.4.x, before 1.0 removed the
+0.x API. The failures below are in that API (`MySqlPreparedQuery`, the cache
+module): the native-only code of 1.0 has not been re-measured on 0.44.0 and
+older, so the floor stays at 0.44.1 until it is.
 
 | Version | Type check | Unit tests | Status |
 | --- | --- | --- | --- |
@@ -43,29 +46,31 @@ CI checks both ends of the range on every code change:
 
 ### drizzle-orm internals this package depends on
 
-Since 0.3 the root entry is the native dialect and the 0.x API is the
-deprecated `drizzle-cubrid/legacy` entry, removed in 1.0
-([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)). The 0.x API
-extends Drizzle's MySQL classes, so it imports modules that are not
-part of Drizzle's documented public API. These can change in any minor
-release, which is why the ceiling is the next minor version:
+The native root entry, `drizzle-cubrid` (and its alias
+`drizzle-cubrid/native`, [NATIVE_API.md](NATIVE_API.md)), imports only
+Drizzle's database-neutral modules (`column`, `column-builder`, `entity`,
+`table`, `utils`) and reaches these internals, all through
+`src/native/internal.ts` and each checked on 0.44.1 and 0.45.4 (ADR 0007):
 
-- `drizzle-orm/mysql-core/session`: `MySqlSession`, `MySqlPreparedQuery`,
-  `MySqlTransaction` (subclassed)
-- `drizzle-orm/mysql-core/db`, `drizzle-orm/mysql-core/dialect`:
-  `MySqlDatabase`, `MySqlDialect`
-- `drizzle-orm/cache/core/cache`, `drizzle-orm/cache/core/types`: cache types
-  passed to `MySqlPreparedQuery`
-- `drizzle-orm/utils`: `mapResultRow`, which is not in the package's type
-  declarations and is read through a cast
+- the `Symbol.for('drizzle:Columns')` and `Symbol.for('drizzle:ExtraConfigColumns')`
+  table keys;
+- the `Symbol.for('drizzle:IsAlias')` and `Symbol.for('drizzle:OriginalName')`
+  table keys of `aliasedTable()`;
+- `ColumnBuilder#setName`;
+- `SQL#decoder`, which `mapWith()` sets;
+- the order in which `SQL#buildQueryFromSourceParams()` calls `prepareTyping()`
+  and `escapeParam()`, and the chunks `inArray()` and `notInArray()` build,
+  which the dialect overrides to expand `IN` lists (#239).
 
-They go away with `drizzle-cubrid/legacy` in 1.0 (#155). The native root
-entry, `drizzle-cubrid` (and its alias `drizzle-cubrid/native`,
-[NATIVE_API.md](NATIVE_API.md)), imports only Drizzle's database-neutral modules (`column`, `column-builder`,
-`entity`, `table`, `utils`) and reaches two internals through
-`src/native/internal.ts`: the `Symbol.for('drizzle:Columns')` and
-`Symbol.for('drizzle:ExtraConfigColumns')` table keys and
-`ColumnBuilder#setName`, both checked on 0.44.1 and 0.45.4 (ADR 0007).
+These are not part of Drizzle's documented public API and can change in any
+minor release, which is one reason the ceiling is the next minor version.
+
+Up to 0.4.x the 0.x API (`drizzle-cubrid/legacy`) also extended Drizzle's
+MySQL classes and imported `drizzle-orm/mysql-core/session`,
+`drizzle-orm/mysql-core/db`, `drizzle-orm/mysql-core/dialect`, the
+`drizzle-orm/cache/core` types and `mapResultRow` from `drizzle-orm/utils`.
+1.0 removed the 0.x API, and with it every one of those imports
+([ADR 0010](adr/0010-promote-native-root-deprecate-0x.md), #192).
 
 ## cubrid-client
 
@@ -161,30 +166,29 @@ tarball they tested.
 | Check | Verified with |
 | --- | --- |
 | Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
-| Live suite on the packed npm tarball, ESM: the native tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`), the 0.x tests through `drizzle-cubrid/legacy` | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.1) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
-| CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')`, `require('drizzle-cubrid/native')` (asserted to be the same module) and `require('drizzle-cubrid/legacy')` against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
-| Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), `drizzle-cubrid/legacy` works and emits its `DRIZZLE_CUBRID_LEGACY` deprecation warning exactly once (silenced by `--no-deprecation`, an uncaught `DeprecationWarning` (exit non-zero) with `--throw-deprecation`, never by the root); lockfile peers, no database |
-| Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, a removed 0.x name does not compile when called from the root, `drizzle-cubrid/legacy` still type-checks; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root and `/legacy`, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
+| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.1) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.4.0) |
+| CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')` and `require('drizzle-cubrid/native')` (asserted to be the same module) against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
+| Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), no warning on load, the removed 0.x names are not exported, and `drizzle-cubrid/legacy` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` for `require()` and `import()`; lockfile peers, no database |
+| Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, removed 0.x names (`cubridSet`, `CubridRemovedExportError`, `mysqlEnum`) are not exported by the root, and `drizzle-cubrid/legacy` fails with TS2307 under `nodenext` and `node10`; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
 | Type check, build and unit tests | Node 20 and 22 with the lockfile peers; Node 22 with the `drizzle-orm` floor |
 | Lint and the foreign-dialect boundary | `src` and the packed tarball |
 | Fault injection (`tests/faults.test.ts`, `npm run integration:faults`) on the source | CUBRID 11.4 and CUBRID 11.2 (the same pinned digests), each in a container of its own that the tests restart, pause and kill, Node 22, lockfile peers (CI only, not in the release gate) |
 
 **Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.7.1, the lockfile
-version, and before it 1.6.0; the floor is not fault-tested; mostly
-the native API; each test checks the persisted rows through a new
+version, and before it 1.6.0; the floor is not fault-tested; the native API;
+each test checks the persisted rows through a new
 connection and that the pool recovers; what callers see is in
 [Failures](NATIVE_API.md#failures)):
 
 - A connection lost in a transaction (socket reset between statements, the
   reply of a statement lost, every CAS process killed with `kill -9`, a
   database server restart): rejects, commits nothing. Also through a single
-  `CubridClient` and through the 0.x API (lost connection).
+  `CubridClient`.
 - A database server restart and a broker restart between queries on a pool,
   and a server that refuses connections: the next query succeeds, or fails at
   once with `kind: 'connection-lost'` while the server is unreachable.
 - A connection lost during COMMIT, before the COMMIT reached the server and
-  after (reply lost), for `db.transaction()`, for the 0.x API (reply lost)
-  and for an autocommit write: the driver's error is passed through unchanged
+  after (reply lost), for `db.transaction()` and for an autocommit write: the driver's error is passed through unchanged
   with `outcomeUnknown: true`, and the real outcome (not committed / committed)
   is checked.
 - Lock timeout in a transaction and in a nested transaction, a deadlock
@@ -268,8 +272,7 @@ runs `npm publish <tarball>`.
   package), and Node 24 or later.
 - Fault scenarios other than those listed above: HA failover and
   replication, a server crash during recovery, broken TLS sessions, killing a
-  transaction with `cubrid killtran`, the 0.x API beyond a lost connection
-  and a lost COMMIT reply, and fault behavior with any other server or
+  transaction with `cubrid killtran`, and fault behavior with any other server or
   `cubrid-client` version.
 - Windows and macOS: every job runs on Linux (`ubuntu-latest`).
 - A TypeScript consumer of the packed `.d.ts` files beyond the cases of `scripts/packed-types-check.mjs` (other `moduleResolution` settings, `skipLibCheck: false`, TypeScript versions other than 5.9).

@@ -10,7 +10,7 @@
 
 > **Community adapter:** `drizzle-cubrid` is independently maintained by CUBRID Lab. It is not an official `drizzle-orm` dialect or a built-in Drizzle Kit integration. Drizzle Kit is not supported in any dialect; do not assume that its MySQL dialect is compatible with CUBRID. An experimental CUBRID-native migrator applies hand-written or generated CUBRID SQL files (see [Schema migrations](docs/MIGRATIONS.md), [#163](https://github.com/cubrid-lab/drizzle-cubrid/issues/163)).
 
-> **0.3 changes the root entry.** `drizzle-cubrid` is now the CUBRID-native dialect, developed after 0.2.1 as `drizzle-cubrid/native` (never in a published 0.2.x release; kept as an alias). 0.3.1 is the first published 0.3 release (0.3.0 was tagged but not published). The 0.x API built on Drizzle's MySQL classes moved to **`drizzle-cubrid/legacy`**: it is deprecated, prints a one-time `DRIZZLE_CUBRID_LEGACY` deprecation warning, and will be removed in 1.0. See [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) and [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md).
+> **1.0 removes the 0.x API.** Since 0.3 the root entry `drizzle-cubrid` is the CUBRID-native dialect (`drizzle-cubrid/native` is an alias, kept through 1.x). The 0.x API built on Drizzle's MySQL classes was kept, deprecated, at `drizzle-cubrid/legacy` in 0.3.x and 0.4.x; 1.0 removes it together with the root's placeholders for 0.x names and `CubridRemovedExportError`. Code that still uses the 0.x API should stay on 0.4.x until it has moved to the native API. See [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) and [ADR 0010](docs/adr/0010-promote-native-root-deprecate-0x.md).
 
 [🇰🇷 한국어](docs/README.ko.md) · [🇺🇸 English](README.md)
 
@@ -72,7 +72,7 @@ npm install drizzle-cubrid drizzle-orm cubrid-client
 | `drizzle-cubrid` | The CUBRID-native dialect: tables, column builders, `drizzle()`, and Drizzle's operators (`eq`, `and`, `sql`, …) |
 | `drizzle-cubrid/migrator` | Experimental: `migrate()` and `readMigrationFiles()` for CUBRID SQL migrations ([MIGRATIONS.md](docs/MIGRATIONS.md)) |
 | `drizzle-cubrid/native`, `drizzle-cubrid/native/migrator` | Aliases of the two above, kept through 1.x; the same modules, so the same classes |
-| `drizzle-cubrid/legacy` | **Deprecated** 0.x API (MySQL-based), removed in 1.0 ([migration guide](docs/MIGRATING_FROM_0X.md)) |
+| ~~`drizzle-cubrid/legacy`~~ | Removed in 1.0: the deprecated 0.x API (MySQL-based) of 0.3.x and 0.4.x ([migration guide](docs/MIGRATING_FROM_0X.md)) |
 
 ## Quick Start
 
@@ -277,10 +277,10 @@ try {
 |----------|-------------|
 | [Native API](docs/NATIVE_API.md) | Tables, column builders, codecs, queries, writes, transactions, relational queries, prepared queries and streaming |
 | [Schema migrations](docs/MIGRATIONS.md) | Experimental CUBRID-native migrator: file format, refusals, recovery, what is not implemented |
-| [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) | From the deprecated MySQL-based API (`drizzle-cubrid/legacy`) to the native one |
+| [Migrating from 0.x](docs/MIGRATING_FROM_0X.md) | From the MySQL-based 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0) to the native one |
 | [Compatibility](docs/COMPATIBILITY.md) | Peer ranges and what is verified |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common errors, TypeScript issues, performance tips |
-| [0.x schema guide](docs/SCHEMA.md), [0.x queries guide](docs/QUERIES.md) | The deprecated `drizzle-cubrid/legacy` API, until it is removed in 1.0 |
+| 0.x guides at v0.4.0: [Schema](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/SCHEMA.md), [Queries](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/QUERIES.md), [Troubleshooting](https://github.com/cubrid-lab/drizzle-cubrid/blob/v0.4.0/docs/TROUBLESHOOTING.md) | The removed MySQL-based 0.x API (`drizzle-cubrid/legacy`), for code that stays on 0.4.x |
 
 ## Development
 
@@ -317,4 +317,4 @@ This project is part of [CUBRID Lab](https://github.com/cubrid-lab), an independ
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Parts of two files of the deprecated 0.x API (`drizzle-cubrid/legacy`) follow drizzle-orm code (Apache-2.0); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/PROVENANCE.md](docs/PROVENANCE.md).
+MIT — see [LICENSE](LICENSE). Up to 0.4.x, parts of two files of the 0.x API (`drizzle-cubrid/legacy`) followed drizzle-orm code (Apache-2.0); 1.0 removes them. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [docs/PROVENANCE.md](docs/PROVENANCE.md).

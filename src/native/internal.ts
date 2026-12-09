@@ -83,8 +83,7 @@ export function getAliasedTableOriginalName(table: Table): string | undefined {
 /**
  * `toQuery()` callbacks with which `placeholder` sees the encoder (usually the
  * column) of each value it writes a placeholder for; undefined for a
- * `sql.placeholder()`. src/dialect.ts inlines the same tracking for the 0.x
- * API, which may not share a module with this entry; change both.
+ * `sql.placeholder()`.
  */
 export function escapeParamWithEncoder(
 	placeholder: (encoder: unknown, value: unknown) => string,
@@ -127,8 +126,7 @@ export function escapeParamWithEncoder(
  * gave the same rows as `IN`/`NOT IN` in every case tested on CUBRID 11.4,
  * NULL values included, but with SQL literals CUBRID takes `code = NULL`
  * inside `OR` as false, not unknown, so `not (…)` of it differs, and literal
- * lists never had the problem. src/dialect.ts has a copy for the 0.x API, as
- * for `escapeParamWithEncoder()`; change both.
+ * lists never had the problem.
  */
 export function expandPlaceholderLists(statement: SQL, expand: (column: Column) => boolean): SQL {
 	return new PlaceholderListsExpanded([statement], expand);

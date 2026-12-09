@@ -8,9 +8,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { relations } from 'drizzle-orm';
+import { relations, Table } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { int as legacyInt } from '../src/columns';
 import {
 	bigint,
 	cubridTable,
@@ -23,7 +22,6 @@ import {
 } from '../src/native/index';
 import { parseMigrationSql } from '../src/native/migration-sql';
 import { CubridMigrationError, type CubridMigrationFile, migrate, readMigrationFiles } from '../src/native/migrator';
-import { cubridTable as legacyTable } from '../src/table';
 
 const folders: string[] = [];
 afterEach(() => {
@@ -172,8 +170,10 @@ describe('generateInitialMigration', () => {
 	});
 
 	it('refuses foreign tables, duplicate names and a schema without tables', () => {
-		const legacy = legacyTable('legacy', { id: legacyInt('id') });
-		expect(() => generateInitialMigration({ legacy })).toThrow(/legacy is not a drizzle-cubrid\/native table/);
+		// A Drizzle table of another class, as another dialect's tables are.
+		class ForeignTable extends Table {}
+		const foreign = new ForeignTable('foreign', undefined, 'foreign');
+		expect(() => generateInitialMigration({ foreign })).toThrow(/foreign is not a drizzle-cubrid\/native table/);
 		expect(() => generateInitialMigration([users, cubridTable('USERS', { id: integer() })])).toThrow(
 			/USERS appears more than once/,
 		);
