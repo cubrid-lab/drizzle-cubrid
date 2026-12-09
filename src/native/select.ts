@@ -693,6 +693,29 @@ export class CubridSelect<
 }
 
 /**
+ * The `iterator()` options as a plain copy, so the rendering chosen from
+ * `literal` and the binding the session sends for it read the same value (a
+ * getter could answer each read differently). The copy has the object's other
+ * own enumerable keys, for the session's unknown-key check, and the four
+ * options, each read once by normal property access, so an inherited or
+ * non-enumerable one counts as it did before. Anything that is not a plain
+ * object is passed on as given, for the session to refuse.
+ */
+function ownStreamOptions(options: CubridStreamOptions | undefined): CubridStreamOptions | undefined {
+	if (typeof options !== 'object' || options === null || Array.isArray(options)) return options;
+	const known = ['literal', 'signal', 'fetchSize', 'consumerTimeout'] as const;
+	const copy: Record<string, unknown> = {};
+	// Unknown keys only, so that each known option is read exactly once below.
+	for (const key of Object.keys(options)) {
+		if (!(known as readonly string[]).includes(key)) copy[key] = (options as Record<string, unknown>)[key];
+	}
+	for (const key of known) {
+		if (key in options) copy[key] = options[key];
+	}
+	return copy as CubridStreamOptions;
+}
+
+/**
  * The query for the session's binding (`execute()`, and `iterator()` without
  * `{ literal: true }`) and the query rendered for `'literal'` (`iterator()`
  * with `{ literal: true }`), both rendered now from `statement`, the SQL built
@@ -700,16 +723,6 @@ export class CubridSelect<
  * value changed later. Under `'literal'` they are one rendering; a query run
  * once (`use` `'execute'` or `'literal'`) renders only the form it sends.
  */
-/**
- * The `iterator()` options as a plain copy, read once, so the rendering chosen
- * from `literal` and the binding the session sends for it cannot disagree (a
- * getter could answer each read differently). Anything that is not a plain
- * object is passed on as given, for the session to refuse.
- */
-function ownStreamOptions(options: CubridStreamOptions | undefined): CubridStreamOptions | undefined {
-	return typeof options === 'object' && options !== null && !Array.isArray(options) ? { ...options } : options;
-}
-
 function renderBoth(
 	dialect: CubridDialect,
 	session: CubridSession,

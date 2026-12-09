@@ -176,6 +176,36 @@ describe('iterator()', () => {
 		]);
 	});
 
+	it('honors inherited and non-enumerable options, as before the options were copied', async () => {
+		const client = fakeClient([[1n]]);
+		const db = drizzle(client);
+		const reason = new Error('stop');
+		const hidden = Object.defineProperty({}, 'signal', { value: AbortSignal.abort(reason), enumerable: false });
+		await expect(collect(db.select({ id: users.id }).from(users).iterator({}, hidden))).rejects.toBe(reason);
+		class Options {
+			get literal() {
+				return true;
+			}
+			get consumerTimeout() {
+				return 0;
+			}
+		}
+		await collect(db.select({ id: users.id }).from(users).iterator({}, new Options()));
+		await collect(
+			db
+				.select({ id: users.id })
+				.from(users)
+				.prepare()
+				.iterator({}, Object.create({ literal: true })),
+		);
+		expect(client.calls.map(({ options }) => options)).toEqual([
+			{ consumerTimeout: 0, rowMode: 'array' },
+			{ rowMode: 'array' },
+		]);
+		const invalid = Object.defineProperty({}, 'fetchSize', { value: 0, enumerable: false });
+		expect(() => db.select({ id: users.id }).from(users).iterator({}, invalid)).toThrow(/fetchSize must be an integer/);
+	});
+
 	it('renders a direct iterator() once, for the binding it sends', async () => {
 		const render = vi.spyOn(CubridDialect.prototype, 'sqlToQuery');
 		try {
