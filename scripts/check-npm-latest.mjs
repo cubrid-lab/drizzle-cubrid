@@ -6,7 +6,6 @@
 // has no `latest`, so its first version is allowed.
 // Usage: node scripts/check-npm-latest.mjs <package name> <version>
 // NPM_LATEST_REGISTRY overrides https://registry.npmjs.org (for tests).
-import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const SEMVER =
@@ -70,7 +69,7 @@ export function decide(name, version, latest) {
 
 /** The registry's `latest` for `name`, or null for HTTP 404. Throws on anything else. */
 export async function fetchLatest(name, { registry = 'https://registry.npmjs.org', fetchImpl = fetch } = {}) {
-	const url = `${registry.replace(/\/+$/, '')}/${name.replace('/', '%2f')}`;
+	const url = `${registry.replace(/\/+$/, '')}/${encodeURIComponent(name).replace(/^%40/, '@')}`;
 	let response;
 	try {
 		response = await fetchImpl(url, {
@@ -88,7 +87,7 @@ export async function fetchLatest(name, { registry = 'https://registry.npmjs.org
 	} catch (error) {
 		throw new Error(`${url} did not return JSON: ${error?.message ?? error}`);
 	}
-	if (document?.name !== name) throw new Error(`${url} returned a document for '${document?.name}', not '${name}'`);
+	if (document?.name !== name) throw new Error(`${url} returned a document for another package, not '${name}'`);
 	const latest = document['dist-tags']?.latest;
 	if (typeof latest !== 'string') throw new Error(`${url} has no latest dist-tag`);
 	parseVersion(latest);
@@ -108,11 +107,10 @@ export async function main(argv, { registry = process.env.NPM_LATEST_REGISTRY, f
 			message: `${error.message}. Not publishing: the latest dist-tag cannot be checked. Re-run the failed job once the registry answers.`,
 		};
 	}
-	if (result.ok) log.log(result.message);
-	else log.error(`::error::${result.message}`);
-	if (process.env.GITHUB_STEP_SUMMARY) {
-		appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Latest dist-tag guard: ${result.message}\n`);
-	}
+	// One line, so text from the registry cannot start a workflow command.
+	const message = result.message.replace(/[\r\n]+/g, ' ');
+	if (result.ok) log.log(message);
+	else log.error(`::error::${message}`);
 	return result.ok ? 0 : 1;
 }
 

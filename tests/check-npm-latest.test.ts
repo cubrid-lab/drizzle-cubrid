@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { compareVersions, decide, fetchLatest, main } from '../scripts/check-npm-latest.mjs';
 
@@ -21,14 +21,6 @@ async function run(argv: string[], fetchImpl: unknown) {
 	const code = await main(argv, { registry: 'https://registry.example', fetchImpl, log });
 	return { code, out: log.log.mock.calls.flat().join('\n'), err: log.error.mock.calls.flat().join('\n') };
 }
-
-beforeEach(() => {
-	vi.stubEnv('GITHUB_STEP_SUMMARY', '');
-});
-
-afterEach(() => {
-	vi.unstubAllEnvs();
-});
 
 describe('compareVersions', () => {
 	it.each([
@@ -91,7 +83,7 @@ describe('fetchLatest', () => {
 		['a server error', registry(500, { error: 'boom' }), /HTTP 500/],
 		['a rate limit', registry(429), /HTTP 429/],
 		['a body that is not JSON', registry(200), /did not return JSON/],
-		['a document for another package', registry(200, document('9.9.9', 'other')), /for 'other'/],
+		['a document for another package', registry(200, document('9.9.9', 'other')), /for another package/],
 		['no latest dist-tag', registry(200, { name: NAME, 'dist-tags': {} }), /no latest dist-tag/],
 		['a latest that is not SemVer', registry(200, document('latest')), /not a SemVer version/],
 		[
@@ -124,6 +116,22 @@ describe('main', () => {
 		const result = await run([NAME, '1.0.0'], registry(503));
 		expect(result.code).toBe(1);
 		expect(result.err).toMatch(/^::error::Could not query .*HTTP 503\. Not publishing/);
+	});
+
+	it('keeps a multi-line registry error on one annotation line', async () => {
+		const fetchImpl = vi.fn(async () => {
+			throw new Error('boom\n::warning::injected');
+		});
+		const result = await run([NAME, '1.0.0'], fetchImpl);
+		expect(result.code).toBe(1);
+		expect(result.err).not.toMatch(/\n/);
+		expect(result.err).toMatch(/^::error::Could not query .*: boom ::warning::injected\. Not publishing/);
+	});
+
+	it('encodes a scoped package name as the registry expects', async () => {
+		const fetchImpl = registry(200, document('1.0.0', '@scope/pkg'));
+		await expect(fetchLatest('@scope/pkg', { registry: 'https://registry.example', fetchImpl })).resolves.toBe('1.0.0');
+		expect(fetchImpl).toHaveBeenCalledWith('https://registry.example/@scope%2Fpkg', expect.anything());
 	});
 
 	it('fails on a version that is not SemVer and on missing arguments', async () => {
