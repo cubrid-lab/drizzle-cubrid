@@ -119,6 +119,7 @@ Other statement kinds (`TRUNCATE`, `GRANT`, `CREATE USER`, stored routines, part
   the contract above, and tests pin it: `tests/migrator-contract.test.ts`
   (checksum vectors, the record- and lock-table statements, and corpora of
   refused and accepted SQL), `tests/native/migrator.test-d.ts` (error codes,
-  `migrate()`'s config and result) and a live test that migrates on from the
+  `migrate()`'s config and result), `tests/migrator.test.ts` (one
+  transaction per migration) and a live test that migrates on from the
   record and lock tables as drizzle-cubrid 0.4.0 wrote them. The decision is
   unchanged.

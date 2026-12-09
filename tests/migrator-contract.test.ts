@@ -6,11 +6,20 @@
 // by every later one.
 //
 // These tests pin those parts with literal values instead of recomputing them
-// with the code under test. A failing test here means a change that needs a
-// drizzle-cubrid 2.0, not a test to update. Adding a case is fine; changing or
-// removing one is not, except to fix a test that was itself wrong. The error
-// codes and the shape of migrate()'s config and result are pinned at the type
-// level in tests/native/migrator.test-d.ts.
+// with the code under test. Two kinds of assertion are mixed here:
+// - Frozen by the decision: the checksum vectors, the record- and lock-table
+//   DDL and the lock-row update, which inputs are refused (with their error
+//   code) and which are accepted. A failure there means a change that needs
+//   a drizzle-cubrid 2.0, not a test to update. Adding a case is fine;
+//   changing or removing one is not, except to fix a test that was wrong.
+// - Guard rails, not frozen: the issue positions (line, column), the part of
+//   each message matched, and the exact text and order of the other
+//   statements (the lock-row probe, the record reads, the dry run's catalog
+//   query). A 1.x release may change them in a reviewed change that says why.
+// The error codes and the shape of migrate()'s config and result are pinned
+// at the type level in tests/native/migrator.test-d.ts; one 'read committed'
+// transaction per migration in tests/migrator.test.ts ("applies pending
+// migrations in order with their records").
 //
 // The values below were checked against drizzle-cubrid 0.4.0, the last 0.x
 // release: its migrate(), run on CUBRID 11.4.7, wrote these checksums and sent

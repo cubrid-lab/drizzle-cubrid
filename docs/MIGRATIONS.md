@@ -1,4 +1,4 @@
-# Schema migrations (experimental)
+# Schema migrations
 
 > **Experimental in 0.x, stable from 1.0.** `migrate()` is exported by `drizzle-cubrid/migrator`
 > (since 0.3; `drizzle-cubrid/native/migrator` is an alias of it, kept through
@@ -286,8 +286,11 @@ tables and the checksum are unchanged since 0.3.0. What pins the contract:
 
 - `tests/migrator-contract.test.ts`: checksum vectors (two of them computed by
   0.4.0's `migrate()`), the record- and lock-table statements as 0.4.0 sent
-  them, a corpus of refused SQL and folders with their error code and
-  position, and a corpus of accepted CUBRID SQL;
+  them, a corpus of refused SQL and folders with their error code, and a
+  corpus of accepted CUBRID SQL. It also checks issue positions and message
+  fragments as guard rails; those are not part of the decision;
+- `tests/migrator.test.ts` ("applies pending migrations in order with their
+  records"): one `'read committed'` transaction per migration;
 - `tests/native/migrator.test-d.ts`: the error codes and the types of
   `migrate()`'s config and result, and of `readMigrationFiles()`;
 - the live test `reads the record and lock tables that drizzle-cubrid 0.4.0
