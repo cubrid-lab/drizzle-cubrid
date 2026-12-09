@@ -171,7 +171,7 @@ const rows = await db
   .offset(20);
 ```
 
-`drizzle(client, { logger?, binding? })` takes a cubrid-client 1.4 or later client,
+`drizzle(client, { logger?, binding? })` takes a cubrid-client 1.7.1 or later client,
 pool or transaction client (anything with `query()`, and `queryPrepared()` for
 the default binding). `drizzle({ client, ...config })`, the form drizzle-orm's
 drivers accept, is the same call: `drizzle({ client: pool, schema })` equals
