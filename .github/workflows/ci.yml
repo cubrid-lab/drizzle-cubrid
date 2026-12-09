@@ -350,46 +350,105 @@ jobs:
           retention-days: 3
 
   node18-consumer:
-    name: Node 18 packed-package consumer
+    # The Node 18 floor of engines.node (ADR 0006), on the packed tarball: the
+    # offline export and type checks, then the CommonJS live smoke test
+    # against CUBRID 11.4. locked: the package-lock.json peer versions; floor:
+    # the lowest versions the tarball's own peerDependencies admit. Node 18.0.0
+    # is the lowest release engines.node admits; 18 is the latest 18.x.
+    name: Node ${{ matrix.node }} packed-package consumer (${{ matrix.peers }} peers)
     needs: package-artifact
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: '18'
+            peers: locked
+          - node: '18'
+            peers: floor
+          - node: '18.0.0'
+            peers: floor
+    services:
+      cubrid:
+        # Keep the digest the same as live-cubrid and packed-live-cubrid.
+        image: cubrid/cubrid:11.4@sha256:a8c8792f8092cb4ddf200cf0ab1bb6caac164194d9aec9d6ff2a828c3ec1b604
+        env:
+          CUBRID_DB: testdb
+        ports:
+          - 33000:33000
+    env:
+      CUBRID_TEST_HOST: 127.0.0.1
+      CUBRID_TEST_PORT: 33000
+      CUBRID_TEST_DATABASE: testdb
     steps:
       - uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: ${{ matrix.node }}
       - uses: actions/download-artifact@v8
         with:
           name: npm-package
           path: packed/
       - name: Install actual tarball and tested peer versions
         shell: bash
+        env:
+          PEERS: ${{ matrix.peers }}
         run: |
           set -euo pipefail
-          echo "Node runtime: $(node --version)"
+          echo "Node runtime: $(node --version), npm $(npm --version)"
+          [[ "$(node --version)" == "v${{ matrix.node }}"* ]]
           mkdir consumer
           cd consumer
-          npm init -y >/dev/null
+          echo '{"name":"node18-consumer","version":"1.0.0","private":true}' > package.json
           shopt -s nullglob
           tarballs=(../packed/*.tgz)
           test "${#tarballs[@]}" -eq 1
-          drizzle_version=$(cat ../packed/drizzle-orm.version)
-          client_version=$(cat ../packed/cubrid-client.version)
+          if [[ "$PEERS" == locked ]]; then
+            drizzle_version=$(cat ../packed/drizzle-orm.version)
+            client_version=$(cat ../packed/cubrid-client.version)
+          else
+            # The floor of each range in the candidate's own package.json, as
+            # scripts/packed-live.mjs derives it (">=X.Y.Z <…").
+            tar -xzOf "${tarballs[0]}" package/package.json > ../candidate-package.json
+            floor() {
+              node -e 'const range = require("../candidate-package.json").peerDependencies[process.argv[1]] || "";
+                const m = /^>=\s*(\d+\.\d+\.\d+)(\s|$)/.exec(range);
+                if (!m) { console.error(`Cannot derive the ${process.argv[1]} floor from "${range}"`); process.exit(1); }
+                console.log(m[1]);' "$1"
+            }
+            drizzle_version=$(floor drizzle-orm)
+            client_version=$(floor cubrid-client)
+          fi
+          echo "Peers ($PEERS): drizzle-orm ${drizzle_version}, cubrid-client ${client_version}" | tee -a "$GITHUB_STEP_SUMMARY"
           npm install --ignore-scripts --no-audit --no-fund "${tarballs[0]}" "drizzle-orm@${drizzle_version}" "cubrid-client@${client_version}"
+          # The installed versions must be the ones asked for.
+          for pair in "drizzle-orm@${drizzle_version}" "cubrid-client@${client_version}"; do
+            name=${pair%@*}
+            test "$(node -p "require('${name}/package.json').version")" = "${pair##*@}"
+          done
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
             scripts/packed-exports-smoke.cjs
             scripts/packed-types-check.mjs
+            scripts/packed-live-cjs.cjs
+            scripts/wait-for-cubrid.mjs
           sparse-checkout-cone-mode: false
           path: repo
-      - name: Exercise CJS and ESM exports on Node 18
+      - name: Exercise CJS and ESM exports on Node ${{ matrix.node }}
         working-directory: consumer
         # Copied so that require() and import() resolve from the consumer.
         run: cp ../repo/scripts/packed-exports-smoke.cjs . && node packed-exports-smoke.cjs
       - name: Type-check binary column types with and without @types/node
         working-directory: consumer
         run: cp ../repo/scripts/packed-types-check.mjs . && node packed-types-check.mjs
+      - name: Wait for the CUBRID broker
+        working-directory: consumer
+        run: cp ../repo/scripts/wait-for-cubrid.mjs . && node wait-for-cubrid.mjs 300
+      - name: Write and read through the installed package on live CUBRID 11.4 (CommonJS)
+        working-directory: consumer
+        run: cp ../repo/scripts/packed-live-cjs.cjs . && node packed-live-cjs.cjs
 
   packed-live-cubrid:
     # The release gate in publish.yml runs this on the tag's tarball; running it

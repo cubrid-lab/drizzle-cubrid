@@ -347,7 +347,7 @@ client, so a config object must not have one.
   and the server version checked against `CUBRID_TEST_EXPECT_VERSION`. Server
   versions other than 11.4 and 11.2 are not tested.
 - **Fault injection**: Node.js 22 × CUBRID {11.4, 11.2}, each in a container of its own
-- **Packed-package consumer** (CJS and ESM imports of the built tarball): Node.js 18
+- **Packed-package consumer** (CJS and ESM imports and declarations of the built tarball, and its CommonJS live smoke test on CUBRID 11.4): Node.js 18 (latest) × {lockfile peers, peer floors}, and Node.js 18.0.0 × peer floors
 - **Packed package on live CUBRID**: CUBRID {11.4, 11.2} × {lockfile peers, peer floors}, each image pinned by digest
 - **Cookbook recipes on live CUBRID**: the Release Please Release PR only
 
