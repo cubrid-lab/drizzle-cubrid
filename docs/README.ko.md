@@ -42,7 +42,7 @@ CUBRID는 한국 공공기관 및 기업 환경에서 널리 사용되는 고성
 - Node.js 18+
 - CUBRID 11.4 또는 11.2 (CI에서 테스트하는 버전이며, 다른 서버 버전은 검증되지 않았습니다)
 - `drizzle-orm` `>=0.44.1 <0.46.0`
-- [cubrid-client](https://github.com/cubrid-lab/cubrid-client) `>=1.4.0 <2.0.0`
+- [cubrid-client](https://github.com/cubrid-lab/cubrid-client) `>=1.7.1 <2.0.0`
 - 검증 범위는 [peer dependency compatibility](COMPATIBILITY.md)를 참고하세요.
 
 ## 설치

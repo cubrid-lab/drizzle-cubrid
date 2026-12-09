@@ -48,7 +48,9 @@ operators re-exported from the root (`and`, `asc`, `avg`, `count`, `desc`,
 
 - **Your code uses only the native API** (it imports nothing from
   `drizzle-cubrid/legacy` and names no placeholder or
-  `CubridRemovedExportError`): upgrade to 1.x.
+  `CubridRemovedExportError`): upgrade to 1.x, together with cubrid-client
+  1.7.1 or later (1.x declares `cubrid-client` `>=1.7.1 <2.0.0`; 0.4.x
+  accepted 1.4.0 or later).
 - **Your code still uses the 0.x API**: stay on **0.4.x** (or 0.3.x), where
   [step 1](#step-1-keep-the-0x-api-on-03-or-04-one-import-change) keeps it
   working at `drizzle-cubrid/legacy`, and pin the dependency below 1.0
@@ -236,7 +238,7 @@ below before upgrading to 1.x; there is no 1.x setting that restores it
 tracked this consumer of the driver's manual transaction methods).
 
 Every cubrid-client `CubridClient` and `CubridPool` in the supported peer
-range (1.4.0 or later) has `transaction()`, so only these clients reach the
+range (1.7.1 or later) has `transaction()`, so only these clients reach the
 fallback:
 
 - a wrapper of your own that forwards the statement methods but not
@@ -305,7 +307,9 @@ the native entry does not use them.
    `DeprecationWarning` if anything loads it), or fail a test from a
    `process.on('warning')` listener, to keep it that way. Remove any use of
    `CubridRemovedExportError` or `RemovedFromRoot`.
-5. Upgrade to 1.x. `drizzle-cubrid/legacy`, the root's placeholders,
+5. Upgrade to 1.x, and cubrid-client to 1.7.1 or later in the same change
+   (1.x declares `cubrid-client` `>=1.7.1 <2.0.0`; with an older driver npm
+   reports a peer dependency conflict). `drizzle-cubrid/legacy`, the root's placeholders,
    `CubridRemovedExportError` and `RemovedFromRoot` are gone there, so a
    reference to one of them that you missed fails to compile or to load
    instead of running. A missed 0.x use of a name the native API shares (such

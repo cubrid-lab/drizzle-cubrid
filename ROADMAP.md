@@ -95,8 +95,9 @@ yet. A decision recorded here is not an implementation.
   lockfile version passes on CUBRID 11.4 and 11.2. [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315)
   made 1.7.1 the lockfile version, and the `main` push run on its merge commit
   `95f56e8`, [CI run 48027242146](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48027242146), passed every selected
-  job on 11.4 and 11.2. Confirming the floor is the maintainer's step; the
-  peer range stays `>=1.4.0 <2.0.0` until 1.0
+  job on 11.4 and 11.2. Done on `main` for the 1.0 candidate: `package.json`
+  declares `>=1.7.1 <2.0.0`, and the packed live suite's floor lane installs
+  exactly 1.7.1 on 11.4 and 11.2. Not released; 0.4.x keeps `>=1.4.0 <2.0.0`
   ([ADR 0008](docs/adr/0008-prepared-queries-and-streaming.md)).
 - **Typed-bind streaming ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)) is in 1.0**,
   with the contract that a custom client's `stream()` honors the `binding`
@@ -144,4 +145,4 @@ These are plans, not shipped features; see the
 
 ## Compatibility
 
-Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.4.0 <2.0.0`. 1.0 targets CUBRID 11.2 and 11.4; both are tested in CI. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).
+Node.js 18+ (`engines.node` `>=18.0.0`), `drizzle-orm` `>=0.44.1 <0.46.0`, `cubrid-client` `>=1.7.1 <2.0.0` (0.4.x: `>=1.4.0 <2.0.0`). 1.0 targets CUBRID 11.2 and 11.4; both are tested in CI. See [peer dependency compatibility](docs/COMPATIBILITY.md) for what is verified and for the [server versions](docs/COMPATIBILITY.md#cubrid-server-versions).
