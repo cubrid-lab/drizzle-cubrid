@@ -578,7 +578,7 @@ Refused before a connection is taken:
 | --- | --- |
 | `isolationLevel: 'read uncommitted'` or any other level | CUBRID has no READ UNCOMMITTED |
 | `accessMode`, `withConsistentSnapshot`, any other config key | CUBRID has no read-only transactions or consistent-snapshot start; cubrid-client options such as `lockTimeout` are not passed yet |
-| A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client client or pool (1.4.0 or later, the supported peer range); to replace the 0.x `BEGIN`/`COMMIT` fallback, see [Transactions on a client without `transaction()`](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction) |
+| A client without `transaction()` | `BEGIN`/`COMMIT` on a connection that other callers may share would let their statements join, commit or roll back the transaction (#185). Pass a cubrid-client client or pool (1.7.1 or later, the supported peer range); to replace the 0.x `BEGIN`/`COMMIT` fallback, see [Transactions on a client without `transaction()`](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction) |
 | `isolationLevel` with a client that does not declare isolation support | It would run at the server's default level |
 | Two nested transactions of one level at the same time | They would roll back to the same point of one connection |
 | A config that is not a plain object (`null`, an array); only an own `isolationLevel` is read | |
@@ -916,9 +916,9 @@ prepared select reads the rows through cubrid-client's `stream()` with
 returns an `AsyncGenerator` of the select's row type.
 
 **Binding: a stream never silently differs from `execute()`.** `iterator()`
-always sends its values as SQL literals: cubrid-client 1.4.0, the peer floor,
-cannot stream with typed binds and silently ignores `stream()`'s
-`binding: 'prepared'` (added in 1.5.0), so the dialect does not pass it. CUBRID
+always sends its values as SQL literals: the dialect does not pass `stream()`'s
+`binding: 'prepared'` (added in cubrid-client 1.5.0; 1.4.0, the floor through
+0.4.x, silently ignores it). CUBRID
 compares some values differently as literals than as typed binds. Verified on
 11.4:
 
@@ -946,12 +946,12 @@ So:
   rendered as for `binding: 'literal'`: a CHAR placeholder list is not
   expanded (#239), since literal lists compare padded already.
 - Typed-bind streaming (cubrid-lab/cubrid-client#307, in cubrid-client
-  1.5.0) is not used while the peer range admits 1.4.0, which would run such
-  a stream with literals without saying so
-  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298)). The
-  maintainer decided on 2026-12-08 that 1.0 raises the floor to 1.7.1 and
-  streams with typed binds under `binding: 'prepared'`; not implemented yet
-  ([ADR 0008](adr/0008-prepared-queries-and-streaming.md)).
+  1.5.0) is not used yet. The maintainer decided on 2026-12-08 that 1.0
+  streams with typed binds under `binding: 'prepared'`; the peer floor is
+  1.7.1 on `main` for the 1.0 candidate, and the streaming change is not
+  implemented yet
+  ([#298](https://github.com/cubrid-lab/drizzle-cubrid/issues/298),
+  [ADR 0008](adr/0008-prepared-queries-and-streaming.md)).
 
 | Behavior | Details |
 | --- | --- |

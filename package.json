@@ -112,7 +112,7 @@
   },
   "homepage": "https://github.com/cubrid-lab/drizzle-cubrid#readme",
   "peerDependencies": {
-    "cubrid-client": ">=1.4.0 <2.0.0",
+    "cubrid-client": ">=1.7.1 <2.0.0",
     "drizzle-orm": ">=0.44.1 <0.46.0"
   },
   "devDependencies": {

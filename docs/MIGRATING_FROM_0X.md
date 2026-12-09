@@ -236,7 +236,7 @@ below before upgrading to 1.x; there is no 1.x setting that restores it
 tracked this consumer of the driver's manual transaction methods).
 
 Every cubrid-client `CubridClient` and `CubridPool` in the supported peer
-range (1.4.0 or later) has `transaction()`, so only these clients reach the
+range (1.7.1 or later) has `transaction()`, so only these clients reach the
 fallback:
 
 - a wrapper of your own that forwards the statement methods but not

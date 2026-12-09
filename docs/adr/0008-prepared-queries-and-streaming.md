@@ -63,10 +63,10 @@ Until 1.0 the floor stays at 1.4.0.
   `stream()` is given. drizzle-cubrid will not probe a client for it, so a
   client that ignores the option would stream literals under a typed-bind
   claim.
-- **Not implemented.** The peer range is still `>=1.4.0 <2.0.0`, decision 4a
-  is still in force, and the custom-client contract is not yet in
-  [NATIVE_API.md](../NATIVE_API.md#streaming). All three change with the 1.0
-  candidate.
+- **Partly implemented.** The peer range is `>=1.7.1 <2.0.0` on `main` for
+  the 1.0 candidate (not released). Decision 4a is still in force, and the
+  custom-client contract is not yet in
+  [NATIVE_API.md](../NATIVE_API.md#streaming); both change with #298.
 
 ## Alternatives considered
 
