@@ -704,7 +704,8 @@ export class CubridSelect<
 function ownStreamOptions(options: CubridStreamOptions | undefined): CubridStreamOptions | undefined {
 	if (typeof options !== 'object' || options === null || Array.isArray(options)) return options;
 	const known = ['literal', 'signal', 'fetchSize', 'consumerTimeout'] as const;
-	const copy: Record<string, unknown> = {};
+	// No prototype: an own `__proto__` key is copied as a key, which the session refuses as unknown.
+	const copy: Record<string, unknown> = Object.create(null);
 	// Unknown keys only, so that each known option is read exactly once below.
 	for (const key of Object.keys(options)) {
 		if (!(known as readonly string[]).includes(key)) copy[key] = (options as Record<string, unknown>)[key];

@@ -202,6 +202,11 @@ describe('iterator()', () => {
 			{ consumerTimeout: 0, rowMode: 'array' },
 			{ rowMode: 'array' },
 		]);
+		// An own __proto__ key is refused as unknown, as on the object itself, and does not become the copy's prototype.
+		const proto = JSON.parse('{"__proto__": {"literal": true}}');
+		expect(() => db.select({ id: users.id }).from(users).iterator({}, proto)).toThrow(
+			/Unknown iterator\(\) option '__proto__'/,
+		);
 		const invalid = Object.defineProperty({}, 'fetchSize', { value: 0, enumerable: false });
 		expect(() => db.select({ id: users.id }).from(users).iterator({}, invalid)).toThrow(/fetchSize must be an integer/);
 	});
