@@ -1,10 +1,12 @@
 # Schema migrations (experimental)
 
-> **Experimental.** `migrate()` is exported by `drizzle-cubrid/migrator`
+> **Experimental in 0.x, stable from 1.0.** `migrate()` is exported by `drizzle-cubrid/migrator`
 > (since 0.3; `drizzle-cubrid/native/migrator` is an alias of it, kept through
 > 1.x, [ADR 0010](adr/0010-promote-native-root-deprecate-0x.md)) and works
 > with the native API of `drizzle-cubrid`. The API can change in any release
-> before 1.0. Design and measured CUBRID behavior:
+> before 1.0; from 1.0.0 on, the parts listed in
+> [Stability in 1.x](#stability-in-1x) are frozen for every 1.x release.
+> 1.0.0 is not released yet. Design and measured CUBRID behavior:
 > [ADR 0009](adr/0009-cubrid-native-migrations.md). Verified on CUBRID 11.4
 > and 11.2 only (11.2 on the packed tarball).
 
@@ -234,3 +236,61 @@ Every refusal is a `CubridMigrationError` (exported from
 | `'invalid-sql'` | Refused SQL or an empty migration |
 | `'applied-mismatch'` | The record table does not match the files it has (edited, renamed, gap) |
 | `'statement-failed'` | A statement failed. Check the error for rollback diagnostics |
+
+## Stability in 1.x
+
+The migrator is **stable from 1.0.0** (maintainer decision of 2026-12-08,
+[ADR 0009](adr/0009-cubrid-native-migrations.md#status-notes)). 1.0.0 is not
+released yet; until then this is the contract the 1.0 candidate is held to.
+Changing any of the following needs a drizzle-cubrid 2.0:
+
+- **File names and numbering:** `<number>_<name>.sql`, numbered 1, 2, 3, …
+  with no gap or duplicate, and the other rules of
+  [Migration files](#migration-files).
+- **The checksum:** SHA-256 hex of the file's UTF-8 text, without a leading
+  byte order mark and with CRLF read as LF. Nothing else is normalized: a
+  lone CR, trailing spaces and blank lines count. A file applied by one 1.x
+  release matches its record in every later one.
+- **The record and lock tables:** `__drizzle_cubrid_migrations` (or
+  `migrationsTable`) with `id INTEGER`, `name VARCHAR(255)`,
+  `checksum VARCHAR(64)` and `applied_at DATETIME` (UTC), and
+  `<migrationsTable>_lock` with its one row (`id INTEGER`,
+  `generation BIGINT`). Records are matched to files as
+  [What `migrate()` does](#what-migrate-does) describes: numbered 1 to k
+  without a gap, the same name and checksum for each file the folder has, and
+  records beyond the folder's last file returned as `ahead`.
+- **One transaction per migration:** each pending migration runs in its own
+  `'read committed'` transaction that takes the lock row, runs the statements,
+  records the migration and commits.
+- **The set of refusals:** everything listed in [Refused SQL](#refused-sql)
+  and the file-name and numbering rules stays refused, and **no new refusal
+  is added in 1.x**. A migrations folder that one 1.x release accepts is
+  accepted by every later 1.x release.
+- **`migrate()`**: its signature `migrate(db, { migrationsFolder,
+  migrationsTable?, dryRun? })`, its result `{ applied, pending, ahead }` and
+  the six error codes of [Errors](#errors).
+
+**`generateInitialMigration()` is stable in meaning, not in bytes.** Within
+1.x, the SQL it writes for a schema keeps creating the same tables, columns,
+keys and indexes, but its exact text (the header comment, spacing, order of
+clauses) may change in a minor or patch release. Do not compare its output
+byte for byte across versions, and do not regenerate a migration that is
+already applied: its checksum is that of the file you applied, so a
+regenerated file with other bytes is refused as edited.
+
+The decision lists the parts above; it does not cover the wording of error
+and issue messages.
+
+Databases migrated by 0.3.x and 0.4.x are read by 1.0: the record and lock
+tables and the checksum are unchanged since 0.3.0. What pins the contract:
+
+- `tests/migrator-contract.test.ts`: checksum vectors (two of them computed by
+  0.4.0's `migrate()`), the record- and lock-table statements as 0.4.0 sent
+  them, a corpus of refused SQL and folders with their error code and
+  position, and a corpus of accepted CUBRID SQL;
+- `tests/native/migrator.test-d.ts`: the error codes and the types of
+  `migrate()`'s config and result, and of `readMigrationFiles()`;
+- the live test `reads the record and lock tables that drizzle-cubrid 0.4.0
+  wrote, and applies the next migration (1.x contract)` in
+  `tests/integration.test.ts`, which replays 0.4.0's statements on CUBRID and
+  migrates on from them.
