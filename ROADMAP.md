@@ -84,25 +84,40 @@ move it go in first and the evidence is recorded once. The numbered steps of
 [RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md#releasing) stay authoritative;
 this is the order of the work before them:
 
-1. Merge the changes for the candidate: the `cubrid-client` 1.7.2 lockfile
-   update ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)), the
-   CodeRabbit configuration ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320)),
-   Node 24 in CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340))
-   and this roadmap.
-2. Re-check the Release PR: fold and review the changelog (release process
+1. Merge the changes for the candidate: the CodeRabbit configuration
+   ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320)), Node 24 in
+   CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)) and this
+   roadmap. The `cubrid-client` 1.7.2 lockfile update
+   ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)) is already
+   merged.
+2. Update the statements that no longer match the candidate: the curated
+   [release notes](docs/releases/v1.0.0.md) still give 1.7.1 as the lockfile
+   version and list later `cubrid-client` versions and Node 24 as not
+   verified, and step 5 publishes that file as the GitHub Release body. Make
+   the same change to the current-compatibility statements in
+   [COMPATIBILITY.md](docs/COMPATIBILITY.md) and [NATIVE_API.md](docs/NATIVE_API.md),
+   and keep the historical 1.7.1 floor evidence, which names the lockfile used
+   for that run.
+3. Re-check the Release PR: fold and review the changelog (release process
    step 4) and wait for its CI on the new head, including the Security Scans
-   `audit`.
-3. Record that run in [DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)
+   `audit`. A Release PR opened with `GITHUB_TOKEN` runs no CI until it is
+   closed and reopened ([release process](docs/RELEASE_PROCESS.md#releasing),
+   step 2).
+4. Record that run in [DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)
    ([#337](https://github.com/cubrid-lab/drizzle-cubrid/pull/337)), which today
    covers the older head `989be5f` only.
-4. Merge #322, then, **before tagging**, run the provenance check and the
-   similarity scan on the merge commit and confirm that the Security Scans
-   `audit` on that commit passed (release process step 6). The tag waits for
-   these checks, because `publish.yml` runs no audit and the merge can include
-   dependency changes the Release PR head did not have.
-5. Push the `v1.0.0` tag; `publish.yml` runs the release gate and publishes.
-   Then replace the GitHub Release body with the reviewed notes (step 8).
-6. Close #155 and #192 and move this section to "Released".
+5. Just before merging, compare the head of #322 with the head recorded in
+   #337. If a push to `main` regenerated #322 in between (a new releasable
+   commit, or a new UTC date in its heading), the evidence no longer describes
+   it: run steps 3 and 4 again. Then merge #322 and, **before tagging**, run the
+   provenance check and the similarity scan on the merge commit and confirm that
+   the Security Scans `audit` on that commit passed (release process step 6).
+   The tag waits for these checks, because `publish.yml` runs no audit and the
+   merge can include dependency changes the Release PR head did not have.
+6. Push the `v1.0.0` tag; `publish.yml` runs the release gate and publishes.
+   Then replace the GitHub Release body with the reviewed notes (release
+   process step 8).
+7. Close #155 and #192 and move this section to "Released".
 
 The [v1.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/1)
 holds these issues.
