@@ -77,20 +77,32 @@ The native API is released but not frozen. These remain open:
 
 ### Order of the 1.0.0 release (plan, 2026-12-18)
 
-Each merge to `main` updates the head of Release PR
+Each merge to `main` can regenerate Release PR
 [#322](https://github.com/cubrid-lab/drizzle-cubrid/pull/322), and the
-candidate evidence must describe the head that is tagged. So the changes that
-move it go in first, and the evidence is recorded once:
+candidate evidence must describe the head that is merged. So the changes that
+move it go in first and the evidence is recorded once. The numbered steps of
+[RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md#releasing) stay authoritative;
+this is the order of the work before them:
 
 1. Merge the changes for the candidate: the `cubrid-client` 1.7.2 lockfile
    update ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)), the
-   CodeRabbit configuration ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320))
-   and Node 24 in CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)).
-2. When #322's CI passes on its new head, record that run in
-   [DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)
-   ([#337](https://github.com/cubrid-lab/drizzle-cubrid/pull/337)).
-3. Merge #322 and push the `v1.0.0` tag; `publish.yml` runs the release gate.
-4. Close #155 and #192, and move this section to "Released".
+   CodeRabbit configuration ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320)),
+   Node 24 in CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340))
+   and this roadmap.
+2. Re-check the Release PR: fold and review the changelog (release process
+   step 4) and wait for its CI on the new head, including the Security Scans
+   `audit`.
+3. Record that run in [DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)
+   ([#337](https://github.com/cubrid-lab/drizzle-cubrid/pull/337)), which today
+   covers the older head `989be5f` only.
+4. Merge #322, then, **before tagging**, run the provenance check and the
+   similarity scan on the merge commit and confirm that the Security Scans
+   `audit` on that commit passed (release process step 6). The tag waits for
+   these checks, because `publish.yml` runs no audit and the merge can include
+   dependency changes the Release PR head did not have.
+5. Push the `v1.0.0` tag; `publish.yml` runs the release gate and publishes.
+   Then replace the GitHub Release body with the reviewed notes (step 8).
+6. Close #155 and #192 and move this section to "Released".
 
 The [v1.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/1)
 holds these issues.
