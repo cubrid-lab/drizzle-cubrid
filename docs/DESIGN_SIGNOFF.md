@@ -10,6 +10,13 @@
 [CI run 48249138866](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48249138866)
 on 2026-12-09 for PR head `989be5f19d81a4fbc510445363567ac0b89c7513`.
 
+This run covers that commit only. It is based on #332 and does not contain
+#331, #333, #334, #335 or #336, which are already on `main`: the 1.0.0 release
+notes, the note that logged statements include their bound values, the
+dependency audit gate, the updated release notes and the identifier-escaping
+tests. A Release PR run on the final head of #322 is still needed before the
+exact candidate counts as verified.
+
 - The foreign-dialect guard passed for the source and the packed ESM,
   CommonJS and declarations with an empty baseline. The packed consumer
   checks covered legacy import rejection and the retained native aliases.
@@ -25,7 +32,8 @@ on 2026-12-09 for PR head `989be5f19d81a4fbc510445363567ac0b89c7513`.
 
 The [migration guide](MIGRATING_FROM_0X.md#transactions-on-a-client-without-transaction)
 covers the manual transaction fallback, and the [1.0.0 release notes](releases/v1.0.0.md)
-describe the legacy removal. These results are evidence for the maintainer
+describe the legacy removal. The release notes were added by #331 after the
+commit above, so the run did not check them. These results are evidence for the maintainer
 review of #155 and #192. Maintainer sign-off and the tag's publish workflow
 remain separate release steps.
 
@@ -180,7 +188,7 @@ checked the evidenced items of 2 to 5 and decided that item 1 is signed on the
    Decided 2026-12-08: these are signed on the 1.0 candidate.
 2. **Project setup prerequisite** (7 boxes), with observed build, typecheck,
    lint and test results recorded rather than commands.
-3. **Node.js 18 through 1.x.** The release candidate has packed ESM/CJS
+3. **Node.js 18 through 1.x** (5 boxes). The release candidate has packed ESM/CJS
    evidence with both peer sets. The peer-floor box awaits the maintainer's
    sign-off.
 4. **Design-first gate** (10 boxes), including **Review approval**.
