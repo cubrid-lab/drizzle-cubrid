@@ -21,9 +21,9 @@ jobs:
       fail-fast: false
       # Vitest 5 declares Node >=22.12; Node 20 runs it in practice (main CI does)
       # but is outside its engines, and Node 18 cannot run it. Node 18 is checked
-      # on the packed tarball below.
+      # on the packed tarball below. Node 24 is the current Active LTS line.
       matrix:
-        node-version: [20, 22]
+        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v7
         with:
