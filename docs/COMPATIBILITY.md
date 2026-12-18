@@ -282,7 +282,8 @@ runs `npm publish <tarball>`.
   above is offline).
 - On Node 18, anything against a live server beyond the CommonJS live smoke
   test on CUBRID 11.4 (the ESM live suite runs on Node 22); Node 20 against a
-  live server; Node 24 or later.
+  live server; Node 24 against the packed tarball on a live server or in fault
+  injection (the source live suite runs on Node 24 on CUBRID 11.4); Node 26 or later.
 - Fault scenarios other than those listed above: HA failover and
   replication, a server crash during recovery, broken TLS sessions, killing a
   transaction with `cubrid killtran`, and fault behavior with any other server or

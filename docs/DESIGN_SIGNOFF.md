@@ -48,7 +48,7 @@ These are **not completed** merely because the files are written. If setup is bl
 - [ ] Verify **packed adapter ESM/CJS runtime on Node 18** with the floors of the supported `cubrid-client@1.x` and `drizzle-orm` peer ranges.
   *Open:* `node18-consumer` in `ci.yml` installs the packed tarball with the peer floors on the latest Node 18 and on Node 18.0.0, and runs the export and type checks and the CommonJS live smoke test on CUBRID 11.4 (added in a 2026-12-09 change). The box waits for the maintainer and a `main` run with those jobs; the release gate in `publish.yml` still tests Node 18 with the lockfile peers only. [COMPATIBILITY.md](COMPATIBILITY.md#what-is-verified-and-what-is-not) still says the floors on Node 18 are not tested.
 - [x] The CI design prevents a Node 18 failure from hiding modern-Node results, and release gates fail closed if Node 18 consumer evidence is missing.
-  *Evidence:* `node18-consumer` is a job of its own in `ci.yml`, separate from the Node 20 and 22 jobs; `CI gate` fails when a selected job is missing, skipped, cancelled or failed; the publish job in `publish.yml` needs `node18-consumer`.
+  *Evidence:* `node18-consumer` is a job of its own in `ci.yml`, separate from the Node 20, 22 and 24 jobs; `CI gate` fails when a selected job is missing, skipped, cancelled or failed; the publish job in `publish.yml` needs `node18-consumer`.
 - [x] Node 18 removal is **a future 2.0 MAJOR consideration only**, requiring reviewed migration notes and an independent compatibility decision. See [ADR 0006](adr/0006-node-18-support-through-1x.md).
   *Evidence:* accepted ADR 0006 (#260).
 
