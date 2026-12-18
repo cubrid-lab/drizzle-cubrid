@@ -340,10 +340,10 @@ client, so a config object must not have one.
 
 ### CI Matrix
 
-- **Unit** (typecheck, build, Vitest coverage): Node.js 20 and 22
+- **Unit** (typecheck, build, Vitest coverage): Node.js 20, 22 and 24
 - **Lint and format** (Biome, foreign-dialect boundary on `src`): Node.js 22
 - **Lowest supported `drizzle-orm`** (typecheck, build, Vitest): Node.js 22
-- **Live CUBRID** (source tree): Node.js 22 × CUBRID 11.4, with the image pinned by digest
+- **Live CUBRID** (source tree): Node.js {22, 24} × CUBRID 11.4, with the image pinned by digest
   and the server version checked against `CUBRID_TEST_EXPECT_VERSION`. Server
   versions other than 11.4 and 11.2 are not tested.
 - **Fault injection**: Node.js 22 × CUBRID {11.4, 11.2}, each in a container of its own

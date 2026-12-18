@@ -76,7 +76,7 @@ jobs:
       # that is specific to one Node version hides the state of every other.
       fail-fast: false
       matrix:
-        node-version: [20, 22]
+        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v7
       - name: Use Node.js ${{ matrix.node-version }}
@@ -183,11 +183,17 @@ jobs:
         run: npx vitest run
 
   live-cubrid:
-    name: Live CUBRID 11.4
+    name: Live CUBRID 11.4 (Node ${{ matrix.node-version }})
     needs: impact
     if: ${{ needs.impact.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      # Each lane has its own database service; a failure on one Node version
+      # must not cancel the other and hide its result.
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
     services:
       cubrid:
         # Pinned so runs are reproducible; update the digest on purpose, in
@@ -208,7 +214,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
       - name: Record the database image and package versions

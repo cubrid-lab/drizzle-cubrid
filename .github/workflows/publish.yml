@@ -23,7 +23,7 @@ jobs:
       # but is outside its engines, and Node 18 cannot run it. Node 18 is checked
       # on the packed tarball below.
       matrix:
-        node-version: [20, 22]
+        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v7
         with:
