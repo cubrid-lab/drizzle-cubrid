@@ -71,9 +71,10 @@ The native API is released but not frozen. These remain open:
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
 - **Node.js 24 in CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)):**
-  no job runs on Node 24, the current Active LTS line. Planned before the tag:
-  unit tests on Node 24 in `ci.yml` and `publish.yml` and at least one live
-  CUBRID 11.4 run on Node 24. `engines.node` stays `>=18`.
+  since [#345](https://github.com/cubrid-lab/drizzle-cubrid/pull/345), the unit
+  tests run on Node 24, the current Active LTS line, in `ci.yml` and
+  `publish.yml`, and the live CUBRID 11.4 suite runs on Node 22 and 24 in
+  `ci.yml`. `engines.node` stays `>=18`.
 
 ### Order of the 1.0.0 release (plan, 2026-12-18)
 
@@ -84,16 +85,18 @@ move it go in first and the evidence is recorded once. The numbered steps of
 [RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md#releasing) stay authoritative;
 this is the order of the work before them:
 
-1. Merge the changes for the candidate: the CodeRabbit configuration
+1. Merge the changes for the candidate. The CodeRabbit configuration
    ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320)), Node 24 in
-   CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)) and this
-   roadmap. The `cubrid-client` 1.7.2 lockfile update
-   ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)) is already
-   merged.
-2. Update the statements that no longer match the candidate: the curated
-   [release notes](docs/releases/v1.0.0.md) still give 1.7.1 as the lockfile
-   version and list later `cubrid-client` versions and Node 24 as not
-   verified, and step 5 publishes that file as the GitHub Release body. Make
+   CI ([#345](https://github.com/cubrid-lab/drizzle-cubrid/pull/345), for
+   [#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)) and the
+   `cubrid-client` 1.7.2 lockfile update
+   ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)) are merged;
+   this roadmap is the last.
+2. Update the statements that no longer match the candidate
+   ([#346](https://github.com/cubrid-lab/drizzle-cubrid/pull/346)): the curated
+   [release notes](docs/releases/v1.0.0.md) gave 1.7.1 as the lockfile
+   version and listed later `cubrid-client` versions and Node 24 as not
+   verified, and step 6 publishes that file as the GitHub Release body. Make
    the same change to the current-compatibility statements in
    [COMPATIBILITY.md](docs/COMPATIBILITY.md) and [NATIVE_API.md](docs/NATIVE_API.md),
    and keep the historical 1.7.1 floor evidence, which names the lockfile used
