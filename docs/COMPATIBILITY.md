@@ -174,7 +174,7 @@ tarball they tested.
 | Check | Verified with |
 | --- | --- |
 | Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22 and Node 24, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
-| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.1) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.7.1) |
+| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.2) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.7.1) |
 | CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')` and `require('drizzle-cubrid/native')` (asserted to be the same module) against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
 | Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), no warning on load, the removed 0.x names are not exported, and `drizzle-cubrid/legacy` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` for `require()` and `import()`; the latest Node 18 with the lockfile peers and with the peer floors, and Node 18.0.0 with the peer floors, each followed by the CommonJS live smoke test above against CUBRID 11.4 (CI only; the release gate runs Node 18 with the lockfile peers and no database) |
 | Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, removed 0.x names (`cubridSet`, `CubridRemovedExportError`, `mysqlEnum`) are not exported by the root, and `drizzle-cubrid/legacy` fails with TS2307 under `nodenext` and `node10`; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
@@ -277,7 +277,7 @@ runs `npm publish <tarball>`.
   That includes 10.2 and 11.0, which are not supported
   ([CUBRID server versions](#cubrid-server-versions)). On 11.2, the live suite
   runs only on the packed tarball, not on the source tree.
-- `cubrid-client` versions after 1.7.1 within the peer range, and `drizzle-orm` versions
+- `cubrid-client` versions other than 1.7.1 and 1.7.2 within the peer range, and `drizzle-orm` versions
   other than 0.44.1 and 0.45.4 against a live server (the type-check sweep
   above is offline).
 - On Node 18, anything against a live server beyond the CommonJS live smoke
