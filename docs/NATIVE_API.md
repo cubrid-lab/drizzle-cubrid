@@ -694,7 +694,7 @@ Refused before a connection is taken:
 ## Failures
 
 What a caller sees when the server or the network fails. Every row below is
-verified on CUBRID 11.4 and 11.2 with cubrid-client 1.7.1, the lockfile version, by `tests/faults.test.ts`
+verified on CUBRID 11.4 and 11.2 with cubrid-client 1.7.2, the lockfile version, by `tests/faults.test.ts`
 (`npm run integration:faults`), which checks the outcome the caller gets and
 then reads what the database actually holds through a new connection. The
 adapter adds no retry or reconnect of its own: it passes cubrid-client's

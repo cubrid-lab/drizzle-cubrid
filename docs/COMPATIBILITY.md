@@ -5,7 +5,7 @@
 | Peer | Declared range | Why this floor | Why this ceiling |
 | --- | --- | --- | --- |
 | `drizzle-orm` | `>=0.44.1 <0.46.0` | 0.44.0 and older fail to type-check (below) | 0.46 and the 1.0 release candidates are untested |
-| `cubrid-client` | `>=1.7.1 <2.0.0` | 1.7.1 is both the floor and the lockfile version, verified against real CUBRID 11.4 and 11.2 servers; it is the 1.0 floor the maintainer decided on 2026-12-08 (below) | a 2.x driver may change its API |
+| `cubrid-client` | `>=1.7.1 <2.0.0` | 1.7.1 is the floor and 1.7.2 the lockfile version, each verified against real CUBRID 11.4 and 11.2 servers; it is the 1.0 floor the maintainer decided on 2026-12-08 (below) | a 2.x driver may change its API |
 
 A version outside these ranges is **unsupported**, even if it happens to install.
 A version inside them is **verified** only where the tables below say so.
@@ -84,7 +84,8 @@ Measured the same way with `npm install --no-save cubrid-client@<version>`
 | 1.3.0 | pass | 94 passed | not run | unsupported: not verified against a server |
 | 1.4.0 | pass | 94 passed | transaction isolation checks from #185; the packed live suite in CI while it was the floor (to the 1.0 candidate) | unsupported: below the floor |
 | 1.6.0 | pass | 869 passed | live suite, packed live suite and fault injection in CI while it was the lockfile version (to 2026-12-08) | unsupported: below the floor |
-| 1.7.1 | pass | 930 passed | live suite, packed live suite and fault injection in CI (the lockfile version since [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315), and the floor) | verified |
+| 1.7.1 | pass | 930 passed | live suite, packed live suite and fault injection in CI (the lockfile version from [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315) to [#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339), and the floor) | verified |
+| 1.7.2 | pass | 841 passed | live suite, packed live suite and fault injection in CI (the lockfile version since #339); see the run below | verified |
 
 The packed live suite and fault injection (1.7.1) also run on CUBRID 11.2.
 See [CUBRID server versions](#cubrid-server-versions). The first CI run with
@@ -97,9 +98,11 @@ with the lockfile peers (210/210 each) and the floor peers (204/204 each),
 fault injection on 11.4 and 11.2 (22/22 each), and the Node 18 packed
 consumer.
 
+The CI run for the Node 24 change, [run 50411582244](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/50411582244) on the head of pull request #345 (not a run on `main`), used `cubrid-client` 1.7.2 as the lockfile version and passed every selected job: 841 unit tests on Node 20, 22 and 24, the live suite on 11.4 on Node 22 and on Node 24 (171/171 each), the packed live suite on 11.4 and 11.2 with the lockfile peers and the floor peers (171/171 in each of the four lanes), fault injection on 11.4 and 11.2 (20/20 each, on Node 22), and the Node 18 packed consumers. Node 24 is therefore verified for unit tests and for the source live suite on 11.4; the packed tarball and fault injection run on Node 22 and Node 18 only.
+
 Passing unit tests and a clean install are not database compatibility. The
 packed live suite runs against a real server with both the lockfile version and
-the floor read from `peerDependencies` (both 1.7.1 today; the floor lane installs
+the floor read from `peerDependencies` (1.7.2 and 1.7.1 today; the floor lane installs
 exactly that version and fails otherwise); see
 [What is verified](#what-is-verified-and-what-is-not).
 
@@ -170,17 +173,18 @@ tarball they tested.
 
 | Check | Verified with |
 | --- | --- |
-| Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
-| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.1) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.7.1) |
+| Live suite (`tests/integration.test.ts`) on the source | CUBRID 11.4 (`cubrid/cubrid:11.4`, pinned by digest), Node 22 and Node 24, `TZ=Asia/Seoul`, lockfile `drizzle-orm` and `cubrid-client` (CI only) |
+| Live suite on the packed npm tarball, ESM: the tests through `drizzle-cubrid` and `drizzle-cubrid/migrator` (the DDL helper through `drizzle-cubrid/native`) | CUBRID 11.4 (the same digest) and CUBRID 11.2 (`cubrid/cubrid:11.2`, pinned by digest), the same Node and time zone; on each server once with the lockfile peers (`drizzle-orm` 0.45.4, `cubrid-client` 1.7.2) and once with the peer floors from `package.json` (`drizzle-orm` 0.44.1, `cubrid-client` 1.7.1) |
 | CommonJS live smoke on the packed tarball | `require('drizzle-cubrid')` and `require('drizzle-cubrid/native')` (asserted to be the same module) against the same server, in both peer lanes: generated keys, BIGINT beyond 2^53, SET values, rollback and error propagation |
 | Packed tarball imported on Node 18 | CommonJS and ESM, every entry point: `drizzle-cubrid` and `drizzle-cubrid/native` are the same module (and the same classes), `drizzle-cubrid/migrator` and `drizzle-cubrid/native/migrator` the same module (it reads a migrations folder), no warning on load, the removed 0.x names are not exported, and `drizzle-cubrid/legacy` fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` for `require()` and `import()`; the latest Node 18 with the lockfile peers and with the peer floors, and Node 18.0.0 with the peer floors, each followed by the CommonJS live smoke test above against CUBRID 11.4 (CI only; the release gate runs Node 18 with the lockfile peers and no database) |
 | Packed `.d.ts` on Node 18 | TypeScript 5.9 with `nodenext`: binary column types with and without `@types/node`; root and `/native` types are identical, removed 0.x names (`cubridSet`, `CubridRemovedExportError`, `mysqlEnum`) are not exported by the root, and `drizzle-cubrid/legacy` fails with TS2307 under `nodenext` and `node10`; with `skipLibCheck: false`, cubrid-client's `CubridClient` and `CubridPool` are accepted by `drizzle()` from the root, and no declaration outside drizzle-orm's has an error (`scripts/packed-types-check.mjs`) |
-| Type check, build and unit tests | Node 20 and 22 with the lockfile peers; Node 22 with the `drizzle-orm` floor |
+| Type check, build and unit tests | Node 20, 22 and 24 with the lockfile peers; Node 22 with the `drizzle-orm` floor |
 | Lint and the foreign-dialect boundary | `src` and the packed tarball |
 | Fault injection (`tests/faults.test.ts`, `npm run integration:faults`) on the source | CUBRID 11.4 and CUBRID 11.2 (the same pinned digests), each in a container of its own that the tests restart, pause and kill, Node 22, lockfile peers (CI only, not in the release gate) |
 
-**Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.7.1, the lockfile
-version and the floor, and before it 1.6.0; the native API;
+**Fault scenarios verified** (CUBRID 11.4 and 11.2, cubrid-client 1.7.2, the lockfile
+version, and before it 1.7.1, the floor and the lockfile version until #339, and
+1.6.0; the native API;
 each test checks the persisted rows through a new
 connection and that the pool recovers; what callers see is in
 [Failures](NATIVE_API.md#failures)):
@@ -205,8 +209,8 @@ connection and that the pool recovers; what callers see is in
   and the child statement.
 
 **Prepared queries and streaming verified** (CUBRID 11.4 and 11.2, cubrid-client
-1.7.1, the floor and the lockfile version (before the 1.0 candidate also 1.4.0, and
-1.6.0 before #315), the native API, in the live suite; see
+1.7.2, the lockfile version, and 1.7.1, the floor (the lockfile version until #339;
+before the 1.0 candidate also 1.4.0, and 1.6.0 before #315), the native API, in the live suite; see
 [Prepared queries](NATIVE_API.md#prepared-queries) and
 [Streaming](NATIVE_API.md#streaming)):
 
@@ -273,12 +277,13 @@ runs `npm publish <tarball>`.
   That includes 10.2 and 11.0, which are not supported
   ([CUBRID server versions](#cubrid-server-versions)). On 11.2, the live suite
   runs only on the packed tarball, not on the source tree.
-- `cubrid-client` versions after 1.7.1 within the peer range, and `drizzle-orm` versions
+- `cubrid-client` versions other than 1.7.1 and 1.7.2 within the peer range, and `drizzle-orm` versions
   other than 0.44.1 and 0.45.4 against a live server (the type-check sweep
   above is offline).
 - On Node 18, anything against a live server beyond the CommonJS live smoke
   test on CUBRID 11.4 (the ESM live suite runs on Node 22); Node 20 against a
-  live server; Node 24 or later.
+  live server; Node 24 against the packed tarball on a live server or in fault
+  injection (the source live suite runs on Node 24 on CUBRID 11.4); Node 26 or later.
 - Fault scenarios other than those listed above: HA failover and
   replication, a server crash during recovery, broken TLS sessions, killing a
   transaction with `cubrid killtran`, and fault behavior with any other server or
