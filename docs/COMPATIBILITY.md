@@ -76,7 +76,10 @@ MySQL classes and imported `drizzle-orm/mysql-core/session`,
 ## cubrid-client
 
 Measured the same way with `npm install --no-save cubrid-client@<version>`
-(1.1.0 and 1.2.0 on the code before #185, the others on the current code):
+(1.1.0 and 1.2.0 on the code before #185, the others on the current code).
+The 1.7.2 row is the exception: its counts come from the CI run with the
+lockfile version, described below the table, not from that command, and a
+count differs between rows because the tests changed between runs:
 
 | Version | Type check | Unit tests | Real CUBRID 11.4 | Status |
 | --- | --- | --- | --- | --- |
@@ -87,7 +90,7 @@ Measured the same way with `npm install --no-save cubrid-client@<version>`
 | 1.7.1 | pass | 930 passed | live suite, packed live suite and fault injection in CI (the lockfile version from [#315](https://github.com/cubrid-lab/drizzle-cubrid/pull/315) to [#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339), and the floor) | verified |
 | 1.7.2 | pass | 841 passed | live suite, packed live suite and fault injection in CI (the lockfile version since #339); see the run below | verified |
 
-The packed live suite and fault injection (1.7.1) also run on CUBRID 11.2.
+The packed live suite and fault injection (1.7.1 and 1.7.2) also run on CUBRID 11.2.
 See [CUBRID server versions](#cubrid-server-versions). The first CI run with
 1.7.1 as the lockfile version,
 [run 48022858689](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/48022858689)
