@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Last updated**: 2026-12-08
+> **Last updated**: 2026-12-18
 >
 > This roadmap reflects current priorities.
 
@@ -70,6 +70,60 @@ The native API is released but not frozen. These remain open:
 - **Release checks:** the existing source, packed-package, Node 18,
   peer, live CUBRID and Cookbook checks pass for the exact 1.0 candidate
   ([RELEASE_POLICY.md](docs/RELEASE_POLICY.md#10-release-gate)).
+- **Node.js 24 in CI ([#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)):**
+  since [#345](https://github.com/cubrid-lab/drizzle-cubrid/pull/345), the unit
+  tests run on Node 24, the current Active LTS line, in `ci.yml` and
+  `publish.yml`, and the live CUBRID 11.4 suite runs on Node 22 and 24 in
+  `ci.yml`. `engines.node` stays `>=18`.
+
+### Order of the 1.0.0 release (plan, 2026-12-18)
+
+Each merge to `main` can regenerate Release PR
+[#322](https://github.com/cubrid-lab/drizzle-cubrid/pull/322), and the
+candidate evidence must describe the head that is merged. So the changes that
+move it go in first and the evidence is recorded once. The numbered steps of
+[RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md#releasing) stay authoritative;
+this is the order of the work before them:
+
+1. Merge the changes for the candidate. The CodeRabbit configuration
+   ([#320](https://github.com/cubrid-lab/drizzle-cubrid/pull/320)), Node 24 in
+   CI ([#345](https://github.com/cubrid-lab/drizzle-cubrid/pull/345), for
+   [#340](https://github.com/cubrid-lab/drizzle-cubrid/issues/340)) and the
+   `cubrid-client` 1.7.2 lockfile update
+   ([#339](https://github.com/cubrid-lab/drizzle-cubrid/pull/339)) are merged;
+   this roadmap is the last.
+2. Update the statements that no longer match the candidate
+   ([#346](https://github.com/cubrid-lab/drizzle-cubrid/pull/346)): the curated
+   [release notes](docs/releases/v1.0.0.md) gave 1.7.1 as the lockfile
+   version and listed later `cubrid-client` versions and Node 24 as not
+   verified, and step 6 publishes that file as the GitHub Release body. Make
+   the same change to the current-compatibility statements in
+   [COMPATIBILITY.md](docs/COMPATIBILITY.md) and [NATIVE_API.md](docs/NATIVE_API.md),
+   and keep the historical 1.7.1 floor evidence, which names the lockfile used
+   for that run.
+3. Re-check the Release PR: fold and review the changelog (release process
+   step 4) and wait for its CI on the new head, including the Security Scans
+   `audit`. A Release PR opened with `GITHUB_TOKEN` runs no CI until it is
+   closed and reopened ([release process](docs/RELEASE_PROCESS.md#releasing),
+   step 2).
+4. Record that run in [DESIGN_SIGNOFF.md](docs/DESIGN_SIGNOFF.md)
+   ([#337](https://github.com/cubrid-lab/drizzle-cubrid/pull/337)), which today
+   covers the older head `989be5f` only.
+5. Just before merging, compare the head of #322 with the head recorded in
+   #337. If a push to `main` regenerated #322 in between (a new releasable
+   commit, or a new UTC date in its heading), the evidence no longer describes
+   it: run steps 3 and 4 again. Then merge #322 and, **before tagging**, run the
+   provenance check and the similarity scan on the merge commit and confirm that
+   the Security Scans `audit` on that commit passed (release process step 6).
+   The tag waits for these checks, because `publish.yml` runs no audit and the
+   merge can include dependency changes the Release PR head did not have.
+6. Push the `v1.0.0` tag; `publish.yml` runs the release gate and publishes.
+   Then replace the GitHub Release body with the reviewed notes (release
+   process step 8).
+7. Close #155 and #192 and move this section to "Released".
+
+The [v1.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/1)
+holds these issues.
 
 ### Decided for 1.0 (2026-12-08)
 
@@ -139,12 +193,41 @@ yet. A decision recorded here is not an implementation.
   primitives was reworded to state that the dialect relies on drizzle-orm
   internals (it stays unchecked).
 
+## After 1.0.0: 1.x maintenance
+
+1.x keeps its contract: `drizzle-orm >=0.44.1 <0.46.0`, `cubrid-client
+>=1.7.1 <2.0.0` and `engines.node >=18`
+([ADR 0006](docs/adr/0006-node-18-support-through-1x.md)). It takes fixes and
+verification, such as generated IDs under concurrent inserts
+([#338](https://github.com/cubrid-lab/drizzle-cubrid/issues/338)). The
+[1.x maintenance milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/2)
+holds this work.
+
+## 2.0 plan (not started)
+
+Planned on 2026-12-18; the scope is open in
+[#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342) and nothing
+here is decided until its ADRs are. The
+[2.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/3)
+holds the work.
+
+- **drizzle-orm 1.x support**, the main reason for a 2.0
+  ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).
+  drizzle-orm 1.0 was still a release candidate on 2026-12-18 (`1.0.0-rc.6`;
+  npm `latest` 0.45.4). What breaks is measured first, on a branch, in
+  [#341](https://github.com/cubrid-lab/drizzle-cubrid/issues/341).
+- **Node.js minimum 24**, with cubrid-client 2.0.
+- **`cubrid-client ^2`**, including its UTC temporal default.
+
+**Timing.** Start when drizzle-orm 1.0 is stable. cubrid-client 2.0
+([cubrid-client#390](https://github.com/cubrid-lab/cubrid-client/issues/390))
+is released first, then drizzle-cubrid 2.0, with one migration guide for both.
+
 ## Deferred
 
-Not part of the outstanding 1.0 work; each needs its own scope and evidence:
+Not part of the 1.0 or 2.0 plans above; each needs its own scope and evidence:
 
 - CUBRID server versions other than 11.2 and 11.4
-- Drizzle ORM 1.x (most likely a drizzle-cubrid 2.0)
 - Schema diffing, `ALTER` generation, catalog reflection, and Drizzle Kit or
   Drizzle Studio (Drizzle Kit's MySQL mode is not a supported path)
 - Column builders for JSON, BLOB, CLOB, ENUM and zone-aware date types
