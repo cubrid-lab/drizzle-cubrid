@@ -14,8 +14,8 @@ This run covers that commit only. It is based on #332 and does not contain
 #331, #333, #334, #335 or #336, which are already on `main`: the 1.0.0 release
 notes, the note that logged statements include their bound values, the
 dependency audit gate, the updated release notes and the identifier-escaping
-tests. A Release PR run on the final head of #322 is still needed before the
-exact candidate counts as verified.
+tests. The next section records a run on a later head of #322; check that
+head against the current one before merging.
 
 - The foreign-dialect guard passed for the source and the packed ESM,
   CommonJS and declarations with an empty baseline. The packed consumer
@@ -36,6 +36,36 @@ describe the legacy removal. The release notes were added by #331 after the
 commit above, so the run did not check them. These results are evidence for the maintainer
 review of #155 and #192. Maintainer sign-off and the tag's publish workflow
 remain separate release steps.
+
+### Run on the updated head of Release PR #322
+
+[CI run 51046507290](https://github.com/cubrid-lab/drizzle-cubrid/actions/runs/51046507290)
+passed on 2026-12-22 for the head of #322 `a19f4617c2cb79beb8c5d7f07b1287d471165489`. That head is the
+release commit merged with `main` at `cfe3e6f`, so it contains the 1.0.0 release
+notes after #331 and #346 (`cubrid-client` 1.7.2 as the locked peer), the
+dependency audit gate, the Node 24 lanes of #345 and the compatibility updates
+up to #349. It is a pull request run, not a run on `main`.
+
+- Every job of the run passed and the `CI gate` succeeded. The `audit` job, the
+  Security Scans, CodeQL and the pull request title check passed as well.
+- Read in the job logs: 841 unit tests passed on Node 24 (the Node 20 and 22
+  jobs also passed); the source live suite on CUBRID 11.4 on Node 24 passed
+  171 of 171; the packed live suite on CUBRID 11.2 with the locked peers passed
+  171 of 171; fault injection on CUBRID 11.2 passed 20 of 20. The other
+  packed live lanes on 11.4 and 11.2 with the locked and floor peers, the
+  fault-injection job on 11.4, the Node 18 and 18.0.0 packed consumers and
+  the Node 22 live suite are recorded by their job result (success) only.
+- The Cookbook recipes (revision `a59dcbed6209114fa91f124c86a680f8d44b7d17`)
+  passed in all four combinations of the minimum and current peer runs and
+  the Asia/Seoul and America/New_York time zones, against the packed
+  candidate. In the log read (current peers, Asia/Seoul) the Cookbook used the
+  published `cubrid-client` 1.7.1 as its companion, not 1.7.2.
+
+If #322 is regenerated or updated again, this record is for the head above
+only: compare it with the head that is merged and repeat the run if they
+differ. Maintainer sign-off, the checks before tagging (the provenance check,
+the similarity scan and the `audit` job on the merge commit) and the tag's
+publish workflow remain separate release steps.
 
 ## CUBRID-only final acceptance (mandatory, not yet passed)
 
