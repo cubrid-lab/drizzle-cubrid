@@ -150,8 +150,7 @@ type JoinedSelect<
 
 type Condition<TSelection> = SQL | undefined | ((fields: TSelection) => SQL | undefined);
 type OrderItems<TSelection> =
-	| [CubridOrderByItem, ...CubridOrderByItem[]]
-	| [(fields: TSelection) => CubridOrderByItem | CubridOrderByItem[]];
+	[CubridOrderByItem, ...CubridOrderByItem[]] | [(fields: TSelection) => CubridOrderByItem | CubridOrderByItem[]];
 
 function selectionOf(source: CubridSelectSource): Record<string, unknown> {
 	return is(source, Subquery) ? source._.selectedFields : getTableColumns(source);
@@ -284,8 +283,7 @@ export interface CubridSetOperators {
 }
 
 type SetOperandArgument<TValue extends CubridSetOperand<TRow>, TRow> =
-	| CubridSetOperandRight<TValue, TRow>
-	| ((setOperators: CubridSetOperators) => CubridSetOperandRight<TValue, TRow>);
+	CubridSetOperandRight<TValue, TRow> | ((setOperators: CubridSetOperators) => CubridSetOperandRight<TValue, TRow>);
 
 interface Operand {
 	session: CubridSession;
