@@ -95,8 +95,9 @@ Not decided here, because the stable 1.0 can still differ from the candidate:
 - With cubrid-client 2, a client that sets no `timezone` decodes in UTC, so date
   and time columns work on every host without the `timezone: 'utc'` option. A
   client with `timezone: 'local'` is still refused on a host that is not on UTC.
-  This follows from today's code; it is not tested, because cubrid-client 2 does
-  not exist yet.
+  The adapter needs a change for this: `src/native/timezone.ts` takes a
+  `CubridClient` or `CubridPool` without `timezone` for a local-zone client, the
+  default of cubrid-client 1.x, and would refuse the client on such a host.
 - The date of 2.0 depends on two other packages.
 - The Node 18 consumer lane stays for 1.x only.
 
@@ -109,6 +110,8 @@ Not decided here, because the stable 1.0 can still differ from the candidate:
   bypass such as the one in `1.0.0-rc.6` cannot pass unnoticed.
 - [ ] The full live suite passes on CUBRID 11.4 and 11.2 with drizzle-orm 1.x and
   the published cubrid-client 2.0.0.
+- [ ] A live test reads date and time columns with a client that sets no `timezone`,
+  in a process whose zone is not UTC.
 - [ ] The packed ESM and CommonJS files pass the consumer tests on Node 24.
 - [ ] The migration guide covers both packages, and
   [COMPATIBILITY.md](../COMPATIBILITY.md) has the new ranges.
