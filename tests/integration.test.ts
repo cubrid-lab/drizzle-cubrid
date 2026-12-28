@@ -1556,6 +1556,50 @@ describe('drizzle-cubrid/native insert, update and delete (#159)', () => {
 		DDL_TIMEOUT,
 	);
 
+	it(
+		'reports the key of its own row for each of many concurrent inserts on a pool (#338)',
+		async () => {
+			const tables = ['nconca', 'nconcb'].map((base) =>
+				native.cubridTable(name(base), {
+					id: native.integer().primaryKey().autoIncrement(),
+					label: native.varchar({ length: 40 }).notNull(),
+				}),
+			);
+			created.push(...tables.map(quoted));
+			const bound = native.drizzle(pool);
+			const literal = native.drizzle(pool, { binding: 'literal' });
+			const inserts = 60;
+			for (let round = 0; round < 3; round++) {
+				// Another session recreates both tables, so the pooled connections of
+				// the previous round meet new tables under known names (cubrid-client#297).
+				for (const table of tables) {
+					await client.query(`DROP TABLE IF EXISTS ${quoted(table)}`);
+					await client.query(createTableSql(table));
+				}
+				const returned = await Promise.all(
+					Array.from({ length: inserts }, async (_, i) => {
+						const [table] = i % 2 === 0 ? tables : tables.slice(1);
+						if (!table) {
+							throw new Error('no table');
+						}
+						const label = `r${round}-i${i}`;
+						const keys = await (i % 3 === 0 ? literal : bound).insert(table).values({ label }).$returningId();
+						return { table, label, keys };
+					}),
+				);
+				for (const table of tables) {
+					const mine = returned.filter((r) => r.table === table);
+					const rows = await db.select().from(table);
+					expect(rows).toHaveLength(inserts / 2);
+					expect(new Set(mine.map((r) => r.keys[0]?.id)).size).toBe(inserts / 2);
+					const stored = new Map(rows.map((row) => [row.label, row.id]));
+					expect(mine.map((r) => [r.label, r.keys])).toEqual(mine.map((r) => [r.label, [{ id: stored.get(r.label) }]]));
+				}
+			}
+		},
+		DDL_TIMEOUT,
+	);
+
 	it('rolls back writes made inside client.transaction()', async () => {
 		const before = await countRows(people);
 		const failure = new Error('roll back');
