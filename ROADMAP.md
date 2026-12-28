@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Last updated**: 2026-12-18
+> **Last updated**: 2026-12-28 (2.0 plan); other sections 2026-12-18
 >
 > This roadmap reflects current priorities.
 
@@ -206,22 +206,33 @@ holds this work.
 ## 2.0 plan (not started)
 
 Planned on 2026-12-18; the scope is open in
-[#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342) and nothing
-here is decided until its ADRs are. The
+[#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342).
+[ADR 0011](docs/adr/0011-scope-and-timing-of-2-0.md) proposes it, and nothing here is
+decided until that ADR is **Accepted**. The
 [2.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/3)
 holds the work.
 
+Proposed breaking changes:
+
 - **drizzle-orm 1.x support**, the main reason for a 2.0
   ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).
-  drizzle-orm 1.0 was still a release candidate on 2026-12-18 (`1.0.0-rc.6`;
-  npm `latest` 0.45.4). What breaks is measured first, on a branch, in
-  [#341](https://github.com/cubrid-lab/drizzle-cubrid/issues/341).
-- **Node.js minimum 24**, with cubrid-client 2.0.
+  Measured on `1.0.0-rc.6` in
+  [#341](https://github.com/cubrid-lab/drizzle-cubrid/issues/341): the column,
+  table and relational code needs rework, and column codecs are skipped without
+  an error.
+- **Node.js minimum 24**, with cubrid-client 2.0. Every 1.x release keeps Node 18
+  ([ADR 0006](docs/adr/0006-node-18-support-through-1x.md)).
 - **`cubrid-client ^2`**, including its UTC temporal default.
 
-**Timing.** Start when drizzle-orm 1.0 is stable. cubrid-client 2.0
-([cubrid-client#390](https://github.com/cubrid-lab/cubrid-client/issues/390))
-is released first, then drizzle-cubrid 2.0, with one migration guide for both.
+Proposed order:
+
+1. drizzle-cubrid 1.0.0 is released ([above](#order-of-the-100-release-plan-2026-12-18)).
+2. The work starts when drizzle-orm 1.0 is stable. On 2026-12-28 npm `latest`
+   was 0.45.4 and the newest candidate `1.0.0-rc.6`.
+3. cubrid-client 2.0
+   ([cubrid-client#390](https://github.com/cubrid-lab/cubrid-client/issues/390))
+   is released first.
+4. drizzle-cubrid 2.0 follows, with one migration guide for both packages.
 
 ## Deferred
 

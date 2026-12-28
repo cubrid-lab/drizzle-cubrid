@@ -16,6 +16,7 @@ ADRs preserve **why** a consequential technical or release decision was made, th
 | [0008](0008-prepared-queries-and-streaming.md) | Prepared queries are client-side plans; streaming uses cubrid-client's `stream()` with literal semantics, outside transactions | Accepted (2026-11-20, #260) |
 | [0009](0009-cubrid-native-migrations.md) | Apply CUBRID schema migrations as ordered SQL files, one transaction per migration | Accepted (2026-11-20, #260) |
 | [0010](0010-promote-native-root-deprecate-0x.md) | Promote the native dialect to the root entry and deprecate the 0.x API (removed in 1.0) | Accepted (2026-11-20, #260) |
+| [0011](0011-scope-and-timing-of-2-0.md) | Support drizzle-orm 1.x in 2.0, with Node.js 24 and `cubrid-client ^2`; start when drizzle-orm 1.0 is stable | Proposed (2.0 planning; no 1.x change) |
 
 The CUBRID-native architecture ADR 0003 was merged as Proposed in #166, together with [the architecture plan](../CUBRID_NATIVE_ARCHITECTURE.md) and [design sign-off checklist](../DESIGN_SIGNOFF.md), and accepted after ADR 0001 in #225. Acceptance approves the direction; it does not sign off the design checklist or claim any implementation exists.
 
