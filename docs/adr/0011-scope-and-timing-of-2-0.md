@@ -1,7 +1,8 @@
 # ADR 0011: Support drizzle-orm 1.x in 2.0, with Node.js 24 and cubrid-client 2
 
-- **Status:** Proposed
-- **Date:** 2026-12-28
+- **Status:** Accepted
+- **Date:** 2026-12-28 (proposed)
+- **Accepted:** 2026-12-29 by maintainer yeongseon, recorded in PR #352
 - **Decision scope:** the breaking changes of `drizzle-cubrid` 2.0, when the work starts, and its release order with cubrid-client 2.0
 - **Issue:** [#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342)
 - **Prerequisites:** [ADR 0001](0001-release-governance.md) (SemVer), [ADR 0006](0006-node-18-support-through-1x.md) (Node 18 stays through 1.x), [ADR 0007](0007-drizzle-extension-boundary.md) (Drizzle modules and version range)
@@ -30,7 +31,7 @@ on `1.0.0-rc.6`:
 
 **Node 18 and drizzle-orm 1.x do not go together.** `1.0.0-rc.6` declares
 `engines.node` `^20.19.0 || >=22.12.0`. ADR 0006 allows a higher minimum no
-earlier than 2.0.0 and only with a reviewed ADR; this is that proposal. In the
+earlier than 2.0.0 and only with a reviewed ADR; this is that ADR. In the
 [Node.js release schedule](https://github.com/nodejs/Release/blob/main/schedule.json),
 Node 20 reached its end of life on 2026-04-30, Node 22 reaches it on 2027-04-30
 and Node 24 on 2028-04-30.
@@ -103,7 +104,7 @@ Not decided here, because the stable 1.0 can still differ from the candidate:
 
 ## Verification / acceptance criteria
 
-- [ ] A maintainer accepts this ADR explicitly, recorded in this file.
+- [x] A maintainer accepts this ADR explicitly, recorded in this file. (2026-12-29, PR #352.)
 - [ ] npm `latest` of `drizzle-orm` is a 1.x version, and the measurement of #341
   is repeated on it before the port starts.
 - [ ] A test fails when a column codec is skipped, in both directions, so that a

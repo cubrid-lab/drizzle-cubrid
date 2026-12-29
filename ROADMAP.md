@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Last updated**: 2026-12-28 (2.0 plan); other sections 2026-12-18
+> **Last updated**: 2026-12-29 (2.0 plan); other sections 2026-12-18
 >
 > This roadmap reflects current priorities.
 
@@ -205,14 +205,13 @@ holds this work.
 
 ## 2.0 plan (not started)
 
-Planned on 2026-12-18; the scope is open in
-[#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342).
-[ADR 0011](docs/adr/0011-scope-and-timing-of-2-0.md) proposes it, and nothing here is
-decided until that ADR is **Accepted**. The
+Planned on 2026-12-18. The maintainer accepted the scope and the order on
+2026-12-29 ([ADR 0011](docs/adr/0011-scope-and-timing-of-2-0.md),
+[#342](https://github.com/cubrid-lab/drizzle-cubrid/issues/342)). The
 [2.0.0 milestone](https://github.com/cubrid-lab/drizzle-cubrid/milestone/3)
 holds the work.
 
-Proposed breaking changes:
+Breaking changes:
 
 - **drizzle-orm 1.x support**, the main reason for a 2.0
   ([ADR 0007](docs/adr/0007-drizzle-extension-boundary.md#status-notes)).
@@ -224,7 +223,7 @@ Proposed breaking changes:
   ([ADR 0006](docs/adr/0006-node-18-support-through-1x.md)).
 - **`cubrid-client ^2`**, including its UTC temporal default.
 
-Proposed order:
+Order:
 
 1. drizzle-cubrid 1.0.0 is released ([above](#order-of-the-100-release-plan-2026-12-18)).
 2. The work starts when drizzle-orm 1.0 is stable. On 2026-12-28 npm `latest`
