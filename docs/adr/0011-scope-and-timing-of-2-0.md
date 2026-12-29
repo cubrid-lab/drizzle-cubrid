@@ -39,7 +39,7 @@ and Node 24 on 2028-04-30.
 **cubrid-client plans the same step.** Its
 [2.0 plan](https://github.com/cubrid-lab/cubrid-client/blob/main/ROADMAP.md#20-plan)
 ([cubrid-client#390](https://github.com/cubrid-lab/cubrid-client/issues/390))
-proposes Node 24 as the minimum and UTC as the default for DATE, TIME, TIMESTAMP
+sets Node 24 as the minimum and UTC as the default for DATE, TIME, TIMESTAMP
 and DATETIME
 ([cubrid-client ADR 0010](https://github.com/cubrid-lab/cubrid-client/blob/main/docs/adr/0010-utc-temporal-default-in-2-0.md)).
 The native date and time columns here already read the stored value as UTC and
@@ -96,9 +96,8 @@ Not decided here, because the stable 1.0 can still differ from the candidate:
 - With cubrid-client 2, a client that sets no `timezone` decodes in UTC, so date
   and time columns work on every host without the `timezone: 'utc'` option. A
   client with `timezone: 'local'` is still refused on a host that is not on UTC.
-  The adapter needs a change for this: `src/native/timezone.ts` takes a
-  `CubridClient` or `CubridPool` without `timezone` for a local-zone client, the
-  default of cubrid-client 1.x, and would refuse the client on such a host.
+  `src/native/timezone.ts` already accepts such a client, because it reads the
+  client's public `timezone`. A live test has to confirm it.
 - The date of 2.0 depends on two other packages.
 - The Node 18 consumer lane stays for 1.x only.
 
