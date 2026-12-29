@@ -14,6 +14,47 @@ permissions:
 # once, tested by live CUBRID 11.4 and 11.2 consumers and on Node 18, and that same file
 # is published. Nothing is published unless every required job passed.
 jobs:
+  release-identity:
+    name: Verify the reviewed release merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Match the tag to one approved Release PR on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          version="${GITHUB_REF#refs/tags/v}"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/compare/$GITHUB_SHA...main?per_page=1" |
+            jq -e --arg sha "$GITHUB_SHA" '.merge_base_commit.sha == $sha' >/dev/null
+          pr=$(gh api --paginate --slurp "$api/commits/$GITHUB_SHA/pulls?per_page=100" |
+            jq -er --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" --arg version "$version" '
+              [ .[][] | select(
+                .merged_at != null and .merge_commit_sha == $sha and
+                .base.ref == "main" and .base.repo.full_name == $repo and
+                .head.repo.full_name == $repo and
+                .head.ref == "release-please--branches--main--components--drizzle-cubrid" and
+                .title == ("chore(main): release " + $version) and
+                any(.labels[]; .name == "autorelease: pending")
+              ) ] | if length == 1 then .[0] else error("Expected one pending release merge") end')
+          number=$(jq -er '.number | numbers' <<<"$pr")
+          gh api --paginate --slurp "$api/pulls/$number/reviews?per_page=100" |
+            jq -e --argjson pr "$pr" '
+              [ .[][] | select(.user.type == "User" and .user.id != $pr.user.id)
+                | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED") ]
+              | group_by(.user.id) | map(max_by(.id))
+              | any(.state == "APPROVED" and .commit_id == $pr.head.sha and
+                    .submitted_at <= $pr.merged_at and
+                    (.author_association == "OWNER" or .author_association == "MEMBER" or
+                     .author_association == "COLLABORATOR"))' >/dev/null
+          echo "Verified release PR #$number at $GITHUB_SHA"
+
   test:
     name: Type check and unit tests (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
@@ -57,6 +98,7 @@ jobs:
         run: node scripts/check-dialect-boundary.mjs src
 
   package:
+    needs: release-identity
     name: Build and pack the release candidate
     runs-on: ubuntu-latest
     outputs:
@@ -269,7 +311,7 @@ jobs:
 
   publish-production:
     name: Publish the tested tarball
-    needs: [test, lint, package, live-cubrid, node18-consumer, cookbook-consumer]
+    needs: [release-identity, test, lint, package, live-cubrid, node18-consumer, cookbook-consumer]
     runs-on: ubuntu-latest
     # npm trusted publishing: the package's Trusted Publisher on npmjs.com is
     # cubrid-lab / drizzle-cubrid / publish.yml / environment production.
