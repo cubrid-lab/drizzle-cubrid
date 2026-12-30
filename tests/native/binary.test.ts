@@ -161,6 +161,13 @@ describe('reads', () => {
 		expect(bytes(read)).toEqual([5, 6]);
 	});
 
+	it.each(['hash', 'data'] as const)('reads only the Uint8Array view bytes for %s', (column) => {
+		const view = new Uint8Array([0xaa, 0, 1, 255, 0, 0xbb]).subarray(1, 5);
+		const read = t[column].mapFromDriverValue(view);
+		expect(Buffer.isBuffer(read)).toBe(true);
+		expect(bytes(read)).toEqual([0, 1, 255, 0]);
+	});
+
 	it('refuses anything else, strings included', () => {
 		expect(() => t.hash.mapFromDriverValue('cafe')).toThrow(
 			'BIT(32) value from the driver must be a Buffer, got string "cafe"',
