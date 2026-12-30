@@ -117,7 +117,8 @@ export class CubridCollection<T extends ColumnBaseConfig<'array', 'CubridCollect
 		if (!Array.isArray(value)) {
 			throw new TypeError(`${this.kind} column value must be an array, got ${describeValue(value)}`);
 		}
-		return value.map((element, index) => {
+		// Array.map skips holes, leaving unvalidated positions in the bound parameters.
+		return Array.from(value, (element, index) => {
 			if (element === null) return null;
 			if (Array.isArray(element)) {
 				throw new TypeError(`${this.kind} element ${index} is an array; CUBRID collections cannot be nested`);

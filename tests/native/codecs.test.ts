@@ -358,6 +358,14 @@ describe('collections', () => {
 		expect(t.codes.mapFromDriverValue(['a  '])).toEqual(['a  ']);
 	});
 
+	it('rejects holes at their original index in every collection kind', () => {
+		const sparse = [null];
+		sparse.length = 2;
+		expect(() => t.tags.mapToDriverValue(sparse)).toThrow(/SET element 1 is undefined; use null/);
+		expect(() => t.counts.mapToDriverValue(sparse)).toThrow(/MULTISET element 1 is undefined; use null/);
+		expect(() => t.flags.mapToDriverValue(sparse)).toThrow(/SEQUENCE element 1 is undefined; use null/);
+	});
+
 	it('refuses non-arrays, nested arrays, undefined and invalid elements', () => {
 		expect(() => t.tags.mapToDriverValue('a')).toThrow(/SET column value must be an array, got string "a"/);
 		expect(() => t.tags.mapToDriverValue([['a']])).toThrow(
