@@ -253,6 +253,9 @@ describe('strings', () => {
 		expect(() => varchar('x')).toThrow(/varchar\(\): length must be a positive integer, got undefined/);
 		expect(() => char({ length: 0 })).toThrow(/char\(\): length must be a positive integer, got number 0/);
 		expect(() => varchar({ length: 1.5 })).toThrow(/positive integer/);
+		expect(() => char({ length: Number.MAX_SAFE_INTEGER + 1 })).toThrow(/positive integer/);
+		expect(() => varchar({ length: 1e21 })).toThrow(/positive integer/);
+		expect(() => varchar({ length: Number.POSITIVE_INFINITY })).toThrow(/positive integer/);
 	});
 
 	it('shortens long values in error messages', () => {
