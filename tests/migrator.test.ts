@@ -6,10 +6,11 @@
 // Node's fs types, which the native type-check project does not have.
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { relations, Table } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	bigint,
 	cubridTable,
@@ -22,6 +23,11 @@ import {
 } from '../src/native/index';
 import { parseMigrationSql } from '../src/native/migration-sql';
 import { CubridMigrationError, type CubridMigrationFile, migrate, readMigrationFiles } from '../src/native/migrator';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+	const fs = await importOriginal<typeof import('node:fs/promises')>();
+	return { ...fs, readFile: vi.fn(fs.readFile) };
+});
 
 const folders: string[] = [];
 afterEach(() => {
@@ -182,6 +188,16 @@ describe('generateInitialMigration', () => {
 });
 
 describe('readMigrationFiles', () => {
+	it('identifies a migration that cannot be read and keeps the original error', async () => {
+		const dir = folder({ '0001_create.sql': 'SELECT 1;' });
+		const cause = Object.assign(new Error('file disappeared'), { code: 'ENOENT' });
+		vi.mocked(readFile).mockRejectedValueOnce(cause);
+		const error = await rejection(readMigrationFiles(dir));
+		expect(error.code).toBe('invalid-folder');
+		expect(error.message).toContain('0001_create.sql');
+		expect(error.cause).toBe(cause);
+	});
+
 	it('accepts the example folder, whose first migration is generateInitialMigration() output', async () => {
 		const migrationsFolder = join(__dirname, '..', 'examples', 'migration', 'migrations');
 		const files = await readMigrationFiles(migrationsFolder);

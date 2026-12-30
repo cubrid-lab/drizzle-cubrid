@@ -241,7 +241,17 @@ export async function readMigrationFiles(folder: string): Promise<CubridMigratio
 	}
 	const files: CubridMigrationFile[] = [];
 	for (const file of found) {
-		const text = (await readFile(join(folder, file.fileName), 'utf8')).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+		let contents: string;
+		try {
+			contents = await readFile(join(folder, file.fileName), 'utf8');
+		} catch (error) {
+			throw new CubridMigrationError(
+				'invalid-folder',
+				`Cannot read ${file.fileName} in the migrations folder ${folder}`,
+				{ cause: error },
+			);
+		}
+		const text = contents.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 		const parsed = parseMigrationSql(text, file.fileName);
 		issues.push(...parsed.issues);
 		if (parsed.statements.length === 0 && parsed.issues.length === 0) {
