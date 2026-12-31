@@ -175,14 +175,19 @@ or run the process with `TZ=UTC`. See
 CUBRID's TIMESTAMP and TIME hold whole seconds and drop fractions without an
 error. Use a `datetime()` column when milliseconds matter.
 
-### Column names are lowercase
+### Result keys keep the case you wrote
 
-CUBRID folds unquoted identifiers to lowercase. Your result objects will have lowercase keys regardless of how you wrote the SQL:
+`select()` and relational queries map rows by position to the keys used in the
+code, so their case is kept:
 
 ```ts
 const rows = await db.select({ Name: users.name }).from(users);
-// Access as rows[0].Name — Drizzle uses your defined column alias
+// Access as rows[0].Name — the key you chose
 ```
+
+Only `db.execute()` returns the driver's rows unchanged, with the server's
+column labels. CUBRID stores identifiers in lower case, so read `rows[0].name`
+there, whatever case the SQL used.
 
 ### `RETURNING` not supported
 
