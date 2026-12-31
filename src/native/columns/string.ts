@@ -19,8 +19,12 @@ function toText(value: unknown, sqlType: string): string {
 }
 
 function checkLength(length: unknown, builder: string): number {
-	if (typeof length !== 'number' || !Number.isInteger(length) || length < 1) {
-		throw new TypeError(`${builder}(): length must be a positive integer, got ${describeValue(length)}`);
+	if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 1) {
+		const limit =
+			typeof length === 'number' && Number.isInteger(length) && length > Number.MAX_SAFE_INTEGER
+				? ` (at most ${Number.MAX_SAFE_INTEGER})`
+				: '';
+		throw new TypeError(`${builder}(): length must be a positive integer, got ${describeValue(length)}${limit}`);
 	}
 	return length;
 }

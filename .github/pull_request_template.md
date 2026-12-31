@@ -1,3 +1,16 @@
+<!--
+Check the actual default branch and assignee. Document approved target exceptions.
+Keep dependent work in draft until the prerequisite merges. Recheck the diff,
+commit, CI and review after updating the base.
+Follow the local title convention. Explain the problem, before/after behavior,
+scope, risks, dependencies and actual verification, including failures and skips.
+Use closing keywords only for completed work. For a reported gap, show which
+existing alternative you tested. For a fix, give a reproduction and regression
+test or explain the limitation. For temporary tools, give an owner and exit plan.
+For maintainer-directed API, dependency or support changes, link the product
+decision. Human-led proposals may describe a pending decision under local rules.
+-->
+
 ## Summary
 
 Describe the problem, behavior and the CUBRID-specific change.
@@ -40,3 +53,8 @@ Mention relevant reviewers, or state unassigned.
 - [ ] This PR stays within **drizzle-cubrid** responsibilities (TypeScript Drizzle dialect, CUBRID SQL generation and npm peer compatibility), rather than copying another project's API or release process.
 - [ ] Cross-repository references have a genuine driver/ORM dependency, independent JDBC comparison, or coordination purpose; they are not substitutes for this repository's test evidence.
 - [ ] Issue/PR/ADR text does not contain copied tooling, version commitments or test claims from an unrelated language or repository.
+
+## Agent involvement (if material)
+
+- Agent role and scope of human verification:
+- For an authorized autonomous task, local non-reserved issue and accountable operator:

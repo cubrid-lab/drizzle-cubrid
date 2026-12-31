@@ -253,6 +253,9 @@ describe('strings', () => {
 		expect(() => varchar('x')).toThrow(/varchar\(\): length must be a positive integer, got undefined/);
 		expect(() => char({ length: 0 })).toThrow(/char\(\): length must be a positive integer, got number 0/);
 		expect(() => varchar({ length: 1.5 })).toThrow(/positive integer/);
+		expect(() => char({ length: Number.MAX_SAFE_INTEGER + 1 })).toThrow(/positive integer/);
+		expect(() => varchar({ length: 1e21 })).toThrow(/positive integer/);
+		expect(() => varchar({ length: Number.POSITIVE_INFINITY })).toThrow(/positive integer/);
 	});
 
 	it('shortens long values in error messages', () => {
@@ -356,6 +359,14 @@ describe('collections', () => {
 		const at = new Date(Date.UTC(2024, 0, 2, 3, 4, 5, 6));
 		expect(t.times.mapFromDriverValue([at])).toEqual([at]);
 		expect(t.codes.mapFromDriverValue(['a  '])).toEqual(['a  ']);
+	});
+
+	it('rejects holes at their original index in every collection kind', () => {
+		const sparse = [null];
+		sparse.length = 2;
+		expect(() => t.tags.mapToDriverValue(sparse)).toThrow(/SET element 1 is undefined; use null/);
+		expect(() => t.counts.mapToDriverValue(sparse)).toThrow(/MULTISET element 1 is undefined; use null/);
+		expect(() => t.flags.mapToDriverValue(sparse)).toThrow(/SEQUENCE element 1 is undefined; use null/);
 	});
 
 	it('refuses non-arrays, nested arrays, undefined and invalid elements', () => {

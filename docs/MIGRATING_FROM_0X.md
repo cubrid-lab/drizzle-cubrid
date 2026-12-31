@@ -227,6 +227,7 @@ one.
 | Write results | Array with `affectedRows`/`lastInsertId` | `CubridDmlResult` `{ affectedRows, lastInsertId? }`; `$returningId()` as before ([Results](NATIVE_API.md#results)) |
 | `db.execute(sql\`…\`)` | Rows, or for a write an array carrying `affectedRows`/`lastInsertId` | Rows as cubrid-client returns them, not decoded; for a write there is no `affectedRows` on the result (it is `undefined` in plain JavaScript, a type error in TypeScript): use `db.insert()`/`update()`/`delete()` for write counts |
 | Transactions | `transaction()` of the client, or `BEGIN`/`COMMIT` on a client without it | `transaction()` of the client is required (a client without it is refused, #185; see [Transactions on a client without `transaction()`](#transactions-on-a-client-without-transaction)); nested transactions are savepoints; `tx.rollback()` throws `CubridTransactionRollbackError` ([Transactions](NATIVE_API.md#transactions)) |
+| `db.$count(table, where?)` | Counted rows with a table and an optional condition | No such method (`db.$count is not a function`). Use `count()`, exported by `drizzle-cubrid`: `const [{ n }] = await db.select({ n: count() }).from(users).where(eq(users.name, 'Ann'))`; leave out `.where()` to count every row. `n` is a JavaScript number |
 | Streaming | `iterator()` throws | `iterator()` on selects and set operations ([Streaming](NATIVE_API.md#streaming)) |
 | Prepared queries | `prepare()` | `prepare()` on every query, relational ones included ([Prepared queries](NATIVE_API.md#prepared-queries)) |
 
