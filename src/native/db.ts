@@ -262,7 +262,22 @@ export function drizzle<
 		client = clientOrConfig as TClient;
 		config = secondConfig ?? {};
 	}
-	const logger = config.logger === true ? new DefaultLogger() : config.logger || undefined;
+	let logger: Logger | undefined;
+	if (config.logger === true) {
+		logger = new DefaultLogger();
+	} else if (config.logger === false || config.logger === undefined) {
+		logger = undefined;
+	} else if (
+		typeof config.logger === 'object' &&
+		config.logger !== null &&
+		typeof config.logger.logQuery === 'function'
+	) {
+		logger = config.logger;
+	} else {
+		throw new TypeError(
+			'drizzle() logger must be true, false, undefined, or an object with a logQuery(sql, params) method',
+		);
+	}
 	const schema = config.schema ? relationalSchema<ExtractTablesWithRelations<TSchema>>(config.schema) : undefined;
 	const db = new CubridDatabase<TSchema>(
 		new CubridSession(client, { logger, binding: config.binding, relationalReads: config.relationalReads }),
