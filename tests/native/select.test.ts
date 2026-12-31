@@ -736,6 +736,25 @@ describe('drizzle() construction', () => {
 		expect(drizzle(client).$client).toBe(client);
 	});
 
+	it('rejects a logger without logQuery() in both call forms', () => {
+		const client = fakeClient();
+		const msg = /logger must be true, false, undefined, or an object with a logQuery\(sql, params\) method/;
+		expect(() => drizzle(client, { logger: true })).not.toThrow();
+		expect(() => drizzle(client, { logger: false })).not.toThrow();
+		expect(() => drizzle(client, { logger: undefined })).not.toThrow();
+		expect(() => drizzle(client, { logger: { logQuery: () => {} } })).not.toThrow();
+		// @ts-expect-error invalid logger object
+		expect(() => drizzle(client, { logger: console })).toThrow(TypeError);
+		// @ts-expect-error invalid logger object
+		expect(() => drizzle(client, { logger: console })).toThrow(msg);
+		// @ts-expect-error invalid logger function
+		expect(() => drizzle(client, { logger: () => {} })).toThrow(msg);
+		// @ts-expect-error invalid logger object in options-object form
+		expect(() => drizzle({ client, logger: {} })).toThrow(msg);
+		// @ts-expect-error invalid logger function in options-object form
+		expect(() => drizzle({ client, logger: () => {} })).toThrow(msg);
+	});
+
 	it('accepts { client, ...config } like drizzle-orm drivers, the same as drizzle(client, config)', async () => {
 		const client = fakeClient([[[1, 'Ann']]]);
 		const logQuery = vi.fn();
