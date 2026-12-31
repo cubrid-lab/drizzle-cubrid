@@ -23,12 +23,16 @@ Key facts:
 - [README](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md): Full documentation with schema definition, queries, custom types, transactions
 - [Native API](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/NATIVE_API.md): Tables, column builders, codecs, queries, writes, transactions, relational queries, prepared queries and streaming
 - [Migrating from 0.x](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATING_FROM_0X.md): From the 0.x API (`drizzle-cubrid/legacy` in 0.3 and 0.4, removed in 1.0) to the native one
+- [Schema migrations](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/MIGRATIONS.md): Experimental migrator: file format, refusals, recovery, what is not implemented
+- [Compatibility](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/COMPATIBILITY.md): Peer ranges and what is verified
+- [Troubleshooting](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/TROUBLESHOOTING.md): Common errors, TypeScript issues, performance tips
 - [Product Requirements](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/docs/PRD.md): Native API status
 
 ## Examples
 
 - [Define Schema](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#1-define-your-schema): Table and column definition with cubridTable
-- [Query Examples](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#2-connect-and-query): Insert, select, where, update, delete operations
+- [Create the Table](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#2-create-the-table): Create the table from the schema
+- [Query Examples](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#3-connect-and-query): Insert, select, where, update, delete operations
 - [CUBRID-Specific Types](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#cubrid-specific-column-types): SET, MULTISET, SEQUENCE, MONETARY column types
 - [Relations](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#relations): Relational queries with `with`
 - [Transactions](https://github.com/cubrid-lab/drizzle-cubrid/blob/main/README.md#transactions): Transaction support with automatic commit/rollback
