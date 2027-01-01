@@ -29,10 +29,10 @@ Design CI in two parts: (1) on Node 22, build/typecheck/Vitest/coverage/lint usi
 
 ## Real CUBRID integration
 
-Run the live CUBRID tests against a disposable database:
+Run the live CUBRID tests on the local server that `make try` starts:
 
 ```bash
-docker run -d --name cubrid-test -e CUBRID_DB=testdb -p 33000:33000 cubrid/cubrid:11.4
+make try
 CUBRID_TEST_HOST=127.0.0.1 node scripts/wait-for-cubrid.mjs 300
 CUBRID_TEST_HOST=127.0.0.1 npm run integration
 ```
@@ -45,11 +45,20 @@ the packed tarball on CUBRID 11.4 and 11.2; each fails if any test was skipped. 
 evidence; cover database behavior here.
 
 Fault-injection tests (`tests/faults.test.ts`, `npm run integration:faults`)
-restart, pause and kill parts of the server, so they run on their own and
-need the container's name as well:
+restart, pause and kill parts of the server, so they need a throwaway
+container of their own, never the one of `make try`:
 
 ```bash
-CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_CONTAINER=cubrid-test npm run integration:faults
+docker run -d --name cubrid-faults -e CUBRID_DB=testdb -p 127.0.0.1:33001:33000 cubrid/cubrid:11.4 &&
+  CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 node scripts/wait-for-cubrid.mjs 300 &&
+  CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 CUBRID_TEST_CONTAINER=cubrid-faults npm run integration:faults
+```
+
+If `docker run` reports that the name is taken, another run may be using that
+container: stop there. Otherwise remove your container when you are done:
+
+```bash
+docker rm -f -v cubrid-faults
 ```
 
 They fail instead of skipping without `CUBRID_TEST_HOST`, `CUBRID_TEST_CONTAINER`
