@@ -52,6 +52,20 @@ identity or dilute project release-note provenance requirements.
 
 **Supported consumer runtime:** the package declares Node 18 or later (`engines.node` in `package.json`), and accepted [ADR 0006](docs/adr/0006-node-18-support-through-1x.md) keeps Node 18 through every `drizzle-cubrid@1.x` release, coordinating with `cubrid-client@1.x`. Node 22 (`.nvmrc`) is the development-tool baseline, not a consumer-floor change. Vitest does not run on Node 18, so CI tests a clean packed adapter with compatible peers on Node 18 instead (#100). No Node 18 removal until a separately reviewed **2.0 MAJOR**.
 
+## Run CUBRID locally
+
+You need Docker with Compose v2 and `make`.
+
+```bash
+make try                             # start CUBRID, wait for it and run a first query
+make csql                            # open CUBRID's SQL shell; ;exit leaves it
+make csql SQL="SELECT VERSION()"     # run one statement
+make docker-down                     # stop it and keep the data
+```
+
+If port 33000 is taken, add `CUBRID_TEST_PORT=33522`, or any free port, to each command.
+The database is `testdb`, the user is `dba` and the password is empty.
+
 ## Development Setup
 
 ### Prerequisites
