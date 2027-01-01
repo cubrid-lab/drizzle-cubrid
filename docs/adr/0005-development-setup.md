@@ -80,3 +80,6 @@ describes the proposal.
   consistency box and the approval of the `drizzle-orm` range and the 1.0
   TypeScript API stay open, so setup is not fully signed off. The unchecked
   acceptance criteria of this ADR are still not re-evaluated here.
+- **2027-01-01:** The repository now has a `docker-compose.yml`, and the guide
+  starts CUBRID with `make try`. Only the fault-injection tests still use
+  `docker run`, because they need a throwaway container.
