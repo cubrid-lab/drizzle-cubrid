@@ -14,18 +14,19 @@ After:
 
 ## Changes
 
-<!-- What changed, and what you left out on purpose. If the generated SQL or an inferred type changes,
-show it. For a public API, peer range or breaking change, link the maintainer's decision.
-Every 1.x release keeps Node 18 support. -->
+<!-- What changed, and what you left out on purpose. If the generated SQL or an inferred type
+changes, show it. For a public API, peer range or breaking change, link the maintainer's decision,
+or say that it is pending. Every 1.x release keeps Node 18 support. -->
 
 -
 
 ## Validation
 
-<!-- Results of `npm test`, `npm run typecheck` and `npm run lint`, and the checks you did not run and
-why. For a fix, name the test that failed before the change. For database behavior, add the live result
-with the CUBRID version; mocked SQL does not show it. For a packaging change, say which built package
-you installed and tested. See docs/ENGINEERING_INVARIANTS.md. -->
+<!-- Results of `npm test`, `npm run typecheck` and `npm run lint`, and the checks you did not run
+and why. For a fix, name the test that failed before the change, or say why there is none. For
+database behavior, add the live result with the CUBRID version; mocked SQL does not show it. For a
+packaging change, say which built package you installed and tested. See
+docs/ENGINEERING_INVARIANTS.md. -->
 
 -
 
