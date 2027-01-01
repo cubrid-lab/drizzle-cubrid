@@ -208,6 +208,22 @@ fault injection** and **CUBRID 11.2 fault injection** jobs, each on a container
 of its own. Do not point them at a
 server other tests are using.
 
+## Try it on a real CUBRID
+
+Before you change generated SQL, schema changes, types or transactions, reproduce the current behavior on a real server. Run the same thing again after the change.
+
+```bash
+docker run -d --name cubrid-test -e CUBRID_DB=testdb -p 33000:33000 cubrid/cubrid:11.4
+until docker exec cubrid-test csql -u dba testdb -c "SELECT VERSION()"; do sleep 2; done
+```
+
+The second command waits until CUBRID answers. Use `csql` to run the SQL that Drizzle generates, or a short script to reproduce.
+
+- Show the person you work with the command, the CUBRID version and both results, and suggest that they run it themselves.
+- If Docker is not available, say that this was not run. Offline tests do not replace it.
+- Changes to documentation only do not need it.
+- Remove only containers that you started. An existing one may hold the person's data.
+
 ## Code Conventions
 
 ### Style
