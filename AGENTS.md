@@ -199,9 +199,15 @@ restart, pause and kill parts of the server, so they need a throwaway
 container of their own, never the one of `make try`:
 
 ```bash
-docker run -d --name cubrid-faults -e CUBRID_DB=testdb -p 127.0.0.1:33001:33000 cubrid/cubrid:11.4
-CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 node scripts/wait-for-cubrid.mjs 300
-CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 CUBRID_TEST_CONTAINER=cubrid-faults npm run integration:faults
+docker run -d --name cubrid-faults -e CUBRID_DB=testdb -p 127.0.0.1:33001:33000 cubrid/cubrid:11.4 &&
+  CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 node scripts/wait-for-cubrid.mjs 300 &&
+  CUBRID_TEST_HOST=127.0.0.1 CUBRID_TEST_PORT=33001 CUBRID_TEST_CONTAINER=cubrid-faults npm run integration:faults
+```
+
+If `docker run` reports that the name is taken, another run may be using that
+container: stop there. Otherwise remove your container when you are done:
+
+```bash
 docker rm -f -v cubrid-faults
 ```
 
